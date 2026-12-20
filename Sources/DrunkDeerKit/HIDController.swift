@@ -117,6 +117,8 @@ public final class HIDController {
     private var permissionDeniedNotified = false
     private var trackingWanted = false
     private var trackingRunning = false
+    private var trackingWatchdogTask: Task<Void, Never>?
+    private var trackingCycleCount = 0
     private var trackingOperationDepth = 0
     private var trackingRearmTask: Task<Void, Never>?
     private var trackingGeneration = 0
@@ -321,7 +323,7 @@ public final class HIDController {
             trackingWanted = true
             if trackingOperationDepth == 0 { startTrackingStream() }
         } else {
-            guard trackingWanted || trackingRunning || trackingRearmTask != nil else { return }
+            guard trackingWanted || trackingRunning || trackingRearmTask != nil || trackingWatchdogTask != nil else { return }
             trackingWanted = false
             stopTrackingStream(sendStop: true)
         }
@@ -344,11 +346,38 @@ public final class HIDController {
     private func startTrackingStream() {
         guard device != nil, !isFlashing, !trackingRunning else { return }
         trackingGeneration &+= 1
+        sendTrackingStart()
+    }
+
+    /// Sends `0xB6 03 01` and arms a watchdog: if a lighting/configuration packet interrupts
+    /// the 3-report cycle before chunk 2 arrives, the stream would otherwise stay dead because
+    /// the firmware only sends a cycle per explicit start. The watchdog re-sends the start
+    /// packet until a full cycle completes, and `scheduleTrackingRearm` takes over after it.
+    private func sendTrackingStart() {
+        guard device != nil, !isFlashing else { return }
         do {
             try rawSend(Packets.trackingStart())
             trackingRunning = true
+            scheduleTrackingWatchdog()
         } catch {
             trackingRunning = false
+        }
+    }
+
+    private func scheduleTrackingWatchdog() {
+        trackingWatchdogTask?.cancel()
+        let generation = trackingGeneration
+        let cycle = trackingCycleCount
+        trackingWatchdogTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 35_000_000)
+            guard !Task.isCancelled, let self,
+                  self.trackingWanted, self.trackingRunning,
+                  self.trackingOperationDepth == 0,
+                  self.trackingGeneration == generation,
+                  self.device != nil, !self.isFlashing else { return }
+            if self.trackingCycleCount == cycle {
+                self.sendTrackingStart()
+            }
         }
     }
 
@@ -356,6 +385,8 @@ public final class HIDController {
         trackingGeneration &+= 1
         trackingRearmTask?.cancel()
         trackingRearmTask = nil
+        trackingWatchdogTask?.cancel()
+        trackingWatchdogTask = nil
         let wasRunning = trackingRunning
         trackingRunning = false
         if sendStop, wasRunning, device != nil {
@@ -367,12 +398,14 @@ public final class HIDController {
         guard trackingRunning else { return }
         onKeyTrackingChunk?(chunk)
         if chunk.chunkIndex == KeyTracking.lastChunkIndex {
+            trackingCycleCount &+= 1
             scheduleTrackingRearm()
         }
     }
 
     private func scheduleTrackingRearm() {
         trackingRearmTask?.cancel()
+        trackingWatchdogTask?.cancel()
         let generation = trackingGeneration
         trackingRearmTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 20_000_000)
@@ -381,7 +414,7 @@ public final class HIDController {
                   self.trackingOperationDepth == 0,
                   self.trackingGeneration == generation,
                   self.device != nil, !self.isFlashing else { return }
-            try? self.rawSend(Packets.trackingStart())
+            self.sendTrackingStart()
         }
     }
 

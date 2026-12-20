@@ -435,11 +435,13 @@ final class AppModel: ObservableObject {
             guard slot >= 0, slot < PersistedState.keyCount else { break }
             trackingRaw[slot] = raw
         }
-        guard chunk.chunkIndex == KeyTracking.lastChunkIndex else { return }
+        // Slot 116 (Fn) arrives in chunk 1, so update the Fn modifier from every chunk: even
+        // a cycle interrupted before chunk 2 still refreshes the held-Fn state in time.
         let currentPrecision = precision
         let fnHeld = KnobModifier.isFnHeld(rawDepth: trackingRaw[116], precision: currentPrecision)
         knobMonitor.setFnHeld(fnHeld)
         if fnKeyHeld != fnHeld { fnKeyHeld = fnHeld }
+        guard chunk.chunkIndex == KeyTracking.lastChunkIndex else { return }
         recomputeLiveDepths(precision: currentPrecision)
         scheduleAnalogLightingUpdate()
     }

@@ -83,7 +83,7 @@ extension AppModel {
                 return
             }
             do {
-                try await session.applyCustomLightingChanges(changes, brightness: brightness, suspendTracking: false)
+                try await session.applyCustomLightingChanges(changes, brightness: brightness)
                 osdShownColors = target
             } catch {
                 // Unknown keyboard state after a failure: fall back to a full frame next time.

@@ -254,11 +254,12 @@ public final class DeviceSession {
 
     /// Incremental «Своя подсветка» update: only the listed keys change. Each packet is
     /// ACK-paced like `applyLighting`; ACK timeouts are ignored, transport errors propagate.
-    /// With `suspendTracking: false` the live key-tracking stream keeps running (used by the
-    /// analog press lighting, which is driven by that stream); ACK matching is by command byte,
-    /// so tracking reports can never resolve a lighting request.
-    public func applyCustomLightingChanges(_ changes: [Int: String], brightness: UInt8, suspendTracking: Bool = true) async throws {
-        try await withDevice(suspendTracking: suspendTracking) {
+    /// The live key-tracking stream is suspended around the write and resumed afterwards:
+    /// the A75 firmware stops streaming `0xB7` chunks (and may drop the first lighting report)
+    /// when lighting packets arrive while tracking is active, so writing with tracking left on
+    /// permanently starved live depths and broke Fn + knob brightness detection.
+    public func applyCustomLightingChanges(_ changes: [Int: String], brightness: UInt8) async throws {
+        try await withDevice {
             guard hid.isConnected else { throw DeviceSessionError.notConnected }
             let packets = Packets.customLightingChangePackets(changes: changes, brightness: brightness)
             for packet in packets {

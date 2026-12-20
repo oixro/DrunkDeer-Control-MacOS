@@ -177,7 +177,10 @@ extension AppModel {
             guard !changes.isEmpty else { continue }
             let brightness = equalizerBrightness
             do {
-                try await session.applyCustomLightingChanges(changes, brightness: brightness, suspendTracking: false)
+                // Suspend live tracking only for the lighting write and resume right after;
+                // leaving it on while sending lighting packets starves the tracking stream and
+                // breaks Fn + knob brightness detection during the equalizer.
+                try await session.applyCustomLightingChanges(changes, brightness: brightness)
                 if isEqualizerActive {
                     equalizerShownColors = target
                 } else {

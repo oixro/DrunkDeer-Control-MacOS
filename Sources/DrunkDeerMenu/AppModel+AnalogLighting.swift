@@ -61,9 +61,9 @@ extension AppModel {
             guard !changes.isEmpty else { continue }
             let brightness = lighting.brightness
             do {
-                // The tracking stream stays enabled: these packets are ACK-matched by command
-                // byte, and the analog lighting is driven by the depths it keeps delivering.
-                try await session.applyCustomLightingChanges(changes, brightness: brightness, suspendTracking: false)
+                // Tracking is suspended around the lighting write and resumed afterwards, so the
+                // live depth stream keeps flowing while the analog lighting is updated.
+                try await session.applyCustomLightingChanges(changes, brightness: brightness)
                 if isAnalogPressLightingActive {
                     analogShownColors = target
                 } else {
