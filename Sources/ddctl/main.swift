@@ -24,6 +24,8 @@ func runCLI(_ args: [String]) async -> Int32 {
         return await runLiveSelfTest()
     case "tracking":
         return await runTracking(Array(args.dropFirst()))
+    case "flash-bootloader":
+        return await runFlashBootloader(Array(args.dropFirst()))
     case "help", "--help", "-h":
         printUsage()
         return 0
@@ -41,6 +43,7 @@ func printUsage() {
       ddctl firmware-check
       ddctl live-selftest
       ddctl tracking [--seconds seconds]
+      ddctl flash-bootloader <image.enc>
     """)
 }
 
@@ -217,4 +220,30 @@ func runTracking(_ args: [String]) async -> Int32 {
     hid.stop()
     print("tracking: chunks=\(chunks) cycles=\(cycles) max_raw=\(maxRaw) active_slots=\(activeSlots.sorted())")
     return cycles > 0 ? 0 : 1
+}
+
+
+@MainActor
+func runFlashBootloader(_ args: [String]) async -> Int32 {
+    guard let path = args.first else {
+        print("usage: ddctl flash-bootloader <image.enc>")
+        return 64
+    }
+    let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+    guard let data = try? Data(contentsOf: url) else {
+        print("flash-bootloader: cannot read \(url.path)")
+        return 1
+    }
+    let hid = HIDController(pollInterval: 1.0)
+    do {
+        try await hid.recoverFlash(image: data, fileName: url.lastPathComponent) { progress in
+            let pct = Int((progress * 100).rounded())
+            if pct % 10 == 0 { print("progress \(pct)%") }
+        }
+        print("flash-bootloader: OK")
+        return 0
+    } catch {
+        print("flash-bootloader: FAILED: \(error.localizedDescription)")
+        return 1
+    }
 }

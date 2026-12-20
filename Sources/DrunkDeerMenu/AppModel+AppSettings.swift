@@ -84,9 +84,15 @@ extension AppModel {
             self.autoUpdateCheckInFlight = false
             guard self.autoCheckFirmware, self.isReady, self.firmware.phase == .result,
                   let current = self.device?.specs.firmware,
-                  let evaluation = self.firmware.evaluation,
-                  evaluation.compatible.version > current else { return }
-            self.showStatus("Доступно обновление прошивки \(evaluation.compatible.version.display)", .info, autoClear: false)
+                  let evaluation = self.firmware.evaluation else { return }
+            if evaluation.compatible.version > current {
+                self.showStatus("Доступно обновление прошивки \(evaluation.compatible.version.display)", .info, autoClear: false)
+            } else if let sibling = evaluation.siblings.first(where: { $0.version > current }) {
+                let folder = sibling.folder.uppercased()
+                let targetMode = folder.contains("WIN") ? "Windows" : "Mac"
+                let shortcut = folder.contains("WIN") ? "Fn2 + W" : "Fn2 + M"
+                self.showStatus("Новее \(sibling.version.display) — переключите клавиатуру в режим \(targetMode) (\(shortcut))", .info, autoClear: false)
+            }
         }
     }
 }

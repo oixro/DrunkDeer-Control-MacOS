@@ -119,6 +119,7 @@ struct FirmwareView: View {
 
     private func resultCard(evaluation: FirmwareEvaluation, current: FirmwareVersion, target: FirmwareVersion) -> some View {
         let available = target > current
+        let newerSibling = otherImages(evaluation).first { $0.version > current }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: available ? "arrow.down.circle.fill" : "checkmark.seal.fill")
@@ -142,12 +143,40 @@ struct FirmwareView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        Button("Перепрошить \(target.display)…") {
+                            model.showFlashConfirm = true
+                        }
+                        .buttonStyle(DeerGlassButtonStyle())
+                        .padding(.top, 4)
+                        .disabled(model.isFlashing)
                     }
                 }
                 Spacer(minLength: 0)
             }
 
-            ForEach(otherImages(evaluation), id: \.folder) { sibling in
+            if let newerSibling {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("В другом режиме есть более новая прошивка \(newerSibling.version.display)")
+                            .font(.callout.weight(.semibold))
+                        Text(switchModeHint(for: newerSibling, current: target))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.orange.opacity(0.12))
+                )
+            }
+
+            ForEach(otherImages(evaluation).filter { $0.folder != newerSibling?.folder }, id: \.folder) { sibling in
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "info.circle")
                         .font(.callout)
@@ -166,6 +195,24 @@ struct FirmwareView: View {
             }
         }
         .deerCard()
+    }
+
+    private func switchModeHint(for sibling: FirmwareImage, current: FirmwareVersion) -> String {
+        let folder = sibling.folder.uppercased()
+        let targetMode: String
+        let shortcut: String
+        if folder.contains("WIN") {
+            targetMode = "Windows"
+            shortcut = "Fn2 + W"
+        } else if folder.contains("MAC") {
+            targetMode = "Mac"
+            shortcut = "Fn2 + M"
+        } else {
+            targetMode = "другой"
+            shortcut = "см. инструкцию"
+        }
+        let currentMode = folder.contains("WIN") ? "Mac" : "Windows"
+        return "Сейчас клавиатура в режиме \(currentMode), для него последняя версия — \(current.display). Чтобы обновить прошивку до \(sibling.version.display), переключите клавиатуру в режим \(targetMode) сочетанием \(shortcut) и снова нажмите «Проверить обновления»."
     }
 
     private func otherImages(_ evaluation: FirmwareEvaluation) -> [FirmwareImage] {

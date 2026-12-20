@@ -65,12 +65,15 @@ public enum BootloaderProtocol {
 
     // MARK: Application-side packets
 
-    /// 63-byte vendor packet (`report id 4` is prepended by HIDController.rawSend).
-    public static func enterBootloaderPacket() -> [UInt8] {
-        var packet = [UInt8](repeating: 0, count: Packets.packetSize)
-        packet[0] = 0xA5
-        packet[1] = appdevType
-        return packet
+    /// 64-byte application-interface report: report ID 4, `A5 <appdev_type>`, rest 0xFF.
+    /// The official DLL (`0x10002f90`) pads application writes with 0xFF; zero padding is
+    /// ignored by A75 0.039 and the keyboard never enters the bootloader.
+    public static func enterBootloaderReport() -> [UInt8] {
+        var report = [UInt8](repeating: 0xFF, count: 64)
+        report[0] = Packets.reportID
+        report[1] = 0xA5
+        report[2] = appdevType
+        return report
     }
 
     public static func isBootloader(vendorID: Int, productID: Int) -> Bool {

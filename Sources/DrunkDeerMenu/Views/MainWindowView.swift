@@ -68,7 +68,9 @@ struct MainWindowView: View {
                 model.startFirmwareFlash()
             }
         } message: {
-            Text("Версия \(currentDisplay) → \(targetDisplay). Не отключайте клавиатуру и кабель около 2 минут.")
+            Text(currentDisplay == targetDisplay
+                 ? "Перепрошить версию \(targetDisplay) заново? Не отключайте клавиатуру и кабель около 2 минут."
+                 : "Версия \(currentDisplay) → \(targetDisplay). Не отключайте клавиатуру и кабель около 2 минут.")
         }
     }
 

@@ -51,8 +51,8 @@ extension AppModel {
               let dev = device,
               dev.specs.isSupported,
               firmware.match == DeviceMatch(vendorID: dev.descriptor.vendorID, productID: dev.descriptor.productID, identity: dev.specs.typeBytes),
-              evaluation.compatible.version > dev.specs.firmware else {
-            showStatus("Образ не новее установленной прошивки или не совпадает с подключением", .error, autoClear: false)
+              evaluation.compatible.version >= dev.specs.firmware else {
+            showStatus("Образ старее установленной прошивки или не совпадает с подключением", .error, autoClear: false)
             return
         }
         firmwareCheckGeneration += 1

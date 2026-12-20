@@ -13,10 +13,10 @@ import Testing
     }
 
     @Test func enterBootloaderAndGetvFraming() {
-        let enter = BootloaderProtocol.enterBootloaderPacket()
-        #expect(enter.count == 63)
-        #expect(Array(enter.prefix(3)) == [0xA5, 0x01, 0x00])
-        #expect(enter.dropFirst(2).allSatisfy { $0 == 0 })
+        let enter = BootloaderProtocol.enterBootloaderReport()
+        #expect(enter.count == 64)
+        #expect(Array(enter.prefix(3)) == [0x04, 0xA5, 0x01])
+        #expect(enter.dropFirst(3).allSatisfy { $0 == 0xFF })
 
         let getv = BootloaderProtocol.getvCommand()
         #expect(getv.count == 12)
