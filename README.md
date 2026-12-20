@@ -143,7 +143,7 @@ browser, and adds capabilities the web driver does not have.
   Mac; there is no USB command to switch modes, and the keyboard reconnects after switching. Mac
   and Windows modes use different firmware images.
 - **Menu bar, Dock, and settings.** The popover shows status, Rapid Trigger, the selected key, and
-  firmware, and offers quick lighting, effect, and colour switching. Settings include language
+  firmware, and offers quick lighting, effect, colour, and **Music equalizer** switching. Settings include language
   Русский / English, theme Auto / Light / Dark, launch at login, automatic firmware check (at most
   once every 6 hours), Dock and menu bar icon visibility, menu bar icon choice (monochrome filled /
   outline app icon or SF Symbols), and help.
@@ -244,8 +244,11 @@ official firmware updater.
 Clicking the keyboard icon in the menu bar opens a status overview and quick lighting controls: an
 on/off toggle (turning it on restores the last effect, “Always On” by default), an effect menu
 (hidden presets are moved from the main list to the “Hidden” submenu), and seven colour swatches
-for effects that support colour. Changes apply immediately and are saved. “Open app” closes the
-popover and shows the window. Right-clicking the icon offers “Open app” / “Quit”.
+for effects that support colour. Below them is a dedicated **“Music equalizer”** switch: turning it
+on from the menu bar makes the keyboard a 12-band equalizer driven by the Mac’s audio (add-ons and
+other effects pause while it is on); turning it off restores the previous effect. If system audio
+access is missing, the row shows the error hint. Changes apply immediately and are saved. “Open
+app” closes the popover and shows the window. Right-clicking the icon offers “Open app” / “Quit”.
 
 ## Firmware: important details
 
@@ -479,7 +482,8 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   keymap save and post-flash banner fix — 1.0.16; AutoDeploy release publishing — 1.0.17;
   live-tracking fix during lighting updates (Fn + knob) — 1.0.18; add-ons disabled while the
   equalizer is on — 1.0.19; app renamed to DrunkDeer Control and settings migration — 1.0.20;
-  smoother equalizer animation (60 Hz display interpolation, gamma-corrected top key) — 1.0.21).
+  smoother equalizer animation (60 Hz display interpolation, gamma-corrected top key) — 1.0.21;
+  “Music equalizer” switch in the menu bar popover — 1.0.22).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

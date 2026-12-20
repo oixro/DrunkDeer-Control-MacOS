@@ -133,14 +133,6 @@ struct StatusPopoverView: View {
             }
 
             if model.equalizerEnabled {
-                HStack(spacing: 8) {
-                    Text(L10n.t("Эффект", "Effect"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 4)
-                    Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
-                        .font(.system(size: 11, weight: .medium))
-                }
                 Text(L10n.t("Остальные эффекты и дополнительные функции отключены, пока эквалайзер включён.", "Other effects and add-ons are off while the equalizer is on."))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
@@ -247,8 +239,53 @@ struct StatusPopoverView: View {
                 .padding(.vertical, 4)
             }
             }
+
+            Divider()
+                .opacity(0.6)
+
+            equalizerRow
         }
         .deerCard(padding: 11, cornerRadius: 16)
+    }
+
+    /// Quick on/off for the «Эквалайзер под музыку» effect straight from the menu bar popover:
+    /// the keyboard becomes a 12-band equalizer driven by the Mac's system audio. Add-ons and
+    /// other effects are paused while it is on; the same toggle lives in the app's Lighting tab.
+    private var equalizerRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(model.equalizerEnabled ? Color.deerAccent : Color.secondary)
+                    .frame(width: 16)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                        .font(.caption.weight(.medium))
+                    Text(L10n.t("12 полос под музыку с Mac", "12 bands driven by Mac audio"))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                Spacer(minLength: 4)
+                Toggle("", isOn: Binding(
+                    get: { model.equalizerEnabled },
+                    set: { model.setEqualizerEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(.deerAccent)
+                .accessibilityLabel(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                .disabled(model.isFlashing)
+            }
+            if let error = model.equalizerError, !model.equalizerEnabled {
+                Text(error)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private var flashing: some View {
