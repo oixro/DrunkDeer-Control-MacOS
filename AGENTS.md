@@ -235,3 +235,26 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   эквалайзере. `equalizerPreviewLive` (`@Published`) выставляется в `handleEqualizerLevels`
   (сигнал → true) и в цикле демо-анимации (по `equalizerPreviewLiveUntil`), сбрасывается при
   выключении/сворачивании.
+
+## Исправление сохранения раскладки и баннера после прошивки (v1.0.16)
+
+- Симптом: после «Применить» в «Клавишах» таблица раскладки на клавиатуре искажалась (Q→P,
+  V→↑, Tab/Esc не работают; Tab срабатывал как Fn2+Tab, Esc печатал Q). Перепрошивка помогала
+  до следующего сохранения.
+- Причина: для обычных переназначений (без RDT/Last Win) `Packets.remapSequence` добавлял
+  служебные пакеты `0xAA 0x00 0x01` и пары `0xA7`/`0xA8` RTP authority, а `DeviceSession` перед
+  42 пакетами раскладки отправлял `PreQuiesce` (`0xB5`) и общий `commonSwitch`. Официальный
+  веб-драйвер для обычного сохранения шлёт только 42 пакета раскладки (по ACK на пакет).
+- Исправление:
+  - `remapSequence`: authority только для реальных type-4 пар RDT/Last Win; `clearRtpUpper`
+    только когда RDT/Last Win активны/включены; обычные overrides идут только в 42 пакетах.
+  - `applyConfiguration` / `applyRemap`: `PreQuiesce` отправляется только если на клавиатуре
+    сейчас активны `lastWin`/`rdt`; `commonSwitch` — после записи раскладки; порядок
+    keypoints → 42 remap-пакета → (sentinel/authority только для RTP) → commonSwitch → outliers.
+  - `applyLighting` больше не вызывает `clearReapplyIfNeeded()`: после прошивки баннер
+    «сохранённые настройки не записаны автоматически» остаётся, пока пользователь не применит
+    настройки в «Rapid Trigger»/«Клавишах» (раньше его сбрасывала отправка подсветки).
+- Проверка: `swift test` — 94 теста в 16 сьютах; на A75 (Mac mode, 0.039) `DeviceSession.applyConfiguration`
+  с переназначениями `106→226, 107→227, 115→70` и `Fn1 92→92:03:92` проходит; HID-перехват
+  подтверждает Esc→0x29, Tab→0x2B, Q→0x14, W→0x1A, S→0x16, D→0x07, Z→0x1D, X→0x1B,
+  RightAlt→0x46 (PrintScreen). Версия **1.0.16** (`CFBundleVersion 17`).

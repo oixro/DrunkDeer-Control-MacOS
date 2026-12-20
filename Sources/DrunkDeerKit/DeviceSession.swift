@@ -100,8 +100,6 @@ public final class DeviceSession {
                 rdt: effectiveRdt,
                 rtMatch: fresh.rtMatch
             )
-            _ = try await hid.request(Packets.commonSwitch(target), expect: 0xB5, timeout: 0.8)
-
             let sequence = Packets.remapSequence(
                 baseOverrides: baseOverrides,
                 fn1Overrides: fn1Overrides,
@@ -115,8 +113,13 @@ public final class DeviceSession {
                 lwReplace: lwReplace,
                 turboEnabled: target.turbo
             )
-            try hid.sendNoAck(sequence.preQuiesce)
-            try? await Task.sleep(nanoseconds: 15_000_000)
+            let needsQuiesce = fresh.lastWin || fresh.rdt
+            if needsQuiesce {
+                // RDT/Last Win pairs are active: turn them off before rewriting the type-4
+                // entries, then re-enable them with the final common switch.
+                try hid.sendNoAck(sequence.preQuiesce)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
             do {
                 for packet in sequence.remap {
                     _ = try await hid.request(packet, expect: 0xA0, timeout: 0.8)
@@ -133,8 +136,7 @@ public final class DeviceSession {
                     try hid.sendNoAck(packet)
                 }
             } catch {
-                // PreQuiesce turned LW/RDT off. If any remap/authority packet failed, restore the
-                // target state best-effort so the keyboard is not left quiesced.
+                // Restore the target state best-effort so the keyboard is not left quiesced.
                 try? hid.sendNoAck(sequence.commonSwitch)
                 throw error
             }
@@ -199,8 +201,10 @@ public final class DeviceSession {
                 rt: rtEnabled,
                 device: fresh
             )
-            try hid.sendNoAck(sequence.preQuiesce)
-            try? await Task.sleep(nanoseconds: 15_000_000)
+            if fresh.lastWin || fresh.rdt {
+                try hid.sendNoAck(sequence.preQuiesce)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
             do {
                 for packet in sequence.remap {
                     _ = try await hid.request(packet, expect: 0xA0, timeout: 0.8)

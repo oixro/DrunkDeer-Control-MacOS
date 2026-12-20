@@ -212,24 +212,16 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
         #expect(seq.preQuiesce[10] == 0)
         #expect(seq.preQuiesce[11] == 1)
         #expect(seq.remap.count == 42)
+        // Plain remaps carry no authority packets. The device has Last Win enabled in these
+        // specs, so the legacy RTP clear sentinel is still included.
         #expect(seq.clearRtpUpper == Packets.clearRtpUpper())
-        #expect(seq.clearRtpUpper.map { Array($0.prefix(3)) } == [0xAA, 0x00, 0x01])
-        #expect(seq.authority.count == 6)
-
-        let a0 = seq.authority[0]
-        #expect(Array(a0.prefix(5)) == [0xA7, 0x01, 0x00, 0x2B, 0x01])
-        #expect(a0.dropFirst(5).allSatisfy { $0 == 0 })
-        let a1 = seq.authority[1]
-        #expect(Array(a1.prefix(7)) == [0xA8, 0x01, 0x01, 0x01, 0x01, 0x26, 0x01])
-        #expect(Array(a1[7..<37]) == Array(repeating: UInt8(0), count: 30))
-        #expect(Array(a1[37..<44]) == [0x02, 0x29, 0x01, 0x00, 0x6D, 0x03, 0x29])
-        #expect(Array(a1[44..<63]) == Array(repeating: UInt8(0), count: 19))
-        #expect(seq.authority[2][0] == 0xA7 && seq.authority[2][1] == 2)
-        #expect(Array(seq.authority[3].prefix(2)) == [0xA8, 2])
-        #expect(seq.authority[3][38] == 0x05 && seq.authority[3][43] == 0x05)
-        // Fn1 override is committed after the base-layer overrides.
-        #expect(seq.authority[4][0] == 0xA7 && seq.authority[4][1] == 3)
-        #expect(seq.authority[5][38] == 0x1E && seq.authority[5][43] == 0x1E)
+        #expect(seq.authority.isEmpty)
+        let base = Array(seq.remap[0..<14])
+        #expect(entry(base, slot: 63) == [63, 0xFC, 0, 0x29, 0, 0])
+        #expect(entry(base, slot: 64) == [64, 0xFC, 0, 0x05, 0, 0])
+        #expect(entry(base, slot: 65) == [65, 0xFC, 0, 0x16, 0, 0])
+        let fn1 = Array(seq.remap[14..<28])
+        #expect(entry(fn1, slot: 64) == [64, 0xFC, 0, 0x1E, 0, 0])
 
         #expect(seq.commonSwitch[0] == 0xB5)
         #expect(seq.commonSwitch[8] == 1)
@@ -247,13 +239,33 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
             rt: false,
             device: specs
         )
-        // Only the editable Fn2 slot 98 override is effective and gets an authority pair.
-        #expect(seq.authority.count == 2)
-        #expect(seq.authority[0][0] == 0xA7 && seq.authority[0][1] == 1)
-        #expect(seq.authority[1][38] == 0x90 && seq.authority[1][43] == 0x90)
+        // Only the editable Fn2 slot 98 override is effective; plain overrides need no
+        // RTP authority packets.
+        #expect(seq.authority.isEmpty)
+        #expect(seq.clearRtpUpper == nil)
         let fn2 = Array(seq.remap[28..<42])
         #expect(entry(fn2, slot: 98) == [98, 0x90, 0, 0, 0, 0])
         #expect(entry(fn2, slot: 0) == [0, 0, 0, 0, 0, 0])
+    }
+
+    @Test func plainOverridesUseOnlyThe42RemapPackets() {
+        let specs = makeSpecs(patch: [(15, 0), (16, 0), (18, 0), (19, 0)])
+        let seq = Packets.remapSequence(
+            baseOverrides: [106: .hid(226), 107: .hid(227), 115: .hid(70)],
+            fn1Overrides: [92: RemapBinding(keyCmd: 0x92, keyType: 0x03, keyCode: 0x92)],
+            rt: false,
+            device: specs,
+            rdtEnabled: false,
+            lwEnabled: false
+        )
+        #expect(seq.remap.count == 42)
+        #expect(seq.authority.isEmpty)
+        #expect(seq.clearRtpUpper == nil)
+        let base = Array(seq.remap[0..<14])
+        // Left Alt is serialized with its modifier mask in byte 2 (official A75 layout).
+        #expect(entry(base, slot: 106) == [106, 0xFC, 0x04, 0, 0, 0])
+        #expect(entry(base, slot: 107) == [107, 0xFC, 0, 0xE3, 0, 0])
+        #expect(entry(base, slot: 115) == [115, 0xFC, 0, 0x46, 0, 0])
     }
 
     @Test func remapSequenceWithoutOverrides() {
@@ -353,12 +365,11 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
         #expect(entry(base, slot: 44) == [44, 0xF8, 0x01, 0x00, 0x00, 0x01])
         #expect(entry(base, slot: 63) == [63, 0xFC, 0, 0x29, 0, 0])
         #expect(seq.clearRtpUpper == Packets.clearRtpUpper())
-        // Authority: RTP pair (number 1, Q=0x14), then the override (number 2, Esc=0x29).
-        #expect(seq.authority.count == 4)
+        // Authority only for the RTP pair (number 1, Q=0x14); the plain Esc override is
+        // written through the remap table and gets no authority packet.
+        #expect(seq.authority.count == 2)
         #expect(Array(seq.authority[0].prefix(2)) == [0xA7, 1])
         #expect(seq.authority[1][0] == 0xA8 && seq.authority[1][1] == 1 && seq.authority[1][38] == 0x14)
-        #expect(Array(seq.authority[2].prefix(2)) == [0xA7, 2])
-        #expect(seq.authority[3][0] == 0xA8 && seq.authority[3][1] == 2 && seq.authority[3][38] == 0x29)
         #expect(seq.commonSwitch[8] == 1)
         #expect(seq.commonSwitch[10] == 2) // RDT only
         #expect(Array(seq.fireAndForget[0].prefix(3)) == [0xFC, 0x0B, 0x00])
@@ -375,8 +386,8 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
             lwReplace: false
         )
         #expect(entry(Array(plain.remap[0..<14]), slot: 44) == [44, 0xFC, 0, 0x1A, 0, 0])
-        #expect(plain.authority.count == 2)
-        #expect(Array(plain.authority[0].prefix(2)) == [0xA7, 1])
+        #expect(plain.authority.isEmpty)
+        #expect(plain.clearRtpUpper == nil)
         #expect(plain.commonSwitch[10] == 0)
     }
 

@@ -534,7 +534,6 @@ extension AppModel {
                 try await session.applyLighting(state, customColors: colors)
             }
             lightingRetryScheduled = false
-            clearReapplyIfNeeded()
             persist()
             if announce {
                 showStatus(L10n.t("Подсветка обновлена", "Lighting updated"), .success)

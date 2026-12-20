@@ -394,8 +394,8 @@ public enum Packets {
 
     /// Builds the full save stream: PreQuiesce → 42 remap packets (Default/Fn/Fn2, with RDT/LW
     /// type-4 entries in the Default layer when enabled) → optional sentinel + RTP authority
-    /// pairs for RDT/LW followed by per-override RTPAuthority pairs → final common switch →
-    /// outlier toggles.
+    /// pairs for RDT/LW → final common switch → outlier toggles. Plain overrides are written
+    /// through the remap table only, matching the official web driver.
     public static func remapSequence(
         baseOverrides: [Int: RemapBinding],
         fn1Overrides: [Int: RemapBinding] = [:],
@@ -424,33 +424,22 @@ public enum Packets {
             + layerRemapPackets(layer: .fn1, overrides: fn1Overrides)
             + layerRemapPackets(layer: .fn2, overrides: fn2Overrides)
 
+        // Plain remaps are written as the 42 remap packets alone, exactly like the official
+        // web driver's `remapSaveToKeyboard`. RTP authority packets (`0xA7`/`0xA8`) and the
+        // clear sentinel belong only to RDT / Last Win type-4 pairs; sending them for ordinary
+        // overrides made the keyboard's remap table unreliable.
         var authority: [[UInt8]] = []
-        var number: UInt8 = 1
         for entry in plan.authorities {
             authority.append(rtpAuthority(entry.number))
             authority.append(rtpAuthorityDownload(entry.number, usage: entry.keyCode))
-            number = max(number, entry.number &+ 1)
         }
-        let layers: [(RemapLayer, [Int: RemapBinding])] = [
-            (.base, effectiveOverrides(baseOverrides, layer: .base)),
-            (.fn1, effectiveOverrides(fn1Overrides, layer: .fn1)),
-            (.fn2, effectiveOverrides(fn2Overrides, layer: .fn2)),
-        ]
-        for (_, map) in layers {
-            for slot in map.keys.sorted() {
-                guard let binding = map[slot] else { continue }
-                authority.append(rtpAuthority(number))
-                authority.append(rtpAuthorityDownload(number, usage: binding.keyCode))
-                number = number &+ 1
-            }
-        }
-        let hasOverrides = layers.contains { !$0.1.isEmpty } || !plan.authorities.isEmpty
+        let rtpActive = rdt || lw || device.rdt || device.lastWin || !plan.authorities.isEmpty
         let quiet = SwitchState(rapidTrigger: rt, turbo: turbo, lastWin: false, rdt: false, rtMatch: device.rtMatch)
         let target = SwitchState(rapidTrigger: rt, turbo: turbo, lastWin: lw, rdt: rdt, rtMatch: device.rtMatch)
         return RemapSequence(
             preQuiesce: commonSwitch(quiet),
             remap: remap,
-            clearRtpUpper: hasOverrides ? clearRtpUpper() : nil,
+            clearRtpUpper: rtpActive ? clearRtpUpper() : nil,
             authority: authority,
             commonSwitch: commonSwitch(target),
             fireAndForget: [lastWinReplace(replace), autoMatchMode(device.autoMatch)]
