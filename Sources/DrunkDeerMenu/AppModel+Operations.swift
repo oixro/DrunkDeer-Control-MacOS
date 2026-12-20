@@ -25,7 +25,7 @@ extension AppModel {
         precision == .legacy ? 0.1 : 0.01
     }
 
-    // MARK: Rapid Trigger
+    // MARK: Rapid Trigger / key points
 
     func selectTriggerSlot(_ slot: Int) {
         guard keySettings.indices.contains(slot) else { return }
@@ -51,6 +51,60 @@ extension AppModel {
         selectedTriggerSlots = selection
     }
 
+    /// Replaces the multi-selection (preset buttons: WASD, all keys, letters, digits).
+    func selectTriggerSlots(_ slots: Set<Int>) {
+        let valid = slots.filter { keySettings.indices.contains($0) }
+        guard !valid.isEmpty else { return }
+        selectedTriggerSlots = valid
+        if !valid.contains(selectedTriggerSlot) {
+            selectedTriggerSlot = valid.sorted().first ?? selectedTriggerSlot
+        }
+    }
+
+    func selectTriggerPresetWASD() {
+        // W=44, A=64, S=65, D=66.
+        selectTriggerSlots([44, 64, 65, 66])
+    }
+
+    func selectTriggerPresetAll() {
+        selectTriggerSlots(Set(KeyboardLayout.flat.map(\.slot)))
+    }
+
+    func selectTriggerPresetLetters() {
+        let letters = KeyboardLayout.flat.filter { key in
+            key.defaultHIDUsage >= 0x04 && key.defaultHIDUsage <= 0x1D
+        }
+        selectTriggerSlots(Set(letters.map(\.slot)))
+    }
+
+    func selectTriggerPresetDigits() {
+        let digits = KeyboardLayout.flat.filter { key in
+            key.defaultHIDUsage >= 0x1E && key.defaultHIDUsage <= 0x27
+        }
+        selectTriggerSlots(Set(digits.map(\.slot)))
+    }
+
+    func clearTriggerSelection() {
+        selectedTriggerSlots = [selectedTriggerSlot]
+    }
+
+    func resetTriggerKey() {
+        let slots = selectedTriggerSlots.isEmpty ? [selectedTriggerSlot] : Array(selectedTriggerSlots)
+        for slot in slots where keySettings.indices.contains(slot) {
+            keySettings[slot] = KeySetting()
+        }
+        keySettingsRevision += 1
+        keyPointsDirty = true
+        persist()
+    }
+
+    func resetAllTriggerKeys() {
+        keySettings = Array(repeating: KeySetting(), count: PersistedState.keyCount)
+        keySettingsRevision += 1
+        keyPointsDirty = true
+        persist()
+    }
+
     private func updateTrigger(_ value: Double, kind: KeyPointKind) {
         let slots = selectedTriggerSlots.isEmpty ? [selectedTriggerSlot] : Array(selectedTriggerSlots)
         let step = triggerStep
@@ -70,6 +124,16 @@ extension AppModel {
             case .upstroke: setting.upstroke = rounded
             }
             keySettings[slot] = setting
+        }
+        if kind == .upstroke {
+            // Mirrors the official web driver: touching the RDT release-key sensitivity slider
+            // resets the group's hidden offsets to the driver's post-interaction defaults.
+            for index in rdtGroups.indices {
+                if let main = rdtGroups[index].mainSlot, slots.contains(main) {
+                    rdtGroups[index].x2Active = 0.05
+                    rdtGroups[index].x2Reset = 1.5
+                }
+            }
         }
         keySettingsRevision += 1
         keyPointsDirty = true
@@ -91,39 +155,71 @@ extension AppModel {
 
     func requestRapidTrigger(_ enabled: Bool) {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
+        let previous = (rtEnabled, rdtEnabled, lwEnabled, activeRtpTarget)
         rtEnabled = enabled
-        let settingsSnapshot = keySettings
-        let revision = keySettingsRevision
-        enqueue { [weak self] in
+        if !enabled {
+            rdtEnabled = false
+            lwEnabled = false
+            activeRtpTarget = nil
+        }
+        applyTriggerConfiguration(
+            status: enabled ? "Rapid Trigger включён" : "Rapid Trigger выключен",
+            failurePrefix: "Не удалось переключить Rapid Trigger"
+        ) { [weak self] in
             guard let self else { return }
-            do {
-                try await self.session.setRapidTrigger(enabled: enabled, keySettings: settingsSnapshot)
-                if enabled, self.keySettingsRevision == revision { self.keyPointsDirty = false }
-                self.clearReapplyIfNeeded()
-                self.persist()
-                self.showStatus(enabled ? "Rapid Trigger включён" : "Rapid Trigger выключен", .success)
-            } catch {
-                self.rtEnabled = !enabled
-                self.showStatus("Не удалось переключить Rapid Trigger: \(error.localizedDescription)", .error, autoClear: false)
-            }
+            self.rtEnabled = previous.0
+            self.rdtEnabled = previous.1
+            self.lwEnabled = previous.2
+            self.activeRtpTarget = previous.3
         }
     }
 
     func applyKeyPoints() {
+        applyTriggerConfiguration()
+    }
+
+    /// Unified save: key points, common switch, remap layers and RDT/Last Win pair entries.
+    func applyTriggerConfiguration(
+        status: String? = "Настройки срабатывания сохранены",
+        failurePrefix: String = "Не удалось применить настройки срабатывания",
+        rollback: (() -> Void)? = nil
+    ) {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
-        let settingsSnapshot = keySettings
-        let rtSnapshot = rtEnabled
+        let keySettingsSnapshot = keySettings
+        let rt = rtEnabled
+        let rdt = rdtEnabled
+        let lw = lwEnabled
+        let lwReplace = lwReplaceEnabled
+        let rdtSnapshot = rdtGroups
+        let lwSnapshot = lwGroups
+        let base = remapOverrides
+        let fn1 = fn1Overrides
+        let fn2 = fn2Overrides
         let revision = keySettingsRevision
+        let remapRevisionSnapshot = remapRevision
         enqueue { [weak self] in
             guard let self else { return }
             do {
-                try await self.session.applyKeyPoints(settings: settingsSnapshot, rtEnabled: rtSnapshot)
+                try await self.session.applyConfiguration(
+                    keySettings: keySettingsSnapshot,
+                    rt: rt,
+                    rdt: rdt,
+                    lw: lw,
+                    lwReplace: lwReplace,
+                    rdtGroups: rdtSnapshot,
+                    lwGroups: lwSnapshot,
+                    baseOverrides: base,
+                    fn1Overrides: fn1,
+                    fn2Overrides: fn2
+                )
                 if self.keySettingsRevision == revision { self.keyPointsDirty = false }
+                if self.remapRevision == remapRevisionSnapshot { self.remapDirty = false }
                 self.clearReapplyIfNeeded()
                 self.persist()
-                self.showStatus("Точки срабатывания сохранены", .success)
+                if let status { self.showStatus(status, .success) }
             } catch {
-                self.showStatus("Не удалось применить точки: \(error.localizedDescription)", .error, autoClear: false)
+                rollback?()
+                self.showStatus("\(failurePrefix): \(error.localizedDescription)", .error, autoClear: false)
             }
         }
     }
@@ -185,6 +281,17 @@ extension AppModel {
         let layer = selectedRemapLayer
         guard !overrides(for: layer).isEmpty else { return }
         storeOverrides([:], for: layer)
+        remapRevision += 1
+        remapDirty = true
+        persist()
+    }
+
+    /// «Сбросить всё» on the Keys tab: clears overrides on all three layers.
+    func resetAllRemapLayers() {
+        guard remapOverrideCount > 0 else { return }
+        remapOverrides = [:]
+        fn1Overrides = [:]
+        fn2Overrides = [:]
         remapRevision += 1
         remapDirty = true
         persist()
@@ -269,26 +376,10 @@ extension AppModel {
     }
 
     func applyRemap() {
-        guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
-        let base = remapOverrides
-        let fn1 = fn1Overrides
-        let fn2 = fn2Overrides
-        let rt = rtEnabled
-        let revision = remapRevision
-        enqueue { [weak self] in
-            guard let self else { return }
-            do {
-                try await self.session.applyRemap(
-                    overrides: base, fn1Overrides: fn1, fn2Overrides: fn2, rtEnabled: rt
-                )
-                if self.remapRevision == revision { self.remapDirty = false }
-                self.clearReapplyIfNeeded()
-                self.persist()
-                self.showStatus("Раскладка сохранена", .success)
-            } catch {
-                self.showStatus("Не удалось сохранить раскладку: \(error.localizedDescription)", .error, autoClear: false)
-            }
-        }
+        applyTriggerConfiguration(
+            status: "Раскладка сохранена",
+            failurePrefix: "Не удалось сохранить раскладку"
+        )
     }
 
     // MARK: Lighting
@@ -312,6 +403,10 @@ extension AppModel {
             lighting.speed = min(speed, PersistedState.maxLevel)
         }
         persist()
+        scheduleLightingPush()
+    }
+
+    func scheduleLightingPush() {
         lightingDebounceTask?.cancel()
         lightingDebounceTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 180_000_000)
@@ -319,6 +414,41 @@ extension AppModel {
             self.enqueue { [weak self] in
                 await self?.pushLighting()
             }
+        }
+    }
+
+    /// Applies a colour to the given keys of the «Своя подсветка» effect and pushes the custom
+    /// lighting packets. Colours are stored locally in the app state.
+    func setCustomLightingColor(hex: String, for slots: Set<Int>) {
+        guard !isFlashing, !slots.isEmpty else { return }
+        let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")).uppercased()
+        guard cleaned.count == 6, cleaned.allSatisfy({ $0.isHexDigit }) else { return }
+        var changed = false
+        for slot in slots where keySettings.indices.contains(slot) {
+            if customLightingColors[slot] != cleaned {
+                customLightingColors[slot] = cleaned
+                changed = true
+            }
+        }
+        guard changed else { return }
+        if lighting.effect != LightingCatalog.customLightingCode {
+            updateLighting(effect: LightingCatalog.customLightingCode)
+        } else {
+            persist()
+            scheduleLightingPush()
+        }
+    }
+
+    func clearCustomLightingColors(for slots: Set<Int>) {
+        guard !isFlashing, !slots.isEmpty else { return }
+        var changed = false
+        for slot in slots {
+            if customLightingColors.removeValue(forKey: slot) != nil { changed = true }
+        }
+        guard changed else { return }
+        persist()
+        if lighting.effect == LightingCatalog.customLightingCode {
+            scheduleLightingPush()
         }
     }
 
@@ -356,8 +486,9 @@ extension AppModel {
     private func pushLighting() async {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
         let state = lighting
+        let colors = customLightingColors
         do {
-            try await session.applyLighting(state)
+            try await session.applyLighting(state, customColors: colors)
             clearReapplyIfNeeded()
             persist()
             showStatus("Подсветка обновлена", .success)

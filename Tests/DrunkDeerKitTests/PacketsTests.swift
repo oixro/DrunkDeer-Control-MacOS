@@ -267,6 +267,158 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
         #expect(Array(seq.fireAndForget[1].prefix(3)) == [0xFD, 0x0C, 0x00])
     }
 
+    @Test func rtpPairPlanRDTMatchesOfficialLegacyFlow() {
+        // W (44) pressed, Q (43) released: W becomes a type-4 entry pointing at Q's RTP slot.
+        let plan = Packets.rtpPairPlan(
+            baseOverrides: [:],
+            rdtGroups: [RDTGroup(mainSlot: 44, triggerSlot: 43)],
+            lwGroups: [],
+            rt: true
+        )
+        let w = plan.baseEntries[44]
+        #expect(w.keyCmd == 0xFC && w.keyType == 4)
+        #expect(w.rtpNumber == 1 && w.groupNumber == 0 && w.posInGroup == 0 && w.rtFlag == 1)
+        // Q keeps its normal HID entry in the remap table.
+        #expect(plan.baseEntries[43].keyType == 0)
+        #expect(plan.baseEntries[43].keyCode == 0x14)
+        #expect(plan.authorities == [RtpAuthorityEntry(number: 1, keyCode: 0x14)])
+
+        let packets = Packets.remapPackets(tableEntries: plan.baseEntries, group: 1)
+        #expect(entry(packets, slot: 44) == [44, 0xF8, 0x01, 0x00, 0x00, 0x01])
+        #expect(entry(packets, slot: 43) == [43, 0xFC, 0, 0x14, 0, 0])
+
+        // Incomplete groups and protected Fn/Fn2 slots are ignored.
+        let ignored = Packets.rtpPairPlan(
+            baseOverrides: [:],
+            rdtGroups: [RDTGroup(mainSlot: 44, triggerSlot: nil), RDTGroup(mainSlot: 116, triggerSlot: 43)],
+            lwGroups: [],
+            rt: true
+        )
+        #expect(ignored.authorities.isEmpty)
+        #expect(ignored.baseEntries[44].keyType == 0)
+    }
+
+    @Test func rtpPairPlanLastWinMatchesOfficialLegacyFlow() {
+        // A (64) + D (66): both become type-4 entries of group 0; each keeps its own authority.
+        let plan = Packets.rtpPairPlan(
+            baseOverrides: [64: .hid(0x05)], // A remapped to B: authority uses the effective code
+            rdtGroups: [],
+            lwGroups: [LWGroup(firstSlot: 64, secondSlot: 66), LWGroup(firstSlot: 44, secondSlot: 65)],
+            rt: true
+        )
+        let a = plan.baseEntries[64]
+        let d = plan.baseEntries[66]
+        #expect(a.keyType == 4 && a.rtpNumber == 0 && a.groupNumber == 0 && a.posInGroup == 0 && a.rtFlag == 1)
+        #expect(d.keyType == 4 && d.rtpNumber == 0 && d.groupNumber == 0 && d.posInGroup == 1 && d.rtFlag == 1)
+        let w = plan.baseEntries[44]
+        let s = plan.baseEntries[65]
+        #expect(w.groupNumber == 1 && w.posInGroup == 0)
+        #expect(s.groupNumber == 1 && s.posInGroup == 1)
+        #expect(plan.authorities == [
+            RtpAuthorityEntry(number: 1, keyCode: 0x05), // A's effective binding
+            RtpAuthorityEntry(number: 2, keyCode: 0x07), // D
+            RtpAuthorityEntry(number: 3, keyCode: 0x1A), // W
+            RtpAuthorityEntry(number: 4, keyCode: 0x16), // S
+        ])
+        let packets = Packets.remapPackets(tableEntries: plan.baseEntries, group: 1)
+        #expect(entry(packets, slot: 64) == [64, 0xF8, 0x00, 0x00, 0x00, 0x01])
+        #expect(entry(packets, slot: 66) == [66, 0xF8, 0x00, 0x00, 0x01, 0x01])
+        #expect(entry(packets, slot: 44) == [44, 0xF8, 0x00, 0x01, 0x00, 0x01])
+
+        // Duplicate keys across pairs are skipped defensively.
+        let duplicate = Packets.rtpPairPlan(
+            baseOverrides: [:],
+            rdtGroups: [],
+            lwGroups: [LWGroup(firstSlot: 64, secondSlot: 66), LWGroup(firstSlot: 64, secondSlot: 65)],
+            rt: true
+        )
+        #expect(duplicate.authorities.count == 2)
+        #expect(duplicate.baseEntries[65].keyType == 0)
+    }
+
+    @Test func remapSequenceWithRtpPairsAndOverrides() {
+        let specs = makeSpecs(patch: [(15, 0), (18, 0), (19, 0)])
+        let seq = Packets.remapSequence(
+            baseOverrides: [63: .hid(0x29)],
+            rt: true,
+            device: specs,
+            rdtGroups: [RDTGroup(mainSlot: 44, triggerSlot: 43)],
+            lwGroups: [],
+            rdtEnabled: true,
+            lwEnabled: false,
+            lwReplace: false
+        )
+        #expect(seq.remap.count == 42)
+        let base = Array(seq.remap[0..<14])
+        #expect(entry(base, slot: 44) == [44, 0xF8, 0x01, 0x00, 0x00, 0x01])
+        #expect(entry(base, slot: 63) == [63, 0xFC, 0, 0x29, 0, 0])
+        #expect(seq.clearRtpUpper == Packets.clearRtpUpper())
+        // Authority: RTP pair (number 1, Q=0x14), then the override (number 2, Esc=0x29).
+        #expect(seq.authority.count == 4)
+        #expect(Array(seq.authority[0].prefix(2)) == [0xA7, 1])
+        #expect(seq.authority[1][0] == 0xA8 && seq.authority[1][1] == 1 && seq.authority[1][38] == 0x14)
+        #expect(Array(seq.authority[2].prefix(2)) == [0xA7, 2])
+        #expect(seq.authority[3][0] == 0xA8 && seq.authority[3][1] == 2 && seq.authority[3][38] == 0x29)
+        #expect(seq.commonSwitch[8] == 1)
+        #expect(seq.commonSwitch[10] == 2) // RDT only
+        #expect(Array(seq.fireAndForget[0].prefix(3)) == [0xFC, 0x0B, 0x00])
+
+        // Disabling RDT leaves no type-4 entries and no RTP authorities.
+        let plain = Packets.remapSequence(
+            baseOverrides: [63: .hid(0x29)],
+            rt: true,
+            device: specs,
+            rdtGroups: [RDTGroup(mainSlot: 44, triggerSlot: 43)],
+            lwGroups: [],
+            rdtEnabled: false,
+            lwEnabled: false,
+            lwReplace: false
+        )
+        #expect(entry(Array(plain.remap[0..<14]), slot: 44) == [44, 0xFC, 0, 0x1A, 0, 0])
+        #expect(plain.authority.count == 2)
+        #expect(Array(plain.authority[0].prefix(2)) == [0xA7, 1])
+        #expect(plain.commonSwitch[10] == 0)
+    }
+
+    @Test func customLightingPacketsMatchOfficialA75Layout() {
+        let colors: [Int: String] = [
+            0: "FF0000",   // Esc
+            100: "00FF00", // End (visual layout value 99)
+            121: "0000FF", // Right arrow
+        ]
+        let packets = Packets.customLightingPackets(colors: colors, brightness: 7)
+        #expect(packets.count == 7)
+        #expect(packets.allSatisfy { $0.count == 63 })
+        let first = packets[0]
+        #expect(Array(first.prefix(8)) == [0xAE, 0x01, 0x00, 0x00, 19, 0x06, 7, 0xFF])
+        // Esc is the first visual key: [128 + 0, FF, 00, 00].
+        #expect(Array(first[8..<12]) == [128, 0xFF, 0x00, 0x00])
+        // F1 (slot 2) is the second key with no colour: [128 + 2, 0, 0, 0].
+        #expect(Array(first[12..<16]) == [130, 0, 0, 0])
+        // 13 keys per packet, terminator at 8 + 13 * 4 = 60.
+        #expect(first[60] == 0xFF)
+        #expect(first[61] == 0 && first[62] == 0)
+
+        // Last packet holds 4 keys (Fn2, Left, Down, Right); Right has the blue colour.
+        let last = packets[6]
+        #expect(Array(last[8..<12]) == [128 + 117, 0, 0, 0])
+        #expect(Array(last[12..<16]) == [128 + 119, 0, 0, 0])
+        #expect(Array(last[16..<20]) == [128 + 120, 0, 0, 0])
+        #expect(Array(last[20..<24]) == [128 + 121, 0x00, 0x00, 0xFF])
+        #expect(last[24] == 0xFF)
+        #expect(last[25] == 0)
+
+        // End (slot 100, visual key index 71) is in packet 6 (0-based 5), entry index 6 (71 - 65).
+        // Its LED value is 99 (not the remap slot 100) and the green colour is included.
+        let endOffset = 8 + 6 * 4
+        #expect(Array(packets[5][endOffset..<(endOffset + 4)]) == [128 + 99, 0x00, 0xFF, 0x00])
+
+        // Brightness is clamped to 0…9; invalid colours fall back to black.
+        let clamped = Packets.customLightingPackets(colors: [0: "zzzzzz"], brightness: 99)
+        #expect(clamped[0][6] == 9)
+        #expect(Array(clamped[0][8..<12]) == [128, 0, 0, 0])
+    }
+
     @Test func ledMode() {
         // UI/state palette indices 0…6 map to wire values 1…7 (A75 palette 0 is unused).
         let packet = Packets.ledMode(LightingState(effect: 4, colorIndex: 5, brightness: 9, speed: 7))

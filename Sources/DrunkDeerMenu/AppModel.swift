@@ -14,6 +14,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
     case trigger
     case lighting
     case remap
+    case profiles
     case firmware
     case settings
 
@@ -24,6 +25,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
         case .trigger: return "Rapid Trigger"
         case .lighting: return "Подсветка"
         case .remap: return "Клавиши"
+        case .profiles: return "Профили"
         case .firmware: return "Прошивка"
         case .settings: return "Настройки"
         }
@@ -34,10 +36,19 @@ enum PanelTab: String, CaseIterable, Identifiable {
         case .trigger: return "waveform.path.ecg"
         case .lighting: return "light.max"
         case .remap: return "keyboard"
+        case .profiles: return "square.stack.3d.up"
         case .firmware: return "arrow.down.circle"
         case .settings: return "gearshape"
         }
     }
+}
+
+/// Which RDT/Last Win pair slot the next keyboard-map click assigns.
+enum RtpEditTarget: Equatable {
+    case rdtMain(Int)
+    case rdtTrigger(Int)
+    case lwFirst(Int)
+    case lwSecond(Int)
 }
 
 struct StatusMessage: Identifiable, Equatable {
@@ -64,6 +75,12 @@ final class AppModel: ObservableObject {
     @Published var status: StatusMessage?
     @Published var busyCount = 0
     @Published var rtEnabled = false
+    @Published var rdtEnabled = false
+    @Published var lwEnabled = false
+    @Published var lwReplaceEnabled = false
+    @Published var rdtGroups: [RDTGroup]
+    @Published var lwGroups: [LWGroup]
+    @Published var activeRtpTarget: RtpEditTarget?
     @Published var keySettings: [KeySetting]
     @Published var keyPointsDirty = false
     @Published var selectedTriggerSlot = 44
@@ -75,6 +92,7 @@ final class AppModel: ObservableObject {
     @Published var selectedRemapSlot = 63
     @Published var remapDirty = false
     @Published var lighting: LightingState
+    @Published var customLightingColors: [Int: String]
     @Published var hiddenLightingEffects: Set<UInt8>
     @Published var showHiddenLightingEffects = false
     @Published var fnKnobBrightnessEnabled: Bool
@@ -94,6 +112,8 @@ final class AppModel: ObservableObject {
     @Published var flashProgress: Double = 0
     @Published var flashPhase = ""
     @Published var showFlashConfirm = false
+    @Published var profiles: [ConfigurationProfile]
+    @Published var activeProfileID: UUID
 
     let hid: HIDController
     let session: DeviceSession
@@ -120,7 +140,13 @@ final class AppModel: ObservableObject {
         self.remapOverrides = loaded.remapOverrides
         self.fn1Overrides = loaded.fn1Overrides
         self.fn2Overrides = loaded.fn2Overrides
+        self.rdtGroups = loaded.rdtGroups
+        self.lwGroups = loaded.lwGroups
+        self.lwReplaceEnabled = loaded.lwReplace
         self.lighting = loaded.lighting
+        self.customLightingColors = loaded.customLightingColors
+        self.profiles = loaded.profiles
+        self.activeProfileID = loaded.activeProfileID
         self.hiddenLightingEffects = loaded.hiddenLightingEffects
         self.fnKnobBrightnessEnabled = loaded.fnKnobBrightnessEnabled
         self.scanThresholdPercent = loaded.scanThresholdPercent
@@ -149,6 +175,10 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.device = nil
             self.rtEnabled = false
+            self.rdtEnabled = false
+            self.lwEnabled = false
+            self.lwReplaceEnabled = false
+            self.activeRtpTarget = nil
             self.connection = .permissionDenied
             self.updateLiveTracking()
         }
@@ -376,6 +406,9 @@ final class AppModel: ObservableObject {
             let specs = try await session.identify()
             device = ConnectedDevice(descriptor: descriptor, specs: specs)
             rtEnabled = specs.rapidTrigger
+            rdtEnabled = specs.rdt
+            lwEnabled = specs.lastWin
+            lwReplaceEnabled = specs.lwReplace
             if specs.isSupported {
                 connection = .ready
                 showStatus("Клавиатура подключена", .success)
@@ -404,6 +437,10 @@ final class AppModel: ObservableObject {
         if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }
         device = nil
         rtEnabled = false
+        rdtEnabled = false
+        lwEnabled = false
+        lwReplaceEnabled = false
+        activeRtpTarget = nil
         if !wasPermissionDenied { connection = .searching }
         updateLiveTracking()
     }
@@ -431,12 +468,27 @@ final class AppModel: ObservableObject {
     }
 
     func persist() {
+        // Keep the active profile snapshot in sync with the live fields.
+        var updatedProfiles = profiles
+        let activeIndex = updatedProfiles.firstIndex { $0.id == activeProfileID }
+        if let activeIndex {
+            let name = updatedProfiles[activeIndex].name
+            updatedProfiles[activeIndex] = makeProfileSnapshot(id: activeProfileID, name: name)
+        } else {
+            let created = makeProfileSnapshot(id: activeProfileID, name: "Профиль 1")
+            updatedProfiles.append(created)
+        }
+        profiles = updatedProfiles
         let state = PersistedState(
             keySettings: keySettings,
             remapOverrides: remapOverrides,
             fn1Overrides: fn1Overrides,
             fn2Overrides: fn2Overrides,
+            rdtGroups: rdtGroups,
+            lwGroups: lwGroups,
+            lwReplace: lwReplaceEnabled,
             lighting: lighting,
+            customLightingColors: customLightingColors,
             hiddenLightingEffects: hiddenLightingEffects,
             fnKnobBrightnessEnabled: fnKnobBrightnessEnabled,
             scanThresholdPercent: scanThresholdPercent,
@@ -444,12 +496,30 @@ final class AppModel: ObservableObject {
             showDockIcon: showDockIcon,
             showStatusItem: showStatusItem,
             statusItemIcon: statusItemIcon,
-            needsReapply: needsReapply
+            needsReapply: needsReapply,
+            profiles: updatedProfiles,
+            activeProfileID: activeProfileID
         )
         do {
             try store.save(state)
         } catch {
             showStatus("Не удалось сохранить настройки: \(error.localizedDescription)", .error, autoClear: false)
         }
+    }
+
+    func makeProfileSnapshot(id: UUID, name: String) -> ConfigurationProfile {
+        ConfigurationProfile(
+            id: id,
+            name: name,
+            keySettings: keySettings,
+            remapOverrides: remapOverrides,
+            fn1Overrides: fn1Overrides,
+            fn2Overrides: fn2Overrides,
+            rdtGroups: rdtGroups,
+            lwGroups: lwGroups,
+            lwReplace: lwReplaceEnabled,
+            lighting: lighting,
+            customLightingColors: customLightingColors
+        )
     }
 }

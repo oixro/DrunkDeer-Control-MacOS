@@ -7,14 +7,28 @@ public struct LightingEffect: Equatable, Identifiable, Sendable {
     public let supportsColor: Bool
     public let supportsSpeed: Bool
     public let supportsBrightness: Bool
+
+    public init(code: UInt8, id: String, title: String, supportsColor: Bool, supportsSpeed: Bool, supportsBrightness: Bool) {
+        self.code = code
+        self.id = id
+        self.title = title
+        self.supportsColor = supportsColor
+        self.supportsSpeed = supportsSpeed
+        self.supportsBrightness = supportsBrightness
+    }
 }
 
 /// A75 ANSI lighting catalog from the official Antler bundle (`ddeerA75Colour.m_color_names`).
 /// The bundle array is Off, Turbo, Custom, Rotate…; wire code = max(0, arrayIndex - 2), so the
-/// user-facing list below is already indexed by its wire code 0…18.
+/// user-facing list below is already indexed by its wire code 0…18, plus the per-key
+/// «Своя подсветка» (custom light) effect at wire code 19. Order matches the official page
+/// (Off, Custom light, Rotate…).
 public enum LightingCatalog {
+    public static let customLightingCode: UInt8 = 19
+
     public static let effects: [LightingEffect] = [
         LightingEffect(code: 0, id: "color1", title: "Выкл.", supportsColor: false, supportsSpeed: false, supportsBrightness: false),
+        LightingEffect(code: 19, id: "color21", title: "Своя подсветка", supportsColor: false, supportsSpeed: false, supportsBrightness: true),
         LightingEffect(code: 1, id: "color2", title: "Вращение", supportsColor: false, supportsSpeed: true, supportsBrightness: true),
         LightingEffect(code: 2, id: "color9", title: "Постоянный свет", supportsColor: true, supportsSpeed: false, supportsBrightness: true),
         LightingEffect(code: 3, id: "color7", title: "Спектр", supportsColor: false, supportsSpeed: true, supportsBrightness: true),

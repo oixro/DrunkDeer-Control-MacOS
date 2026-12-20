@@ -3,16 +3,19 @@ import Testing
 @testable import DrunkDeerKit
 
 @Suite struct LightingAndKeyCatalogTests {
-    @Test func lightingCatalogHas19ContiguousEffects() {
-        #expect(LightingCatalog.effects.count == 19)
-        #expect(LightingCatalog.effects.map(\.code) == Array(0...18))
+    @Test func lightingCatalogHas20EffectsInOfficialOrder() {
+        #expect(LightingCatalog.effects.count == 20)
+        #expect(LightingCatalog.effects.map(\.code) == [0, 19] + Array(1...18))
         #expect(LightingCatalog.effects.first?.title == "Выкл.")
         #expect(LightingCatalog.effects.first?.id == "color1")
+        #expect(LightingCatalog.effects[1].code == LightingCatalog.customLightingCode)
+        #expect(LightingCatalog.effects[1].title == "Своя подсветка")
+        #expect(LightingCatalog.effects[1].id == "color21")
         #expect(LightingCatalog.effects.last?.title == "Случайный фонтан")
         #expect(LightingCatalog.effects.last?.id == "color25")
-        #expect(Set(LightingCatalog.effects.map(\.title)).count == 19)
-        for code in 0...18 { #expect(LightingCatalog.isValid(code: UInt8(code))) }
-        #expect(!LightingCatalog.isValid(code: 19))
+        #expect(Set(LightingCatalog.effects.map(\.title)).count == 20)
+        for code in 0...19 { #expect(LightingCatalog.isValid(code: UInt8(code))) }
+        #expect(!LightingCatalog.isValid(code: 20))
         #expect(!LightingCatalog.isValid(code: 0xFF))
         #expect(LightingCatalog.effect(code: 4)?.title == "Дыхание")
     }
@@ -21,14 +24,15 @@ import Testing
         let color = LightingCatalog.effects.filter(\.supportsColor).map(\.code)
         #expect(color == [2, 4, 5, 7, 10, 17])
         let speed = LightingCatalog.effects.filter { !$0.supportsSpeed }.map(\.code)
-        #expect(speed == [0, 2])
+        #expect(speed == [0, 19, 2])
         let brightness = LightingCatalog.effects.filter { !$0.supportsBrightness }.map(\.code)
         #expect(brightness == [0])
-        for effect in LightingCatalog.effects where !effect.supportsColor {
-            #expect(effect.code == 0 || effect.code != 0) // all listed rows keep explicit flags
-        }
+        let custom = LightingCatalog.effect(code: LightingCatalog.customLightingCode)
+        #expect(custom?.supportsColor == false)
+        #expect(custom?.supportsSpeed == false)
+        #expect(custom?.supportsBrightness == true)
         #expect(LightingCatalog.effects.map(\.id) == [
-            "color1", "color2", "color9", "color7", "color5", "color10", "color22",
+            "color1", "color21", "color2", "color9", "color7", "color5", "color10", "color22",
             "color3", "color6", "color23", "color8", "color14", "color12", "color17",
             "color18", "color24", "color15", "color13", "color25",
         ])

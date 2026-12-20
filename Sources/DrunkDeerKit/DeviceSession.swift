@@ -69,6 +69,88 @@ public final class DeviceSession {
         try await withDevice { try await hid.identify() }
     }
 
+    /// Unified save used by both the Rapid Trigger and Keys tabs: key points + common switch +
+    /// all three remap layers (with RDT/Last Win type-4 pair entries and their RTP authority
+    /// pairs) + outlier toggles. Mirrors the official web driver's combined save for A75.
+    public func applyConfiguration(
+        keySettings: [KeySetting],
+        rt: Bool,
+        rdt: Bool,
+        lw: Bool,
+        lwReplace: Bool,
+        rdtGroups: [RDTGroup],
+        lwGroups: [LWGroup],
+        baseOverrides: [Int: RemapBinding],
+        fn1Overrides: [Int: RemapBinding],
+        fn2Overrides: [Int: RemapBinding]
+    ) async throws {
+        try await withDevice {
+            let fresh = try await freshSupported()
+            let effectiveRdt = rt && rdt
+            let effectiveLw = rt && lw
+
+            let points = Packets.keyPointPackets(settings: keySettings, precision: fresh.precision)
+            for packet in points {
+                _ = try await hid.request(packet, expect: 0xB6, timeout: 0.8)
+            }
+            let target = SwitchState(
+                rapidTrigger: rt,
+                turbo: (effectiveRdt || effectiveLw) ? false : fresh.turbo,
+                lastWin: effectiveLw,
+                rdt: effectiveRdt,
+                rtMatch: fresh.rtMatch
+            )
+            _ = try await hid.request(Packets.commonSwitch(target), expect: 0xB5, timeout: 0.8)
+
+            let sequence = Packets.remapSequence(
+                baseOverrides: baseOverrides,
+                fn1Overrides: fn1Overrides,
+                fn2Overrides: fn2Overrides,
+                rt: rt,
+                device: fresh,
+                rdtGroups: rdtGroups,
+                lwGroups: lwGroups,
+                rdtEnabled: effectiveRdt,
+                lwEnabled: effectiveLw,
+                lwReplace: lwReplace,
+                turboEnabled: target.turbo
+            )
+            try hid.sendNoAck(sequence.preQuiesce)
+            try? await Task.sleep(nanoseconds: 15_000_000)
+            do {
+                for packet in sequence.remap {
+                    _ = try await hid.request(packet, expect: 0xA0, timeout: 0.8)
+                }
+                if let sentinel = sequence.clearRtpUpper {
+                    try hid.sendNoAck(sentinel)
+                    try? await Task.sleep(nanoseconds: 15_000_000)
+                }
+                for packet in sequence.authority {
+                    _ = try await hid.request(packet, expect: packet[0], timeout: 0.8)
+                }
+                _ = try await hid.request(sequence.commonSwitch, expect: 0xB5, timeout: 0.8)
+                for packet in sequence.fireAndForget {
+                    try hid.sendNoAck(packet)
+                }
+            } catch {
+                // PreQuiesce turned LW/RDT off. If any remap/authority packet failed, restore the
+                // target state best-effort so the keyboard is not left quiesced.
+                try? hid.sendNoAck(sequence.commonSwitch)
+                throw error
+            }
+        }
+    }
+
+    /// Sends only the Last Win «Replace full action» outlier toggle (write-only, no ACK).
+    public func setLwReplace(_ enabled: Bool) async throws {
+        try await withDevice {
+            guard hid.isConnected else { throw DeviceSessionError.notConnected }
+            try hid.sendNoAck(Packets.lastWinReplace(enabled))
+        }
+    }
+
+    /// Legacy helper used by `ddctl live-selftest`: apply key points and RT, preserving the
+    /// device's current LW/RDT flags.
     public func applyKeyPoints(settings: [KeySetting], rtEnabled: Bool) async throws {
         try await withDevice {
             let fresh = try await freshSupported()
@@ -82,6 +164,7 @@ public final class DeviceSession {
         }
     }
 
+    /// Legacy helper used by `ddctl live-selftest`.
     public func setRapidTrigger(enabled: Bool, keySettings: [KeySetting]) async throws {
         try await withDevice {
             let fresh = try await freshSupported()
@@ -94,12 +177,13 @@ public final class DeviceSession {
                     _ = try await hid.request(packet, expect: expect, timeout: 0.8)
                 }
             } else {
-                let state = fresh.switchState(rapidTrigger: false, lastWin: fresh.lastWin, rdt: fresh.rdt)
+                let state = SwitchState(rapidTrigger: false, turbo: fresh.turbo, lastWin: false, rdt: false, rtMatch: fresh.rtMatch)
                 _ = try await hid.request(Packets.commonSwitch(state), expect: 0xB5, timeout: 0.8)
             }
         }
     }
 
+    /// Legacy helper used by `ddctl live-selftest`.
     public func applyRemap(
         overrides: [Int: RemapBinding],
         fn1Overrides: [Int: RemapBinding] = [:],
@@ -141,10 +225,17 @@ public final class DeviceSession {
         }
     }
 
-    public func applyLighting(_ lighting: LightingState) async throws {
+    public func applyLighting(_ lighting: LightingState, customColors: [Int: String] = [:]) async throws {
         try await withDevice {
             guard hid.isConnected else { throw DeviceSessionError.notConnected }
-            try hid.sendNoAck(Packets.ledMode(lighting))
+            if lighting.effect == LightingCatalog.customLightingCode {
+                for packet in Packets.customLightingPackets(colors: customColors, brightness: lighting.brightness) {
+                    try hid.sendNoAck(packet)
+                    try? await Task.sleep(nanoseconds: 8_000_000)
+                }
+            } else {
+                try hid.sendNoAck(Packets.ledMode(lighting))
+            }
         }
     }
 

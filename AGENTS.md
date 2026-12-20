@@ -34,3 +34,20 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   («RY USB Adapter»), для его поиска нужен отдельный запланированный `IOHIDManager`.
 - Перед прошивкой из приложения убедиться, что Parallels/Windows VM не перехватывает USB
   (иначе «RY USB Adapter» уходит в VM и приложение его не видит).
+
+## Функции официального веб-драйвера (v1.0.5)
+
+- **RDT (Release Dual-Trigger / DKS) и Last Win (SOCD)** для A75 (0.039, oldHighPrec) сохраняются
+  в `PersistedState.rdtGroups` / `lwGroups` (до 5 групп) и пишутся legacy-путём официального
+  веб-драйвера: пары становятся `keyType = 4` записями в базовом слое remap-таблицы
+  (`[slot, 0xF8, rtpNumber, groupNumber, posInGroup, rtFlag]`), после 42 remap-пакетов идёт
+  `0xAA 0x00 0x01`, затем authority-пары `0xA7/0xA8` (сначала для RTP-пар, затем для override).
+  `0xFC 0x03` (create-rdt) и `0xFC 0x0A` для A75 не используются — это путь только X60/Ultra/Master.
+- RDT/LW включают RT и выключают друг друга; `lwReplace` отправляется `0xFC 0x0B` без ACK.
+- **«Своя подсветка»** — wire code 19: 7 пакетов `0xAE 0x01 0x00 0x00 0x13 0x06 <brightness> 0xFF`
+  с группами `[128+ledValue, R, G, B]` в визуальном порядке клавиш A75 (у End `ledValue = 99`,
+  не remap-слот 100), терминатор `0xFF` после последней клавиши пакета.
+- **Профили** — локальные `ConfigurationProfile` в `state.json` (не на клавиатуре), с экспортом и
+  импортом JSON; активный профиль синхронизируется с live-полями в `AppModel.persist()`.
+- **Смена режима Mac/Windows по USB недоступна** — только физические Fn2 + W / Fn2 + M; клик по
+  бейджу режима показывает подсказку.

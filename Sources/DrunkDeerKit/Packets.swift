@@ -9,6 +9,59 @@ public struct RemapSequence: Equatable, Sendable {
     public let fireAndForget: [[UInt8]]
 }
 
+/// One 126-slot remap-table entry as sent on the wire. `keyType == 4` is the RTP (RDT/LW) pair
+/// association entry: `[slot, 0xF8, rtpNumber, groupNumber, posInGroup, rtFlag]`.
+public struct RemapTableEntry: Equatable, Sendable {
+    public var keyCmd: UInt8
+    public var keyType: UInt8
+    public var keyCode: UInt8
+    public var rtpNumber: UInt8
+    public var groupNumber: UInt8
+    public var posInGroup: UInt8
+    public var rtFlag: UInt8
+
+    public init(
+        keyCmd: UInt8 = 0,
+        keyType: UInt8 = 0,
+        keyCode: UInt8 = 0,
+        rtpNumber: UInt8 = 0,
+        groupNumber: UInt8 = 0,
+        posInGroup: UInt8 = 0,
+        rtFlag: UInt8 = 1
+    ) {
+        self.keyCmd = keyCmd
+        self.keyType = keyType
+        self.keyCode = keyCode
+        self.rtpNumber = rtpNumber
+        self.groupNumber = groupNumber
+        self.posInGroup = posInGroup
+        self.rtFlag = rtFlag
+    }
+}
+
+/// An RTP authority pair entry (`0xA7`/`0xA8`): maps `rtpNumber` to the HID usage `keyCode`.
+public struct RtpAuthorityEntry: Equatable, Sendable {
+    public let number: UInt8
+    public let keyCode: UInt8
+
+    public init(number: UInt8, keyCode: UInt8) {
+        self.number = number
+        self.keyCode = keyCode
+    }
+}
+
+/// Result of applying RDT / Last Win pairs to the Default remap layer, mirroring the official
+/// web driver's `qA()` + `rtpSaveToKeyboard()` legacy (non-high-precision) flow used by A75.
+public struct RtpPairPlan: Equatable, Sendable {
+    public let baseEntries: [RemapTableEntry]
+    public let authorities: [RtpAuthorityEntry]
+
+    public init(baseEntries: [RemapTableEntry], authorities: [RtpAuthorityEntry]) {
+        self.baseEntries = baseEntries
+        self.authorities = authorities
+    }
+}
+
 public enum Packets {
     public static let reportID: UInt8 = 0x04
     public static let packetSize = 63
@@ -120,27 +173,46 @@ public enum Packets {
         0xE6: 0x40, // Right Alt
     ]
 
-    private static func writeEntry(_ binding: RemapBinding?, slot: Int, at offset: Int, into packet: inout [UInt8]) {
-        guard let binding, !binding.isEmpty else { return }
+    private static func tableEntry(from binding: RemapBinding?) -> RemapTableEntry {
+        guard let binding, !binding.isEmpty else { return RemapTableEntry() }
+        return RemapTableEntry(keyCmd: binding.keyCmd, keyType: binding.keyType, keyCode: binding.keyCode)
+    }
+
+    private static func writeTableEntry(_ entry: RemapTableEntry, slot: Int, at offset: Int, into packet: inout [UInt8]) {
+        guard entry.keyCmd != 0 else { return }
         packet[offset] = UInt8(slot)
-        if binding.isPlainHID, let mask = modifierMasks[binding.keyCode] {
-            packet[offset + 1] = binding.keyCmd
-            packet[offset + 2] = mask
-            return
-        }
-        switch binding.keyType {
+        switch entry.keyType {
         case 0:
-            packet[offset + 1] = binding.keyCmd
-            packet[offset + 3] = binding.keyCode
+            packet[offset + 1] = entry.keyCmd
+            if entry.keyCmd == 0xFC, let mask = modifierMasks[entry.keyCode] {
+                packet[offset + 2] = mask
+                return
+            }
+            packet[offset + 3] = entry.keyCode
         case 1, 2:
-            packet[offset + 1] = binding.keyCmd
-            packet[offset + 2] = binding.keyCode
+            packet[offset + 1] = entry.keyCmd
+            packet[offset + 2] = entry.keyCode
+        case 3:
+            packet[offset + 1] = entry.keyCmd
+        case 4:
+            packet[offset + 1] = 0xF8
+            packet[offset + 2] = entry.rtpNumber
+            packet[offset + 3] = entry.groupNumber
+            packet[offset + 4] = entry.posInGroup
+            packet[offset + 5] = entry.rtFlag
         default:
-            packet[offset + 1] = binding.keyCmd
+            packet[offset + 1] = entry.keyCmd
         }
     }
 
     private static func remapPackets(entries: [RemapBinding?], group: UInt8) -> [[UInt8]] {
+        precondition(entries.count == PersistedState.keyCount, "remap table must contain 126 slots")
+        return remapPackets(tableEntries: entries.map(tableEntry(from:)), group: group)
+    }
+
+    /// Fourteen packets for one layer; each slot occupies a fixed 6-byte cell (slots 0…8 in
+    /// packet 1, etc.), matching the official `sendRemapKeyData` writer.
+    public static func remapPackets(tableEntries entries: [RemapTableEntry], group: UInt8) -> [[UInt8]] {
         precondition(entries.count == PersistedState.keyCount, "remap table must contain 126 slots")
         return (1...14).map { packetNumber in
             var packet = [UInt8](repeating: 0, count: packetSize)
@@ -150,9 +222,9 @@ public enum Packets {
             packet[3] = UInt8(packetNumber)
             packet[4] = 0x0E
             packet[5] = group
-            for entry in 0..<9 {
-                let slot = (packetNumber - 1) * 9 + entry
-                writeEntry(entries[slot], slot: slot, at: 6 + entry * 6, into: &packet)
+            for entryIndex in 0..<9 {
+                let slot = (packetNumber - 1) * 9 + entryIndex
+                writeTableEntry(entries[slot], slot: slot, at: 6 + entryIndex * 6, into: &packet)
             }
             packet[60] = 0xA5
             return packet
@@ -186,6 +258,99 @@ public enum Packets {
         layerRemapPackets(layer: .base, overrides: baseOverrides)
             + layerRemapPackets(layer: .fn1, overrides: fn1Overrides)
             + layerRemapPackets(layer: .fn2, overrides: fn2Overrides)
+    }
+
+    // MARK: RDT / Last Win pairs (legacy A75 flow)
+
+    private static func authorityCode(for binding: RemapBinding?) -> UInt8 {
+        guard let binding, !binding.isEmpty else { return 0 }
+        // Modifier bindings store the HID usage (0xE0…) in keyCode, which is the hotKeyCode the
+        // official driver uses for RTP authority; other commands use keyCode as-is.
+        return binding.keyCode
+    }
+
+    /// Mirrors the official web driver's `qA()` for A75: copies the effective Default layer and
+    /// replaces pair slots with `keyType = 4` entries, producing the authority pairs to send
+    /// after the 14-packet base remap and `0xAA 0x00 0x01` clear sentinel.
+    public static func rtpPairPlan(
+        baseOverrides: [Int: RemapBinding],
+        rdtGroups: [RDTGroup],
+        lwGroups: [LWGroup],
+        rt: Bool
+    ) -> RtpPairPlan {
+        var bindings = RemapDefaults.bindings(for: .base)
+        for (slot, binding) in effectiveOverrides(baseOverrides, layer: .base) {
+            bindings[slot] = binding
+        }
+        var entries = bindings.map(tableEntry(from:))
+        let rtFlag: UInt8 = rt ? 1 : 0
+
+        struct RtpInfo {
+            let number: UInt8
+            let group: UInt8
+            let keyCode: UInt8
+        }
+        var bySlot: [Int: RtpInfo] = [:]
+        var order: [Int] = []
+        var nextNumber: UInt8 = 1
+        var nextGroup: UInt8 = 0
+
+        // RDT: the press key becomes a type-4 entry referencing the release key's RTP slot.
+        for group in rdtGroups where group.isComplete {
+            guard let main = group.mainSlot, let trigger = group.triggerSlot,
+                  entries.indices.contains(main), entries.indices.contains(trigger),
+                  main != trigger, !RemapDefaults.protectedPhysicalSlots.contains(main),
+                  !RemapDefaults.protectedPhysicalSlots.contains(trigger) else { continue }
+            let info: RtpInfo
+            if let existing = bySlot[trigger] {
+                info = existing
+            } else {
+                let created = RtpInfo(number: nextNumber, group: nextGroup, keyCode: authorityCode(for: bindings[trigger]))
+                nextNumber &+= 1
+                nextGroup &+= 1
+                bySlot[trigger] = created
+                order.append(trigger)
+                info = created
+            }
+            entries[main] = RemapTableEntry(
+                keyCmd: 0xFC, keyType: 4, keyCode: 0,
+                rtpNumber: info.number, groupNumber: info.group, posInGroup: 0, rtFlag: rtFlag
+            )
+        }
+
+        // Last Win: both keys become type-4 entries sharing a group; each keeps its own authority.
+        for group in lwGroups where group.isComplete {
+            guard let first = group.firstSlot, let second = group.secondSlot,
+                  first != second, entries.indices.contains(first), entries.indices.contains(second),
+                  !RemapDefaults.protectedPhysicalSlots.contains(first),
+                  !RemapDefaults.protectedPhysicalSlots.contains(second) else { continue }
+            // The web UI rejects a key used in two pairs; skip duplicates defensively.
+            guard bySlot[first] == nil, bySlot[second] == nil else { continue }
+            let groupNumber = nextGroup
+            nextGroup &+= 1
+            let firstInfo = RtpInfo(number: nextNumber, group: groupNumber, keyCode: authorityCode(for: bindings[first]))
+            nextNumber &+= 1
+            let secondInfo = RtpInfo(number: nextNumber, group: groupNumber, keyCode: authorityCode(for: bindings[second]))
+            nextNumber &+= 1
+            bySlot[first] = firstInfo
+            order.append(first)
+            bySlot[second] = secondInfo
+            order.append(second)
+            entries[first] = RemapTableEntry(
+                keyCmd: 0xFC, keyType: 4, keyCode: 0,
+                rtpNumber: 0, groupNumber: groupNumber, posInGroup: 0, rtFlag: rtFlag
+            )
+            entries[second] = RemapTableEntry(
+                keyCmd: 0xFC, keyType: 4, keyCode: 0,
+                rtpNumber: 0, groupNumber: groupNumber, posInGroup: 1, rtFlag: rtFlag
+            )
+        }
+
+        let authorities = order.compactMap { slot -> RtpAuthorityEntry? in
+            guard let info = bySlot[slot] else { return nil }
+            return RtpAuthorityEntry(number: info.number, keyCode: info.keyCode)
+        }
+        return RtpPairPlan(baseEntries: entries, authorities: authorities)
     }
 
     public static func clearRtpUpper() -> [UInt8] {
@@ -227,22 +392,50 @@ public enum Packets {
         pad([0xFD, 0x0C, mode])
     }
 
-    /// Builds the no-pairs remap stream: PreQuiesce → 42 remap packets (Default/Fn/Fn2) →
-    /// optional sentinel + per-override RTPAuthority pairs → final common switch → outlier toggles.
+    /// Builds the full save stream: PreQuiesce → 42 remap packets (Default/Fn/Fn2, with RDT/LW
+    /// type-4 entries in the Default layer when enabled) → optional sentinel + RTP authority
+    /// pairs for RDT/LW followed by per-override RTPAuthority pairs → final common switch →
+    /// outlier toggles.
     public static func remapSequence(
         baseOverrides: [Int: RemapBinding],
         fn1Overrides: [Int: RemapBinding] = [:],
         fn2Overrides: [Int: RemapBinding] = [:],
         rt: Bool,
-        device: DeviceSpecs
+        device: DeviceSpecs,
+        rdtGroups: [RDTGroup] = [],
+        lwGroups: [LWGroup] = [],
+        rdtEnabled: Bool? = nil,
+        lwEnabled: Bool? = nil,
+        lwReplace: Bool? = nil,
+        turboEnabled: Bool? = nil
     ) -> RemapSequence {
+        let rdt = rdtEnabled ?? device.rdt
+        let lw = lwEnabled ?? device.lastWin
+        let replace = lwReplace ?? device.lwReplace
+        let turbo = turboEnabled ?? device.turbo
+        let plan = rtpPairPlan(
+            baseOverrides: baseOverrides,
+            rdtGroups: rdt ? rdtGroups : [],
+            lwGroups: lw ? lwGroups : [],
+            rt: rt
+        )
+        let basePackets = remapPackets(tableEntries: plan.baseEntries, group: RemapLayer.base.group)
+        let remap = basePackets
+            + layerRemapPackets(layer: .fn1, overrides: fn1Overrides)
+            + layerRemapPackets(layer: .fn2, overrides: fn2Overrides)
+
+        var authority: [[UInt8]] = []
+        var number: UInt8 = 1
+        for entry in plan.authorities {
+            authority.append(rtpAuthority(entry.number))
+            authority.append(rtpAuthorityDownload(entry.number, usage: entry.keyCode))
+            number = max(number, entry.number &+ 1)
+        }
         let layers: [(RemapLayer, [Int: RemapBinding])] = [
             (.base, effectiveOverrides(baseOverrides, layer: .base)),
             (.fn1, effectiveOverrides(fn1Overrides, layer: .fn1)),
             (.fn2, effectiveOverrides(fn2Overrides, layer: .fn2)),
         ]
-        var authority: [[UInt8]] = []
-        var number: UInt8 = 1
         for (_, map) in layers {
             for slot in map.keys.sorted() {
                 guard let binding = map[slot] else { continue }
@@ -251,19 +444,20 @@ public enum Packets {
                 number = number &+ 1
             }
         }
-        let hasOverrides = layers.contains { !$0.1.isEmpty }
-        let quiet = SwitchState(rapidTrigger: rt, turbo: device.turbo, lastWin: false, rdt: false, rtMatch: device.rtMatch)
+        let hasOverrides = layers.contains { !$0.1.isEmpty } || !plan.authorities.isEmpty
+        let quiet = SwitchState(rapidTrigger: rt, turbo: turbo, lastWin: false, rdt: false, rtMatch: device.rtMatch)
+        let target = SwitchState(rapidTrigger: rt, turbo: turbo, lastWin: lw, rdt: rdt, rtMatch: device.rtMatch)
         return RemapSequence(
             preQuiesce: commonSwitch(quiet),
-            remap: fullRemapSequence(
-                baseOverrides: baseOverrides, fn1Overrides: fn1Overrides, fn2Overrides: fn2Overrides
-            ),
+            remap: remap,
             clearRtpUpper: hasOverrides ? clearRtpUpper() : nil,
             authority: authority,
-            commonSwitch: commonSwitch(device.switchState(rapidTrigger: rt)),
-            fireAndForget: [lastWinReplace(device.lwReplace), autoMatchMode(device.autoMatch)]
+            commonSwitch: commonSwitch(target),
+            fireAndForget: [lastWinReplace(replace), autoMatchMode(device.autoMatch)]
         )
     }
+
+    // MARK: Lighting
 
     public static func ledMode(_ lighting: LightingState) -> [UInt8] {
         let effect: LightingEffect? = LightingCatalog.isValid(code: lighting.effect) ? LightingCatalog.effect(code: lighting.effect) : nil
@@ -274,10 +468,65 @@ public enum Packets {
         }
         let brightness = min(lighting.brightness, PersistedState.maxLevel)
         let speed = min(lighting.speed, PersistedState.maxLevel)
-        // UI/state store palette slots 0…6 (Red…White); the firmware expects wire values 1…7
+        // UI/state palette slots 0…6 (Red…White); the firmware expects wire values 1…7
         // (A75 palette 0 is the unknown/unused slot). Sending the raw 0…6 shifted every colour
         // one step, so the previous palette entry was displayed on the keyboard.
         let color = effect?.supportsColor == true ? min(lighting.colorIndex, PersistedState.maxColorIndex) + 1 : 0
         return pad([0xAE, 0x01, 0x00, 0x00, mode, speed, brightness, color])
+    }
+
+    /// Visual-layout key value used by the custom-light packets: the A75 web layout assigns
+    /// End to 99, while the remap table uses slot 100 for the same key.
+    public static func customLightingKeyValue(forSlot slot: Int) -> UInt8 {
+        UInt8(clamping: slot == 100 ? 99 : slot)
+    }
+
+    private static func parseHexRGB(_ hex: String) -> (UInt8, UInt8, UInt8)? {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")).uppercased()
+        guard cleaned.count == 6, let value = UInt32(cleaned, radix: 16) else { return nil }
+        return (UInt8((value >> 16) & 0xFF), UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF))
+    }
+
+    /// «Своя подсветка» (custom light, wire code 19): 7 packets of 13 keys × `[128+slot, R, G, B]`
+    /// in visual keyboard order, each packet terminated by 0xFF. Mirrors the official
+    /// `buildPkt_custom_led_mode_select` + `sendTurboLedModeData` path for A75.
+    public static func customLightingPackets(colors: [Int: String], brightness: UInt8) -> [[UInt8]] {
+        let level = min(brightness, PersistedState.maxLevel)
+        var entries: [[UInt8]] = []
+        entries.reserveCapacity(KeyboardLayout.flat.count)
+        for key in KeyboardLayout.flat {
+            let value = 128 &+ customLightingKeyValue(forSlot: key.slot)
+            let rgb = colors[key.slot].flatMap(parseHexRGB) ?? (0, 0, 0)
+            entries.append([value, rgb.0, rgb.1, rgb.2])
+        }
+        var packets: [[UInt8]] = []
+        let perPacket = 13
+        var index = 0
+        while index < entries.count {
+            let chunk = Array(entries[index..<min(index + perPacket, entries.count)])
+            var packet = [UInt8](repeating: 0, count: packetSize)
+            packet[0] = 0xAE
+            packet[1] = 0x01
+            packet[2] = 0x00
+            packet[3] = 0x00
+            packet[4] = LightingCatalog.customLightingCode
+            packet[5] = 0x06
+            packet[6] = level
+            packet[7] = 0xFF
+            for (offset, entry) in chunk.enumerated() {
+                let base = 8 + offset * 4
+                packet[base] = entry[0]
+                packet[base + 1] = entry[1]
+                packet[base + 2] = entry[2]
+                packet[base + 3] = entry[3]
+            }
+            let terminator = 8 + chunk.count * 4
+            if terminator < packetSize {
+                packet[terminator] = 0xFF
+            }
+            packets.append(packet)
+            index += perPacket
+        }
+        return packets
     }
 }

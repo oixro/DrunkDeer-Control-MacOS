@@ -37,7 +37,11 @@ import Testing
             state.remapOverrides = [63: .hid(0x29)]
             state.fn1Overrides = [64: .hid(0x1E), 65: .media(0x93)]
             state.fn2Overrides = [98: .lighting(7), 100: .mouse(0xB0)]
+            state.rdtGroups = [RDTGroup(mainSlot: 44, triggerSlot: 43)]
+            state.lwGroups = [LWGroup(firstSlot: 64, secondSlot: 66)]
+            state.lwReplace = true
             state.lighting = LightingState(effect: 4, colorIndex: 2, brightness: 7, speed: 3, lastActiveEffect: 4)
+            state.customLightingColors = [64: "FF8800", 100: "00FF00"]
             state.hiddenLightingEffects = [1, 6, 18]
             state.fnKnobBrightnessEnabled = false
             state.scanThresholdPercent = 17
@@ -117,8 +121,8 @@ import Testing
         // 0 = Esc is protected on Fn2; 42's lighting(9) equals the Fn2 factory binding; 98 differs.
         state.fn2Overrides = [0: .hid(0x29), 42: .lighting(9), 98: .media(0x90)]
         state.lighting = LightingState(effect: 1, colorIndex: 9, brightness: 99, speed: 99, lastActiveEffect: 250)
-        // 0 (Выкл.) must never be hidden; 19/250 are not catalog effects; 2 and 17 stay.
-        state.hiddenLightingEffects = [0, 2, 17, 19, 250]
+        // 0 (Выкл.) must never be hidden; 20/250 are not catalog effects; 2, 17 and 19 stay.
+        state.hiddenLightingEffects = [0, 2, 17, 19, 20, 250]
         state.scanThresholdPercent = 999
 
         let normalized = state.normalized()
@@ -130,7 +134,7 @@ import Testing
         #expect(normalized.lighting.brightness == 9)
         #expect(normalized.lighting.speed == 9)
         #expect(normalized.lighting.lastActiveEffect == nil)
-        #expect(normalized.hiddenLightingEffects == [2, 17])
+        #expect(normalized.hiddenLightingEffects == [2, 17, 19])
         #expect(normalized.scanThresholdPercent == 50)
 
         state.scanThresholdPercent = -5
@@ -180,5 +184,77 @@ import Testing
             #expect(FileManager.default.fileExists(atPath: store.fileURL.path))
             #expect(store.load() == .default())
         }
+    }
+
+    @Test func legacyStateWithoutRtpAndProfilesLoadsWithDefaults() throws {
+        try withTempDirectory { dir in
+            let store = StateStore(directory: dir)
+            var object = try #require(
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
+            )
+            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID"] {
+                object.removeValue(forKey: key)
+            }
+            try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: object).write(to: store.fileURL)
+
+            let result = store.loadResult()
+            #expect(result.recoveredFromCorruption == false)
+            #expect(result.state.rdtGroups.isEmpty)
+            #expect(result.state.lwGroups.isEmpty)
+            #expect(result.state.lwReplace == false)
+            #expect(result.state.customLightingColors.isEmpty)
+            #expect(result.state.profiles.count == 1)
+            #expect(result.state.profiles[0].name == "Профиль 1")
+            #expect(result.state.activeProfileID == result.state.profiles[0].id)
+            #expect(result.state.profiles[0].id == PersistedState.defaultProfileID)
+        }
+    }
+
+    @Test func normalizedSanitizesRtpPairsColorsAndProfiles() {
+        var state = PersistedState.default()
+        state.rdtGroups = [
+            RDTGroup(mainSlot: 44, triggerSlot: 43),
+            RDTGroup(mainSlot: 44, triggerSlot: 44),
+            RDTGroup(mainSlot: 116, triggerSlot: 43),
+            RDTGroup(mainSlot: 999, triggerSlot: 43),
+            RDTGroup(mainSlot: 65, triggerSlot: 66),
+            RDTGroup(mainSlot: 64, triggerSlot: 67),
+        ]
+        state.lwGroups = [
+            LWGroup(firstSlot: 64, secondSlot: 66),
+            LWGroup(firstSlot: 64, secondSlot: 65), // first repeats -> dropped
+            LWGroup(firstSlot: 67, secondSlot: 67), // same key -> dropped
+            LWGroup(firstSlot: 116, secondSlot: 43), // protected -> dropped
+            LWGroup(firstSlot: 44, secondSlot: 65), // second repeats -> dropped
+        ]
+        state.customLightingColors = [64: "#ff8800", 100: "00ff00", 200: "FFFFFF", 65: "bad", 66: "GGGGGG"]
+        var first = state.makeProfile(id: UUID(), name: "  ")
+        first.customLightingColors = [64: "aabbcc"]
+        var second = state.makeProfile(id: first.id, name: "Дубль")
+        state.profiles = [first, second]
+        state.activeProfileID = UUID() // unknown -> falls back to first
+
+        let normalized = state.normalized()
+        #expect(normalized.rdtGroups.count == 5)
+        #expect(normalized.rdtGroups[0] == RDTGroup(mainSlot: 44, triggerSlot: 43))
+        #expect(normalized.rdtGroups[1].mainSlot == 44 && normalized.rdtGroups[1].triggerSlot == nil)
+        #expect(normalized.rdtGroups[2].mainSlot == nil && normalized.rdtGroups[2].triggerSlot == 43)
+        #expect(normalized.rdtGroups[3].mainSlot == nil && normalized.rdtGroups[3].triggerSlot == 43)
+        #expect(normalized.rdtGroups[4] == RDTGroup(mainSlot: 65, triggerSlot: 66))
+
+        #expect(normalized.lwGroups.count == 5)
+        #expect(normalized.lwGroups[0] == LWGroup(firstSlot: 64, secondSlot: 66))
+        #expect(normalized.lwGroups[1] == LWGroup(firstSlot: nil, secondSlot: 65))
+        #expect(normalized.lwGroups[2] == LWGroup(firstSlot: 67, secondSlot: nil))
+        #expect(normalized.lwGroups[3] == LWGroup(firstSlot: nil, secondSlot: 43))
+        #expect(normalized.lwGroups[4] == LWGroup(firstSlot: 44, secondSlot: nil))
+
+        #expect(normalized.customLightingColors == [64: "FF8800", 100: "00FF00"])
+        #expect(normalized.profiles.count == 2)
+        #expect(normalized.profiles[0].name == "Профиль 1")
+        #expect(normalized.profiles[0].customLightingColors == [64: "AABBCC"])
+        #expect(normalized.profiles[1].id != normalized.profiles[0].id)
+        #expect(normalized.activeProfileID == normalized.profiles[0].id)
     }
 }

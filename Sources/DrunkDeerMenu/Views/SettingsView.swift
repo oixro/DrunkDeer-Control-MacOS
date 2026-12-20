@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import DrunkDeerKit
 
@@ -12,6 +13,7 @@ struct SettingsView: View {
 
             launchCard
             appearanceCard
+            helpCard
         }
         .padding(.horizontal, 24)
         .padding(.top, 16)
@@ -146,6 +148,37 @@ struct SettingsView: View {
             }
         }
         .deerCard(padding: 14, cornerRadius: 20)
+    }
+
+    private var helpCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Справка")
+                .font(.headline)
+            HStack(spacing: 10) {
+                Button("Руководство пользователя") {
+                    openURL("https://drunkdeer.com/pages/user-manual-select")
+                }
+                .buttonStyle(DeerGlassButtonStyle())
+                .controlSize(.small)
+                Button("Официальный сайт DrunkDeer") {
+                    openURL("https://drunkdeer-antler.com/")
+                }
+                .buttonStyle(DeerGlassButtonStyle())
+                .controlSize(.small)
+                Spacer(minLength: 0)
+            }
+            Text("Режимы Mac и Windows используют разные прошивки. Переключение режима — на самой клавиатуре: Fn2 + W (Windows) или Fn2 + M (Mac); после переключения проверьте обновления на вкладке «Прошивка». Нажмите на значок режима в сайдбаре, чтобы увидеть подсказку.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .deerCard(padding: 14, cornerRadius: 20)
+    }
+
+    private func openURL(_ string: String) {
+        if let url = URL(string: string) {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private func settingToggle(

@@ -83,6 +83,8 @@ struct MainWindowView: View {
             LightingView()
         case .remap:
             RemapView()
+        case .profiles:
+            ProfilesView()
         case .firmware:
             FirmwareView()
         case .settings:

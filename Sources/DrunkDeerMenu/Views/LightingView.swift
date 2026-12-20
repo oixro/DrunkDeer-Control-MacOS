@@ -1,10 +1,29 @@
+import AppKit
+import Combine
 import SwiftUI
 import DrunkDeerKit
 
+private final class LightingEditorState: ObservableObject {
+    @Published var customSelection: Set<Int> = []
+    @Published var customColor: Color = Color(red: 1, green: 0, blue: 0)
+}
+
 struct LightingView: View {
     @EnvironmentObject var model: AppModel
+    @StateObject private var editor = LightingEditorState()
+
+    private var customSelection: Set<Int> {
+        get { editor.customSelection }
+        nonmutating set { editor.customSelection = newValue }
+    }
+
+    private var customColor: Color {
+        get { editor.customColor }
+        nonmutating set { editor.customColor = newValue }
+    }
 
     private var palette: [Color] { LightingPalette.colors }
+    private static let customPaletteHex = ["FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF", "FFFFFF"]
 
     private var currentEffect: LightingEffect? {
         LightingCatalog.effect(code: model.lighting.effect)
@@ -16,6 +35,10 @@ struct LightingView: View {
 
     private var hiddenEffects: [LightingEffect] {
         LightingCatalog.effects.filter { model.hiddenLightingEffects.contains($0.code) }
+    }
+
+    private var isCustomLighting: Bool {
+        model.lighting.effect == LightingCatalog.customLightingCode
     }
 
     private let gridColumns = [
@@ -30,6 +53,10 @@ struct LightingView: View {
             HStack(alignment: .top, spacing: 16) {
                 effectGrid
                 settingsCard
+            }
+
+            if isCustomLighting {
+                customLightingCard
             }
         }
         .padding(.horizontal, 24)
@@ -203,7 +230,12 @@ struct LightingView: View {
             Text("Настройки")
                 .font(.headline)
 
-            if let effect = currentEffect, effect.supportsColor {
+            if isCustomLighting {
+                Text("Цвет каждой клавиши выбирается на схеме ниже. Цвета хранятся в приложении и отправляются на клавиатуру.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let effect = currentEffect, effect.supportsColor {
                 Text("Цвет")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -286,7 +318,207 @@ struct LightingView: View {
         .frame(width: 256)
     }
 
+    private var customLightingCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Своя подсветка")
+                    .font(.headline)
+                if customSelection.isEmpty {
+                    Text("Кликните клавишу на схеме; ⌥ + клик — выбрать несколько")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    PillLabel(text: "Выбрано клавиш: \(customSelection.count)", color: .deerAccent)
+                }
+                Spacer(minLength: 8)
+                Button("Выбрать все") {
+                    customSelection = Set(KeyboardLayout.flat.map(\.slot))
+                }
+                .buttonStyle(DeerGlassButtonStyle())
+                .controlSize(.small)
+                .disabled(model.isFlashing)
+                Button("Снять выбор") {
+                    customSelection = []
+                }
+                .buttonStyle(DeerGlassButtonStyle())
+                .controlSize(.small)
+                .disabled(customSelection.isEmpty || model.isFlashing)
+            }
+
+            HStack(alignment: .top, spacing: 12) {
+                CustomLightingMapView(
+                    colors: model.customLightingColors,
+                    selectedSlots: customSelection,
+                    height: 150,
+                    onSelect: { slot in
+                        if NSEvent.modifierFlags.contains(.option) {
+                            if customSelection.contains(slot) {
+                                customSelection.remove(slot)
+                            } else {
+                                customSelection.insert(slot)
+                            }
+                        } else {
+                            customSelection = [slot]
+                        }
+                    }
+                )
+                .frame(maxWidth: .infinity)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Цвет выбранных клавиш")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 6), count: 4), spacing: 6) {
+                        ForEach(0..<7, id: \.self) { index in
+                            Button {
+                                applyCustomColor(Self.customPaletteHex[index])
+                            } label: {
+                                Circle()
+                                    .fill(palette[index])
+                                    .frame(width: 22, height: 22)
+                                    .overlay(Circle().stroke(Color.primary.opacity(0.18), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .help(colorName(index))
+                            .accessibilityLabel(Text(colorName(index)))
+                            .disabled(model.isFlashing || customSelection.isEmpty)
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        ColorPicker("", selection: $editor.customColor, supportsOpacity: false)
+                            .labelsHidden()
+                            .frame(width: 32)
+                            .disabled(model.isFlashing || customSelection.isEmpty)
+                            .help("Выбрать произвольный цвет для выбранных клавиш")
+                            .onChange(of: editor.customColor) { _, newValue in
+                                guard !customSelection.isEmpty else { return }
+                                if let hex = hexString(from: newValue) {
+                                    model.setCustomLightingColor(hex: hex, for: customSelection)
+                                }
+                            }
+                        Text("Свой цвет")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Очистить цвет") {
+                        model.clearCustomLightingColors(for: customSelection)
+                    }
+                    .buttonStyle(DeerGlassButtonStyle())
+                    .controlSize(.small)
+                    .disabled(model.isFlashing || customSelection.isEmpty)
+                    Spacer(minLength: 0)
+                    Text("Цвета хранятся в приложении и сразу отправляются на клавиатуру.")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(width: 138, alignment: .leading)
+            }
+        }
+        .deerCard(padding: 12, cornerRadius: 20)
+    }
+
+    private func applyCustomColor(_ hex: String) {
+        guard !customSelection.isEmpty else {
+            model.showStatus("Сначала выберите клавишу на схеме", .info)
+            return
+        }
+        model.setCustomLightingColor(hex: hex, for: customSelection)
+    }
+
+    private func hexString(from color: Color) -> String? {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        let r = Int((min(max(rgb.redComponent, 0), 1) * 255).rounded())
+        let g = Int((min(max(rgb.greenComponent, 0), 1) * 255).rounded())
+        let b = Int((min(max(rgb.blueComponent, 0), 1) * 255).rounded())
+        return String(format: "%02X%02X%02X", r, g, b)
+    }
+
     private func colorName(_ index: Int) -> String {
         LightingPalette.name(index)
+    }
+}
+
+/// Keyboard map for the «Своя подсветка» effect: each key is filled with its assigned colour
+/// (or neutral when unset); clicking selects keys for colouring.
+private struct CustomLightingMapView: View {
+    let colors: [Int: String]
+    let selectedSlots: Set<Int>
+    var height: CGFloat = 150
+    let onSelect: (Int) -> Void
+
+    private let gap: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { geometry in
+            let keyHeight = (height - gap * 5) / 6
+            VStack(spacing: gap) {
+                ForEach(Array(KeyboardLayout.rows.enumerated()), id: \.offset) { _, row in
+                    let unit = (geometry.size.width - CGFloat(row.count - 1) * gap) / 16.0
+                    HStack(alignment: .top, spacing: gap) {
+                        ForEach(row, id: \.slot) { key in
+                            keyButton(key, width: unit * CGFloat(key.width), height: keyHeight)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func rgb(for hex: String?) -> (r: Double, g: Double, b: Double)? {
+        guard let hex else { return nil }
+        let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")).uppercased()
+        guard cleaned.count == 6, let value = UInt32(cleaned, radix: 16) else { return nil }
+        return (Double((value >> 16) & 0xFF) / 255.0, Double((value >> 8) & 0xFF) / 255.0, Double(value & 0xFF) / 255.0)
+    }
+
+    private func keyButton(_ key: KeyboardLayout.LayoutKey, width: CGFloat, height: CGFloat) -> some View {
+        let selected = selectedSlots.contains(key.slot)
+        let rgb = rgb(for: colors[key.slot])
+        let fill: Color = rgb.map { Color(red: $0.r, green: $0.g, blue: $0.b) } ?? Color.primary.opacity(0.06)
+        let luminance: Double = rgb.map { 0.299 * $0.r + 0.587 * $0.g + 0.114 * $0.b } ?? 0
+        let textColor: Color = rgb == nil ? Color.primary.opacity(0.86) : (luminance > 0.62 ? Color.black.opacity(0.86) : Color.white.opacity(0.94))
+        let longLabel = key.isModifier || key.label.count > 2
+        let fontSize: CGFloat = key.label.count > 4 ? 7.0 : (longLabel ? 7.5 : 9.0)
+        return Button {
+            onSelect(key.slot)
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(fill)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(
+                                selected ? Color.deerAccent : Color.primary.opacity(0.10),
+                                lineWidth: selected ? 1.8 : 0.6
+                            )
+                    )
+                    .shadow(color: selected ? Color.deerAccent.opacity(0.45) : .clear, radius: 4, y: 1)
+                if let sub = key.sub, width >= 24 {
+                    Text(sub)
+                        .font(.system(size: 6, weight: .medium))
+                        .foregroundStyle(textColor.opacity(0.7))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(.top, 2)
+                        .padding(.trailing, 3)
+                }
+                Text(key.code == "space" ? "Space" : key.label)
+                    .font(.system(size: fontSize, weight: selected ? .bold : .semibold))
+                    .foregroundStyle(textColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 1)
+            }
+            .frame(width: width, height: height)
+        }
+        .buttonStyle(.plain)
+        .help(rgb == nil ? "\(key.label) — цвет не задан" : "\(key.label) — #\(colors[key.slot] ?? "")")
+        .accessibilityLabel(Text(key.label))
+        .accessibilityValue(Text(colors[key.slot].map { "Цвет \($0)" } ?? "Цвет не задан"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

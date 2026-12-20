@@ -96,6 +96,11 @@ struct RemapView: View {
                     }
                     .buttonStyle(DeerGlassButtonStyle())
                     .disabled(model.overrides(for: layer).isEmpty || model.isFlashing)
+                    Button("Сбросить всё") {
+                        model.resetAllRemapLayers()
+                    }
+                    .buttonStyle(DeerGlassButtonStyle())
+                    .disabled(model.remapOverrideCount == 0 || model.isFlashing)
                     Button("Применить") {
                         model.applyRemap()
                     }

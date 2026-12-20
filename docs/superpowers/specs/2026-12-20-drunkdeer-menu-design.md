@@ -818,3 +818,55 @@ drunkdeer-menu/
   из загрузчика через `HIDController.recoverFlash`.
 - `swift test`: **68 тестов в 13 сьютах** (обновлён тест `enterBootloaderReport`: 64 байта,
   `04 A5 01`, добивка 0xFF). Версия **1.0.4**.
+
+
+### 13.9 Функции официального веб-драйвера, которых не было в приложении (версия 1.0.5)
+
+Сверено с официальным веб-драйвером `https://drunkdeer-antler.com/drunk/index.html`
+(`index.QC8Mvgui.js`, A75 0.039, Mac-режим) и его протоколом.
+
+- **Release Dual-Trigger (DKS)** и **Last Win (SOCD)**:
+  - В веб-драйвере для A75 (`keyboard_type = 75`, не X60/Ultra/Master) пары сохраняются не через
+    `sendCreateRdtData`/`sendCreateLwData` (`0xFC 0x03`/`0xFC 0x01`), а legacy-путём
+    `rtpSaveToKeyboard`: копия базового слоя remap-таблицы, где клавиши пары заменяются
+    type-4 записями `[slot, 0xF8, rtpNumber, groupNumber, posInGroup, rtFlag]` (rtFlag = RT mode),
+    14 remap-пакетов группы 1, `0xAA 0x00 0x01`, затем пары `0xA7/0xA8` (authority) для каждой
+    клавиши пары. В приложении это `Packets.rtpPairPlan` + расширенный `Packets.remapSequence`;
+    сохраняется единым `DeviceSession.applyConfiguration` (9 key-point пакетов + common switch +
+    42 remap-пакета + clear upper + authority + финальный common switch + `0xFC 0x0B`/`0xFD 0x0C`).
+  - RDT-группа: клавиша нажатия (`mainSlot`) и клавиша отпускания (`triggerSlot`), до 5 групп;
+    нажатие становится type-4 (rtpNumber/groupNumber клавиши отпускания, posInGroup 0), клавиша
+    отпускания остаётся обычной HID-клавишей и получает authority. LW-группа: две клавиши
+    (posInGroup 0/1, общий groupNumber), обе становятся type-4, у каждой свой rtpNumber/authority.
+    Повторное использование клавиш и защищённые Fn/Fn2 запрещены. Включение RDT/LW автоматически
+    включает RT и выключает другую функцию; выключение RT выключает обе; тумблеры применяются
+    сразу. «Заменять действие полностью» (`lwReplace`) отправляется `0xFC 0x0B` без ACK.
+  - Группы и `lwReplace` хранятся в `PersistedState` (`rdtGroups`, `lwGroups`, `lwReplace`);
+    флаги `rt/rdt/lw/lwReplace` читаются из identity при подключении.
+- **Пресеты выбора и сброс:** «WASD», «Все», «Буквы», «Цифры», «Только основная»; «Сбросить
+  клавишу» и «Сбросить все» на вкладке Rapid Trigger; «Сбросить всё» на вкладке Клавиши.
+- **«Своя подсветка»** (`color.color21`, wire code 19): 20-й эффект в каталоге (порядок как на
+  сайте: Выкл., Своя подсветка, Вращение, …). 7 пакетов `0xAE 0x01 0x00 0x00 0x13 0x06 brightness
+  0xFF` + до 13 групп `[128+ledValue, R, G, B]` + `0xFF`-терминатор; `ledValue` — значение из
+  визуальной раскладки A75 (`End = 99`, а не remap-слот 100). Цвета хранятся в
+  `PersistedState.customLightingColors` (slot → RRGGBB), редактор — схема клавиш с ⌥-мультивыбором,
+  7 цветов палитры и ColorPicker; яркость общая, скорость не используется.
+- **Профили (configuration files):** локальные `ConfigurationProfile` (точки, 3 слоя раскладки,
+  RDT/LW, lwReplace, подсветка, цвета своей подсветки) в `state.json`, вкладка «Профили»:
+  переключение, создание, переименование, копия, удаление, экспорт/импорт JSON (NSSavePanel/
+  NSOpenPanel). Переключение сохраняет текущий профиль, применяет подсветку и помечает настройки
+  клавиатуры к применению.
+- **Режим Mac/Windows:** в официальном веб-драйвере и протоколе нет USB-команды смены режима —
+  только аппаратные Fn2 + W / Fn2 + M (клавиатура переподключается с другим VID/PID). Клик по
+  бейджу режима в сайдбаре открывает popover с этой подсказкой; в настройках добавлена карточка
+  «Справка» со ссылками на руководство и сайт.
+- **Не добавлено (не применимо к A75):** RT Match / AutoMatch-режимы (в веб-драйвере только для
+  A75 Ultra/Master/X60), тумблер Turbo в UI (скрыт для A75), LED Strip (только X60), японские
+  служебные клавиши KANA/Loop/NoLoop.
+- **Проверка:** `swift test` — **74 теста в 13 сьютах** (новые тесты: `rtpPairPlanRDT`,
+  `rtpPairPlanLastWin`, `remapSequenceWithRtpPairsAndOverrides`, `customLightingPackets`,
+  `legacyStateWithoutRtpAndProfilesLoadsWithDefaults`, `normalizedSanitizesRtpPairsColorsAndProfiles`).
+  На реальной A75 0.039 проверены в приложении: включение/выключение RDT и RT (флаги identity
+  `rt/rdt` менялись и вернулись в исходные `false`), сохранение пары W→Q, «Своя подсветка»
+  (цвета применяются и отправляются на клавиатуру), отображение вкладок «Профили» и подсказки по
+  клику на бейдж режима. Версия **1.0.5** (`CFBundleVersion 6`).

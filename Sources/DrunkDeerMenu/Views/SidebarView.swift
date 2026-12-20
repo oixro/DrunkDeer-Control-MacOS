@@ -1,7 +1,13 @@
+import Combine
 import SwiftUI
+
+private final class SidebarUIState: ObservableObject {
+    @Published var showModeHelp = false
+}
 
 struct SidebarView: View {
     @EnvironmentObject var model: AppModel
+    @StateObject private var ui = SidebarUIState()
 
     private var statusColor: Color {
         switch model.connection {
@@ -122,16 +128,62 @@ struct SidebarView: View {
     }
 
     private func modeBadge(_ mode: String) -> some View {
-        Text(mode)
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(mode == "Mac" ? Color.black.opacity(0.82) : Color.primary.opacity(0.82))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(
-                Capsule().fill(mode == "Mac" ? Color.deerAccent.opacity(0.85) : Color.primary.opacity(0.12))
-            )
-            .fixedSize()
-            .accessibilityLabel("Режим \(mode)")
+        Button {
+            ui.showModeHelp.toggle()
+        } label: {
+            Text(mode)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(mode == "Mac" ? Color.black.opacity(0.82) : Color.primary.opacity(0.82))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(
+                    Capsule().fill(mode == "Mac" ? Color.deerAccent.opacity(0.85) : Color.primary.opacity(0.12))
+                )
+                .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .help("Режим \(mode). Нажмите, чтобы увидеть, как переключить режим")
+        .accessibilityLabel("Режим \(mode)")
+        .popover(isPresented: $ui.showModeHelp, arrowEdge: .bottom) {
+            modeHelpPopover(mode)
+        }
+    }
+
+    private func modeHelpPopover(_ mode: String) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Режим клавиатуры: \(mode)")
+                .font(.headline)
+            Text("Режим переключает сама клавиатура — по USB нет команды для смены режима. При переключении она на несколько секунд отключается и подключается снова уже с другим USB-идентификатором.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 5) {
+                shortcutRow(keys: "Fn2 + W", title: "режим Windows")
+                shortcutRow(keys: "Fn2 + M", title: "режим Mac")
+            }
+            Text("Прошивки для режимов разные: после переключения проверьте обновления на вкладке «Прошивка».")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(width: 310)
+    }
+
+    private func shortcutRow(keys: String, title: String) -> some View {
+        HStack(spacing: 8) {
+            Text(keys)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.primary.opacity(0.09))
+                )
+            Text(title)
+                .font(.caption)
+            Spacer(minLength: 0)
+        }
     }
 
     private static var appVersion: String {
