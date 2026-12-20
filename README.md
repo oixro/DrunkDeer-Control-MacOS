@@ -1,500 +1,491 @@
 # DrunkDeer Control
 
 <p align="center">
-  <img src="docs/screenshots/trigger-dark.png" alt="DrunkDeer Control — Rapid Trigger в окне macOS 27" width="900">
+  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/English-111827?style=flat-square"></a>
+  <a href="README.ru.md"><img alt="Русский" src="https://img.shields.io/badge/Русский-1F6FEB?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="#возможности"><img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-111827?style=flat-square&logo=apple&logoColor=white"></a>
-  <a href="#сборка-и-запуск"><img alt="Swift 6.2" src="https://img.shields.io/badge/Swift-6.2-F05138?style=flat-square&logo=swift&logoColor=white"></a>
-  <a href="#интерфейс"><img alt="SwiftUI Liquid Glass" src="https://img.shields.io/badge/UI-Liquid%20Glass-F2A33A?style=flat-square"></a>
+  <img src="docs/screenshots/trigger-dark.png" alt="DrunkDeer Control — Rapid Trigger in a macOS 27 window" width="900">
+</p>
+
+<p align="center">
+  <a href="#features"><img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-111827?style=flat-square&logo=apple&logoColor=white"></a>
+  <a href="#build-and-run"><img alt="Swift 6.2" src="https://img.shields.io/badge/Swift-6.2-F05138?style=flat-square&logo=swift&logoColor=white"></a>
+  <a href="#ui-and-sources"><img alt="SwiftUI Liquid Glass" src="https://img.shields.io/badge/UI-Liquid%20Glass-F2A33A?style=flat-square"></a>
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square"></a>
 </p>
 
 <p align="center">
-  Нативное приложение для macOS, которое управляет клавиатурой <b>DrunkDeer A75 ANSI</b> напрямую
-  через USB HID: Rapid Trigger с живым нажатием клавиш, подсветка, переназначение на слоях
-  Основной / Fn / Fn2 и прошивка.<br>
-  Без браузера, веб-драйвера, фоновых демонов и телеметрии.
+  A native macOS app that controls the <b>DrunkDeer A75 ANSI</b> keyboard directly over USB HID:
+  Rapid Trigger with live key travel, lighting, remapping across the Base / Fn / Fn2 layers, and
+  firmware updates.<br>
+  No browser, web driver, background daemons, or telemetry.
 </p>
 
 ---
 
-## Содержание
+## Contents
 
-- [Скачать](#скачать)
-- [Скриншоты](#скриншоты)
-- [Возможности](#возможности)
-- [Требования](#требования)
-- [Сборка и запуск](#сборка-и-запуск)
-- [Разрешение «Мониторинг ввода»](#разрешение-мониторинг-ввода)
-- [Как пользоваться](#как-пользоваться)
-- [Прошивка: важные детали](#прошивка-важные-детали)
-- [Безопасность и ограничения](#безопасность-и-ограничения)
-- [Хранение данных](#хранение-данных)
-- [Архитектура](#архитектура)
-- [Разработка и проверка](#разработка-и-проверка)
-- [Интерфейс и источники](#интерфейс-и-источники)
-- [Лицензия](#лицензия)
+- [Download](#download)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Build and run](#build-and-run)
+- [Input Monitoring permission](#input-monitoring-permission)
+- [Usage](#usage)
+- [Firmware: important details](#firmware-important-details)
+- [Security and limitations](#security-and-limitations)
+- [Data storage](#data-storage)
+- [Architecture](#architecture)
+- [Development and verification](#development-and-verification)
+- [UI and sources](#ui-and-sources)
+- [License](#license)
 
-## Скачать
+## Download
 
-Готовые сборки публикуются автоматически (GitHub Actions, workflow **AutoDeploy**) во вкладке
-[**Releases**](https://github.com/oixro/DrunkDeer-Control-MacOS/releases/latest) при каждом обновлении
-версии в `main`:
+Ready-to-use builds are published automatically (GitHub Actions, workflow **AutoDeploy**) on the
+[**Releases**](https://github.com/oixro/DrunkDeer-Control-MacOS/releases/latest) tab whenever the
+version in `main` changes:
 
-- **`DrunkDeerControl-forMacOS-v<версия>.dmg`** — откройте образ и перетащите «DrunkDeer Control» в «Программы»;
-- **`DrunkDeerControl-forMacOS-v<версия>.zip`** — распакуйте и переместите приложение в «Программы».
+- **`DrunkDeerControl-forMacOS-v<version>.dmg`** — open the disk image and drag “DrunkDeer Control” into “Applications”;
+- **`DrunkDeerControl-forMacOS-v<version>.zip`** — unzip and move the app into “Applications”.
 
-> Приложение подписано **ad-hoc** (без Developer ID и нотаризации). При первом запуске macOS
-> может сообщить, что разработчик не подтверждён: нажмите по приложению правой кнопкой →
-> **«Открыть» → «Открыть»** либо выполните в Терминале:
+> The app is **ad-hoc signed** (no Developer ID, no notarization). On first launch macOS may say
+> the developer cannot be verified: right-click the app → **“Open” → “Open”**, or run in Terminal:
 > ```bash
 > xattr -dr com.apple.quarantine "/Applications/DrunkDeer Control.app"
 > ```
 
-> **После переименования приложения (v1.0.20):** оно использует новый
-> идентификатор `local.oixro.drunkdeer-control`, поэтому macOS попросит заново выдать
-> разрешения «Мониторинг ввода», «Универсальный доступ» и «Запись экрана и системного аудио».
-> Сохранённые настройки, профили и раскладка автоматически переносятся из старой папки
-> `~/Library/Application Support/DrunkDeerMenu` в `~/Library/Application Support/DrunkDeerControl`.
+> **After the app rename (v1.0.20):** the app uses the new identifier
+> `local.oixro.drunkdeer-control`, so macOS will ask you to grant “Input Monitoring”,
+> “Accessibility”, and “Screen & System Audio Recording” again. Saved settings, profiles, and
+> keymaps are migrated automatically from the old
+> `~/Library/Application Support/DrunkDeerMenu` folder to
+> `~/Library/Application Support/DrunkDeerControl`.
 
-## Скриншоты
+## Screenshots
 
-| Rapid Trigger · живое нажатие | Подсветка |
+| Rapid Trigger · live key travel | Lighting |
 |---|---|
-| ![Rapid Trigger](docs/screenshots/trigger-dark.png) | ![Подсветка](docs/screenshots/lighting-dark.png) |
+| ![Rapid Trigger](docs/screenshots/trigger-dark.png) | ![Lighting](docs/screenshots/lighting-dark.png) |
 
-| Клавиши · слои Основной / Fn / Fn2 | Прошивка |
+| Keys · Base / Fn / Fn2 layers | Firmware |
 |---|---|
-| ![Клавиши](docs/screenshots/remap-dark.png) | ![Прошивка](docs/screenshots/firmware-dark.png) |
+| ![Keys](docs/screenshots/remap-dark.png) | ![Firmware](docs/screenshots/firmware-dark.png) |
 
-| Светлая тема | Popover: статус и быстрая подсветка |
+| Light theme | Popover: status and quick lighting |
 |---|---|
-| ![Светлая тема](docs/screenshots/trigger-light.png) | ![Popover](docs/screenshots/status-popover.png) |
+| ![Light theme](docs/screenshots/trigger-light.png) | ![Popover](docs/screenshots/status-popover.png) |
 
-| Настройки приложения |
+| App settings |
 |---|
-| ![Настройки](docs/screenshots/settings-dark.png) |
+| ![Settings](docs/screenshots/settings-dark.png) |
 
-> Интерфейс — **macOS 27 Liquid Glass**: плавающий стеклянный сайдбар, стеклянные карточки и кнопки,
-> прозрачный titlebar, мягкий градиентный фон с цветными акцентами. Полноценное окно настроек
-> 940×700; popover в строке меню показывает состояние и позволяет быстро переключать подсветку,
-> эффект и цвет, не открывая окно.
+> The interface follows **macOS 27 Liquid Glass**: a floating glass sidebar, glass cards and buttons,
+> a transparent titlebar, and a soft gradient background with coloured accents. A full 940×700
+> settings window; the menu bar popover shows status and lets you quickly switch lighting, effect,
+> and colour without opening the window.
 
-## Возможности
+## Features
 
-DrunkDeer Control — нативная macOS-альтернатива официальному веб-драйверу DrunkDeer для клавиатуры
-A75 ANSI. Приложение работает с той же клавиатурой напрямую через USB HID, повторяет основные
-функции веб-версии (Rapid Trigger, RDT/Last Win, переназначение слоёв, подсветка, профили), но не
-требует браузера и добавляет возможности, которых в веб-драйвере нет.
+DrunkDeer Control is a native macOS alternative to the official DrunkDeer web driver for the A75
+ANSI keyboard. It talks to the same keyboard directly over USB HID, matches the core features of the
+web version (Rapid Trigger, RDT / Last Win, layer remapping, lighting, profiles), does not need a
+browser, and adds capabilities the web driver does not have.
 
-### Только в DrunkDeer Control
+### DrunkDeer Control extras
 
-- **Живое нажатие.** На вкладке Rapid Trigger клавиши на схеме A75 заполняются снизу вверх
-  пропорционально глубине хода (`0xB7`, ре-арм через 20 мс). Шкала как в официальном драйвере:
-  Legacy (0.033) — 33 отсчёта, OldHighPrec — 200, мёртвая зона 0.2 мм, ограничение 100 %.
-  **⌥ + клик** добавляет клавиши в мультивыбор; **«Порог сканирования»** (0…50 %, по умолчанию
-  10 %) скрывает шум датчика и влияет только на отображение, не записывается в клавиатуру.
-- **Индикатор громкости и яркости на клавиатуре.** При вращении ноба клавиатура на 1,2 секунды
-  показывает уровень: громкость — градиентом от зелёного к красному снизу вверх, яркость — белой
-  заливкой. Приложение читает системную громкость (CoreAudio) и яркость встроенного дисплея,
-  рисует кадр «Своей подсветкой», а затем возвращает сохранённый эффект. Первый кадр уходит
-  7 пакетами, последующие шаги — только изменившимися клавишами, без моргания. При выходе из
-  приложения во время индикатора исходная подсветка восстанавливается.
-- **Яркость нобом.** При удержании Fn вращение ноба меняет яркость монитора вместо громкости:
-  приложение перехватывает системные медиа-события и отправляет стандартные команды яркости.
-  Без Fn ноб работает как обычно; нужен «Универсальный доступ». Fn определяется по потоку
-  live-tracking; при обновлениях подсветки (аналоговая подсветка, индикатор) поток на время
-  записи пакетов приостанавливается и сразу возобновляется. Пока включён эквалайзер под музыку,
-  яркость нобом отключена (ноб меняет громкость как обычно), чтобы не мешать эквалайзеру.
-- **Аналоговая подсветка нажатия.** Дополнение к эффекту «Подсветка нажатия» (включается в его
-  карточке): клавиша светится выбранным цветом пропорционально глубине нажатия. Кадры рисуются
-  инкрементальными пакетами без гашения; при выходе или смене эффекта возвращается обычная
-  «Подсветка нажатия». Пока включён эквалайзер, аналоговая подсветка отключена.
-- **Эквалайзер под музыку.** Захватывает системный звук через Core Audio process tap (звук не
-  записывается), раскладывает его на 12 логарифмических полос 50 Гц…12 кГц (FFT 2048, окно
-  Ханна, АРУ и сглаживание, ~30 кадров/с) и рисует 12 столбцов по клавишам с градиентом
-  зелёный→красный и дробной верхней клавишей. Пока эквалайзер включён, остальные эффекты скрыты,
-  а дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка,
-  живое нажатие) отключены — эквалайзер получает HID-канал клавиатуры целиком и работает плавно.
-  В карточке есть сворачиваемое
-  **«Превью на клавиатуре»** (по умолчанию свёрнуто): при включённом эквалайзере оно повторяет
-  подсветку в реальном времени, при выключенном — показывает, как эквалайзер выглядел бы под
-  играющую музыку (анализ идёт только для превью, клавиатура не меняется), а в тишине переходит
-  в анимированное демо (метки «В реальном времени» / «Демо»).
-- **Скрытые пресеты.** Значок перечёркнутого глаза убирает эффект из основной сетки в раздел
-  «Скрытое»; там его можно применить или вернуть. В popover скрытые эффекты вынесены в подменю.
-  Скрытие хранится локально и не пишется в клавиатуру.
-- **Бейдж режима Mac / Windows.** В сайдбаре и popover показывается текущий режим клавиатуры;
-  клик открывает подсказку. Режим переключает сама клавиатура: **Fn2 + W** — Windows,
-  **Fn2 + M** — Mac; по USB команды смены режима нет, после переключения клавиатура
-  переподключается. Режимы Mac и Windows используют разные образы прошивки.
-- **Строка меню, Dock и настройки.** Popover показывает статус, Rapid Trigger, выбранную клавишу,
-  прошивку и даёт быстро переключить подсветку, эффект и цвет. В настройках: язык
-  Русский/English, тема Авто/Светлая/Тёмная, автозапуск при входе, автоматическая проверка
-  прошивки (не чаще раза в 6 часов), показ иконки в Dock и строке меню, выбор монохромной
-  иконки строки меню (залитая/контурная иконка приложения или SF Symbols), справка.
-- **Безопасность.** При запуске и подключении приложение не пишет в клавиатуру — первая запись
-  только по действию пользователя; HID-команды сериализованы, значения ограничены в билдерах
-  пакетов.
+- **Live key travel.** On the Rapid Trigger tab, keys on the A75 map fill bottom-up in proportion to
+  travel depth (`0xB7`, re-armed every 20 ms). The scale matches the official driver: Legacy
+  (0.033) — 33 counts, OldHighPrec — 200, 0.2 mm dead zone, clamped to 100 %.
+  **⌥ + click** adds keys to a multi-selection; the **“Scan threshold”** slider (0…50 %, default
+  10 %) hides sensor noise and affects display only — nothing is written to the keyboard.
+- **Volume & brightness indicator on the keyboard.** When the knob turns, the keyboard shows the
+  level for 1.2 seconds: volume as a green-to-red bottom-up gradient, brightness as a white fill.
+  The app reads system volume (CoreAudio) and built-in display brightness, draws a frame with
+  “Custom lighting”, then restores the saved effect. The first frame is sent as 7 packets; each
+  following step sends only the keys that changed, so there is no blinking. If the app quits while
+  the indicator is visible, the original lighting is restored.
+- **Knob brightness.** While Fn is held, turning the knob changes display brightness instead of
+  volume: the app intercepts system media events and posts standard brightness key events. Without
+  Fn the knob works as usual; “Accessibility” permission is required. Fn is detected from the
+  live-tracking stream; while lighting is being updated (analog press lighting, indicator), the
+  stream is paused for the packet write and resumed immediately afterwards. While the music
+  equalizer is on, knob brightness is disabled (the knob changes volume as usual) so it does not
+  compete with the equalizer.
+- **Analog press lighting.** An add-on to the “Press to light” effect (enabled in its card): a key
+  glows in the selected colour in proportion to press depth. Frames are sent as incremental
+  packets without blanking the keyboard; on exit or effect change the normal “Press to light”
+  behaviour returns. Disabled while the equalizer is on.
+- **Music equalizer.** Captures system audio through a Core Audio process tap (audio is never
+  recorded or saved), splits it into 12 logarithmic bands from 50 Hz to 12 kHz (FFT 2048, Hann
+  window, AGC and smoothing, ~30 fps), and draws 12 columns across the keys with a green→red
+  gradient and a fractional top key. While the equalizer is on, other effects are hidden and add-ons
+  (knob brightness, volume & brightness indicator, analog press lighting, live key travel) are
+  disabled — the equalizer gets the keyboard’s HID channel to itself and runs smoothly. The card
+  has a collapsible **“Keyboard preview”** (collapsed by default): with the equalizer on it mirrors
+  the lighting in real time; with the equalizer off it shows what the equalizer would look like
+  under the music currently playing (analysis for the preview only — the keyboard is not touched),
+  and in silence it switches to an animated demo (labels “Live” / “Demo”).
+- **Hidden presets.** The crossed-out eye icon moves an effect from the main grid into the
+  **“Hidden”** section, where it can be applied or restored. In the popover, hidden effects live in
+  a submenu. Hidden state is stored locally and is not written to the keyboard.
+- **Mac / Windows mode badge.** The sidebar and popover show the keyboard’s current mode; clicking
+  the badge opens a hint. The keyboard itself switches modes: **Fn2 + W** — Windows, **Fn2 + M** —
+  Mac; there is no USB command to switch modes, and the keyboard reconnects after switching. Mac
+  and Windows modes use different firmware images.
+- **Menu bar, Dock, and settings.** The popover shows status, Rapid Trigger, the selected key, and
+  firmware, and offers quick lighting, effect, and colour switching. Settings include language
+  Русский / English, theme Auto / Light / Dark, launch at login, automatic firmware check (at most
+  once every 6 hours), Dock and menu bar icon visibility, menu bar icon choice (monochrome filled /
+  outline app icon or SF Symbols), and help.
+- **Security.** On launch and connection the app writes nothing to the keyboard — the first write
+  happens only after a user action; HID commands are serialized and values are clamped in packet
+  builders.
 
-## Требования
+## Requirements
 
-- macOS **26.0 или новее** (проверено на macOS 27.3, arm64). Ориентир по UI — macOS 27.
-- Swift 6.2+ / Command Line Tools (полный Xcode не требуется).
-- Клавиатура DrunkDeer A75 ANSI по USB: `05AC:024F` (macOS-вариант) или `352D:2383`
-  (Windows-вариант). Другие модели определяются, но не поддерживаются.
+- macOS **26.0 or later** (tested on macOS 27.3, arm64). UI reference: macOS 27.
+- Swift 6.2+ / Command Line Tools (full Xcode is not required).
+- DrunkDeer A75 ANSI keyboard over USB: `05AC:024F` (macOS variant) or `352D:2383` (Windows
+  variant). Other models are detected but not supported.
 
-## Сборка и запуск
+## Build and run
 
 ```bash
 git clone https://github.com/oixro/DrunkDeer-Control-MacOS.git
 cd DrunkDeer-Control-MacOS
 
-swift test                   # 94 модульных теста (Swift Testing)
-scripts/build-app.sh         # release-сборка -> dist/DrunkDeer Control.app (ad-hoc подпись)
-scripts/package-release.sh   # dist/DrunkDeerControl-forMacOS-v<версия>.dmg и .zip для релиза
+swift test                   # 96 unit tests (Swift Testing)
+scripts/build-app.sh         # release build -> dist/DrunkDeer Control.app (ad-hoc signed)
+scripts/package-release.sh   # dist/DrunkDeerControl-forMacOS-v<version>.dmg and .zip for release
 open "dist/DrunkDeer Control.app"
 ```
 
-Готовое приложение лежит в `dist/DrunkDeer Control.app`. Оно собрано ad-hoc для локального
-использования; установщик и драйверы не нужны. При каждом пуше в `main`, меняющем код,
-ресурсы или скрипты, workflow **AutoDeploy** (`.github/workflows/release.yml`) прогоняет тесты,
-собирает приложение, упаковывает DMG/ZIP и создаёт или обновляет GitHub Release с тегом
-`v<версия из Info.plist>`. Чтобы выпустить новую версию, поднимите patch-версию в
-`Resources/Info.plist` и пушните в `main`.
+The built app is at `dist/DrunkDeer Control.app`. It is ad-hoc signed for local use; no installer
+or drivers are required. On every push to `main` that changes code, resources, or scripts, the
+**AutoDeploy** workflow (`.github/workflows/release.yml`) runs the tests, builds the app, packages
+DMG/ZIP, and creates or updates a GitHub Release tagged `v<version from Info.plist>`. To ship a new
+version, bump the patch version in `Resources/Info.plist` and push to `main`.
 
-## Разрешение «Мониторинг ввода»
+## Input Monitoring permission
 
-При первом обычном запуске macOS может запросить **«Мониторинг ввода»** (Input Monitoring) для
-`DrunkDeer Control`. Если в окне показан баннер «Нужен доступ к клавиатуре»:
+On the first normal launch macOS may ask for **Input Monitoring** for `DrunkDeer Control`. If the
+window shows the “Keyboard access needed” banner:
 
-1. Нажмите «Открыть настройки».
-2. Включите `DrunkDeer Control` в разделе «Конфиденциальность и безопасность → Мониторинг ввода».
-3. Вернитесь в приложение и нажмите «Проверить снова».
+1. Click “Open Settings”.
+2. Enable `DrunkDeer Control` under “Privacy & Security → Input Monitoring”.
+3. Return to the app and click “Check again”.
 
-Приложение не sandbox-ится и не обращается к сети, кроме проверки/загрузки официального
-обновлятора.
+The app is not sandboxed and makes no network requests except checking for and downloading the
+official firmware updater.
 
-## Как пользоваться
+## Usage
 
-### Окно настроек
+### Settings window
 
-- **Rapid Trigger.** Тумблер применяется сразу (включает/выключает RT, отправляет точки и общий
-  переключатель режимов; выключение RT также выключает RDT и Last Win). Выберите клавишу на схеме
-  (по умолчанию W), настройте ползунки и нажмите «Применить». «Скопировать на все» переносит
-  значения выбранной клавиши на все 126 слотов. Кнопки выбора «WASD / Все / Буквы / Цифры / Только
-  основная» и «Сбросить клавишу / Сбросить все» помогают быстро менять группы клавиш.
-  **Release Dual-Trigger (DKS):** включите тумблер — появится карточка с группами. Нажмите на
-  слот «Нажатие» (или «Отпускание»), затем кликните нужную клавишу на схеме; после назначения
-  обеих клавиш нажмите «Применить». Для настройки точки/чувствительности клавиши пары выберите её
-  на схеме (в режиме без активного слота) и двигайте ползунки. **Last Win (SOCD):** аналогично
-  назначьте пары клавиш (например, A и D); тумблер «Заменять действие полностью» отправляется
-  сразу.
-  Во время работы вкладки нажимайте клавиши — схема показывает нажатие в реальном времени, а
-  рядом с выбранной клавишей появляется процент хода (0.033: полный ход ≈33 отсчёта → 100%).
-  **Мультивыбор:** удерживайте **⌥ Option** и кликайте по клавишам — они добавляются/убираются из
-  выбора (последняя кликнутая становится основной). Ползунки точки срабатывания и чувствительности
-  применяются сразу ко всем выбранным клавишам; «Скопировать на все» по-прежнему переносит значения
-  основной клавиши на все 126 слотов. Запись настроек приостанавливает поток и возобновляет его
-  после завершения.
-- **Подсветка.** Слева сетка эффектов, справа цвет (если поддерживается), яркость и скорость.
-  Эффект вне каталога заменяется на «Выкл.». Для эффекта «Выкл.» цвет и скорость скрыты, яркость
-  недоступна. Для эффекта **«Своя подсветка»** под сеткой появляется схема клавиш: кликните
-  клавишу (⌥ + клик — несколько или «Выбрать все»), затем круг палитры или ColorPicker; цвет
-  применяется сразу и отправляется на клавиатуру. «Очистить цвет» убирает раскраску выбранных
-  клавиш. Значок перечёркнутого глаза на пресете (кроме «Выкл.») скрывает его и переносит в
-  раскрывающийся раздел **«Скрытое»** под сеткой; там пресет можно выбрать или вернуть кнопкой
-  с глазом. В popover скрытые пресеты не показываются в основном меню эффектов, а собираются в
-  подменю «Скрытое»; выбор пресета оттуда сразу применяет его и возвращает в основной список.
-- **Клавиши.** Выберите слой (Основной, Fn или Fn2), затем клавишу на схеме и новое назначение в
-  меню «Новая клавиша». На слоях Fn/Fn2 назначение срабатывает при удержании Fn/Fn2 + клавиша;
-  «Не назначено» очищает назначение. На слое Fn2 клавиши с заводскими сочетаниями подсветки
-  отмечены точками; выбор «По умолчанию — …» возвращает заводскую функцию. «Сбросить слой» +
-  «Применить» возвращают заводские значения выбранного слоя. При применении записываются все три
-  слоя (42 пакета) — заводские сочетания Fn2 при этом сохраняются.
-  Внизу карточка **«Яркость нобом»** с тумблером «Fn + ноб меняет яркость монитора». Пока
-  функция включена, приложение постоянно читает поток глубины `0xB7` (в том числе в фоне),
-  чтобы знать, зажат ли Fn (слот 116: порог 25 % хода, шум датчика 1–2 отсчёта не срабатывает).
-  Когда Fn зажат, события громкости от ноба (`NX_SYSDEFINED` keyType 0/1) перехватываются через
-  `CGEventTap` и заменяются стандартными событиями яркости (keyType 2/3). Индикатор в карточке
-  показывает «Fn удерживается — ноб меняет яркость». «Ноб» — разговорное название поворотного
-  энкодера (rotary encoder).
-- **Профили.** Список локальных конфигураций; клик по строке переключает профиль (сохраняя
-  текущие настройки в прежнем). Кнопки: создать, импортировать JSON, переименовать, создать
-  копию, экспортировать JSON, удалить (последний профиль удалить нельзя). После переключения
-  нажмите «Применить» на вкладке Rapid Trigger или Клавиши, чтобы записать настройки в клавиатуру.
-- **Прошивка.** См. раздел ниже.
-- **Настройки.** Карточки «Язык и тема» (Русский / English; Авто / Светлая / Тёмная), «Запуск и
-  обновления» (автозапуск, авто-проверка прошивки), «Внешний вид» (Dock, строка меню, выбор иконки
-  строки меню) и «Справка» (руководство, сайт, подсказка о режимах). Изменения применяются сразу и
-  сохраняются в `state.json` (`language`, `theme`).
+- **Rapid Trigger.** The toggle applies immediately (turns RT on/off, sends key points and the
+  common switch; turning RT off also disables RDT and Last Win). Select a key on the map (W by
+  default), adjust the sliders, and click “Apply”. “Copy to all” copies the selected key’s values
+  to all 126 slots. The “WASD / All / Letters / Numbers / Main only” presets and “Reset key / Reset
+  all” buttons make group edits fast. **Release Dual-Trigger (DKS):** enable the toggle to show the
+  groups card. Click a “Press” (or “Release”) slot, then click the desired key on the map; after
+  both keys are assigned, click “Apply”. To tune a pair key’s actuation/downstroke, select it on
+  the map (with no active slot) and move the sliders. **Last Win (SOCD):** assign key pairs in the
+  same way (for example A and D); the “Replace full action” toggle is sent immediately.
+  While the tab is open, press keys — the map shows live travel, and the selected key shows a
+  percentage (0.033: full travel ≈33 counts → 100 %).
+  **Multi-select:** hold **⌥ Option** and click keys to add/remove them from the selection (the
+  last clicked key becomes primary). Actuation and sensitivity sliders apply to all selected keys
+  at once; “Copy to all” still copies the primary key’s values to all 126 slots. Saving settings
+  pauses the tracking stream and resumes it afterwards.
+- **Lighting.** Effect grid on the left; colour (if supported), brightness, and speed on the right.
+  An effect outside the catalogue is replaced with “Off”. For “Off”, colour and speed are hidden
+  and brightness is unavailable. For **“Custom lighting”**, a key map appears below the grid:
+  click a key (⌥ + click for several, or “Select all”), then pick a palette swatch or use the
+  ColorPicker; the colour is applied and sent to the keyboard immediately. “Clear colour” removes
+  the paint from selected keys. The crossed-out eye on a preset (except “Off”) hides it and moves
+  it into the collapsible **“Hidden”** section below the grid, where it can be applied or restored
+  with the eye button. In the popover, hidden presets are removed from the main effect menu and
+  grouped in the “Hidden” submenu; choosing one applies it and returns it to the main list.
+- **Keys.** Choose a layer (Base, Fn, or Fn2), then a key on the map and a new assignment in the
+  “New key” menu. On Fn/Fn2 layers the assignment triggers while holding Fn/Fn2 + the key; “Not
+  assigned” clears it. On the Fn2 layer, keys with factory lighting shortcuts are marked with dots;
+  choosing “Default — …” restores the factory function. “Reset layer” + “Apply” restore the
+  selected layer’s factory values. Applying writes all three layers (42 packets) while preserving
+  the factory Fn2 shortcuts.
+  At the bottom there is the **“Knob brightness”** card with the “Fn + knob changes monitor
+  brightness” toggle. While enabled, the app continuously reads the `0xB7` depth stream (even in
+  the background) to know whether Fn is held (slot 116: 25 % travel threshold; 1–2 counts of sensor
+  noise do not trigger it). While Fn is held, knob volume events (`NX_SYSDEFINED` keyType 0/1) are
+  intercepted via `CGEventTap` and replaced with standard brightness events (keyType 2/3). The card
+  status shows “Fn is held — the knob changes brightness”. “Knob” is the everyday name for the
+  rotary encoder.
+- **Profiles.** A list of local configurations; clicking a row switches the profile (saving the
+  current settings into the previous one). Buttons: create, import JSON, rename, duplicate, export
+  JSON, delete (the last profile cannot be deleted). After switching, click “Apply” on the Rapid
+  Trigger or Keys tab to write the settings to the keyboard.
+- **Firmware.** See the section below.
+- **Settings.** Cards for “Language and theme” (Русский / English; Auto / Light / Dark), “Startup
+  and updates” (launch at login, automatic firmware check), “Appearance” (Dock, menu bar, menu bar
+  icon choice), and “Help” (guide, website, mode hint). Changes apply immediately and are saved to
+  `state.json` (`language`, `theme`).
 
-### Popover в строке меню
+### Menu bar popover
 
-Клик по иконке клавиатуры в строке меню открывает обзор текущего состояния и быстрые элементы
-подсветки: тумблер «вкл/выкл» (при включении возвращается последний эффект, по умолчанию —
-«Постоянный свет»), меню эффекта (скрытые пресеты убраны из основного списка в подменю
-«Скрытое») и семь цветных свотчей для эффектов, поддерживающих цвет.
-Изменения применяются сразу и сохраняются. Кнопка «Открыть приложение» закрывает popover и
-показывает окно. Правый клик по иконке — «Открыть приложение» / «Завершить».
+Clicking the keyboard icon in the menu bar opens a status overview and quick lighting controls: an
+on/off toggle (turning it on restores the last effect, “Always On” by default), an effect menu
+(hidden presets are moved from the main list to the “Hidden” submenu), and seven colour swatches
+for effects that support colour. Changes apply immediately and are saved. “Open app” closes the
+popover and shows the window. Right-clicking the icon offers “Open app” / “Quit”.
 
-## Прошивка: важные детали
+## Firmware: important details
 
-Информация о прошивке берётся **только с официального сайта `https://drunkdeer-antler.com/`** —
-локальные архивы, папки и ручной выбор файла не используются:
+Firmware information comes **only from the official `https://drunkdeer-antler.com/` website** —
+local archives, folders, and manual file selection are not used:
 
-1. `https://drunkdeer-antler.com/drunk/index.html` — официальный веб-драйвер Keyboard 1.0 для
-   A75 / A75 Pro / G60 / G65 / G75 (на главной странице сайта новые модели используют Keyboard 2.0,
-   а классические клавиатуры перенаправляются на `/drunk/index.html`);
-2. из его JS-бандла извлекается ссылка на официальный обновлятор
-   `cdn.shopify.com/.../DrunkdeerUpdaterV*.{zip,7z}` — сейчас это
-   **`DrunkdeerUpdaterV2.3.4.7z`** (если страница/бандл недоступны, используется закреплённая
-   официальная ссылка V2.3.4.7z);
-3. архив **каждый раз скачивается заново** (без stale-кэша), распаковывается во временную папку и
-   разбирается `config/config.ini`;
-4. выбирается запись, совпадающая с подключением по **VID/PID и type bytes** (`Identity`).
+1. `https://drunkdeer-antler.com/drunk/index.html` — the official Keyboard 1.0 web driver for
+   A75 / A75 Pro / G60 / G65 / G75 (on the site’s main page newer models use Keyboard 2.0, while
+   classic keyboards redirect to `/drunk/index.html`);
+2. the official updater link is extracted from its JS bundle:
+   `cdn.shopify.com/.../DrunkdeerUpdaterV*.{zip,7z}` — currently **`DrunkdeerUpdaterV2.3.4.7z`**
+   (if the page/bundle is unavailable, a pinned official V2.3.4.7z link is used);
+3. the archive is **downloaded fresh every time** (no stale cache), unpacked into a temporary
+   folder, and `config/config.ini` is parsed;
+4. the entry matching the connected keyboard by **VID/PID and type bytes** (`Identity`) is chosen.
 
-Актуальный официальный архив `V2.3.4.7z` для A75 ANSI (`Identity 0B 04 01`):
+The current official `V2.3.4.7z` archive for A75 ANSI (`Identity 0B 04 01`):
 
-| Запись в `config.ini` | Подключение | Образ | Версия |
+| `config.ini` entry | Connection | Image | Version |
 |---|---|---|---|
 | `DEVICE1` | `05AC:024F` | `A75_ANSI_MAC/usb_hid_app_v1.0.0_2B61B097.enc` | **0.033** (`0x0021`) |
 | `DEVICE0` | `352D:2383` | `A75_ANSI_WIN/usb_hid_app_v1.0.0_E714D38E.enc` | **0.039** (`0x0027`) |
 
-Для вашего macOS-подключения `05AC:024F` на сайте доступна версия **0.033** — ровно та, что
-установлена на клавиатуре. Поэтому экран прошивки показывает:
+For your macOS connection `05AC:024F`, the website offers version **0.033** — exactly what is
+installed on the keyboard. The Firmware tab therefore shows:
 
-> **Всё отлично — установлена последняя версия**
-> На сайте DrunkDeer для вашего подключения доступна версия 0.033 (образ A75_ANSI_MAC) — она уже
-> установлена.
+> **All good — the latest version is installed**
+> DrunkDeer’s website offers version 0.033 (image A75_ANSI_MAC) for your connection — it is already
+> installed.
 
-а также отдельную заметку:
+and a separate note:
 
-> На сайте также есть образ A75_ANSI_WIN версии 0.039 — он предназначен для другого подключения
-> (VID/PID) и не устанавливается на вашу клавиатуру.
+> The website also has an A75_ANSI_WIN image of version 0.039 — it targets a different connection
+> (VID/PID) and is not installed on your keyboard.
 
-Если сайт начнёт отдавать для вашего подключения более новую версию, появится заголовок
-**«Доступно обновление X»** и кнопка **«Обновить прошивку…»**.
+If the website starts offering a newer version for your connection, a **“Update X available”**
+header and an **“Update firmware…”** button appear.
 
-**Порядок прошивки (как в официальном Windows-обновляторе `DrunkdeerUpdaterV2.3.4`):**
+**Flashing sequence (same as the official Windows updater `DrunkdeerUpdaterV2.3.4`):**
 
-1. Приложению отправляется 64-байтовый отчёт `04 A5 01` (report ID 4) с добивкой **0xFF** —
-   команда перезагрузки в ROM-загрузчик. Нулевая добивка на A75 0.039 игнорируется (клавиатура
-   не уходит в загрузчик).
-2. Клавиатура перечисляется как загрузчик **`352D:1101`**; приложение ждёт его до 30 с и делает
-   паузу 1 с.
-3. Загрузчик ищется отдельным **запланированным** `IOHIDManager` (VID `352D`, PID `1101`,
-   продукт «RY USB Adapter»); `getv` (на macOS — 64 байта без ведущего нуля, report ID 0) дважды →
-   определяются `chip_lo`, `chip_hi`, UID, набор opcode (`0x31/0x32/0x33` + ACK `0x34`, либо
-   `0x01/0x02/0x03` + ACK `0x04`) и проверка chip-id образа.
-4. **Erase** `0x31`: `total u32le`, `chip_id u32le`, первые 32 байта образа и ARM-стаб
-   (0x19C байт для `chip_lo & 0xFFF ≥ 0x122`; берётся из официальной DLL).
-5. **232 × Write** `0x32`: чанки по 512 байт начиная с байта 0x20; на каждый — ACK (таймаут 1 с,
-   при таймауте команда повторяется до 3 раз).
-6. **Final** `0x33`: XOR всех LE32-слов `data[0x20:]` (не путать с XOR всего файла из имени `.enc`)
-   + локальные дата/время; загрузчик сам перезагружается в приложение.
-7. Приложение ждёт возвращения `352D:2383` (или `05AC:024F` в Mac-режиме) и сверяет версию.
+1. A 64-byte report `04 A5 01` (report ID 4) padded with **0xFF** is sent — the command to reboot
+   into the ROM bootloader. Zero padding on A75 0.039 is ignored (the keyboard does not enter the
+   bootloader).
+2. The keyboard enumerates as bootloader **`352D:1101`**; the app waits up to 30 s and pauses 1 s.
+3. The bootloader is found by a separate **scheduled** `IOHIDManager` (VID `352D`, PID `1101`,
+   product “RY USB Adapter”); `getv` (on macOS — 64 bytes without a leading zero, report ID 0) is
+   called twice → `chip_lo`, `chip_hi`, UID, the opcode set (`0x31/0x32/0x33` + ACK `0x34`, or
+   `0x01/0x02/0x03` + ACK `0x04`), and the image chip-id check are determined.
+4. **Erase** `0x31`: `total u32le`, `chip_id u32le`, the first 32 bytes of the image, and the ARM
+   stub (0x19C bytes for `chip_lo & 0xFFF ≥ 0x122`; taken from the official DLL).
+5. **232 × Write** `0x32`: 512-byte chunks starting at byte 0x20; each needs an ACK (1 s timeout,
+   retried up to 3 times).
+6. **Final** `0x33`: XOR of all LE32 words of `data[0x20:]` (not the whole-file XOR from the `.enc`
+   filename) + local date/time; the bootloader reboots into the app by itself.
+7. The app waits for `352D:2383` (or `05AC:024F` in Mac mode) to return and verifies the version.
 
-Перед отправкой проверяются: имя файла `.enc` и 8-hex XOR-тег в нём, `chip_id` из `v1.0.0` →
-`0xA100`, совместимость с загрузчиком. Во время прошивки окно нельзя закрыть, завершение
-приложения отменяется, в popover показывается прогресс. Успех засчитывается только если
-клавиатура вернулась с целевой версией.
+Before sending, the app checks: the `.enc` filename and its 8-hex XOR tag, `chip_id` from `v1.0.0`
+→ `0xA100`, and bootloader compatibility. During flashing the window cannot be closed, quitting is
+cancelled, and the popover shows progress. Success is counted only if the keyboard returns with the
+target version.
 
-> **Проверено на реальной A75 (v1.0.4):** перепрошивка той же версии **0.039** из приложения
-> прошла полностью — `A5 01` (0xFF) → загрузчик `352D:1101` «RY USB Adapter» → `getv`
-> (`chipLo=0xB123`, `chipHi=0xA100`, flag 0) → erase ACK → 232/232 write ACK → final ACK →
-> перезагрузка и возврат `352D:2383` с 0.039. Важно: **Parallels не должен забирать USB** —
-> при запущенной Windows VM она мгновенно перехватывает «RY USB Adapter» (`UsbExclusiveOwner =
-> prl_vm_app`), и приложение на Mac его не видит; на время прошивки VM нужно выключить.
-> В карточке прошивки также есть кнопка **«Перепрошить X…»** для повторной заливки текущей
-> версии (как в официальном Windows-обновляторе).
+> **Verified on a real A75 (v1.0.4):** reflashing the same version **0.039** from the app completed
+> fully — `A5 01` (0xFF) → bootloader `352D:1101` “RY USB Adapter” → `getv` (`chipLo=0xB123`,
+> `chipHi=0xA100`, flag 0) → erase ACK → 232/232 write ACK → final ACK → reboot and return as
+> `352D:2383` with 0.039. Important: **Parallels must not grab the USB device** — with a running
+> Windows VM it immediately takes over “RY USB Adapter” (`UsbExclusiveOwner = prl_vm_app`) and the
+> Mac app cannot see it; stop the VM during flashing. The Firmware card also has a **“Reflash X…”**
+> button to write the current version again (like the official Windows updater).
 
-> **Режимы Mac и Windows — разные прошивки.** A75 в режиме Mac (`05AC:024F`) получает образ
-> `A75_ANSI_MAC` (сейчас 0.033), в режиме Windows (`352D:2383`) — `A75_ANSI_WIN` (сейчас 0.039).
-> Если для текущего режима версия последняя, но в другом режиме есть более новая, приложение
-> показывает предупреждение и подсказывает переключить клавиатуру: **Fn2 + W** — режим Windows,
-> **Fn2 + M** — режим Mac.
+> **Mac and Windows modes use different firmware.** A75 in Mac mode (`05AC:024F`) receives the
+> `A75_ANSI_MAC` image (currently 0.033), while Windows mode (`352D:2383`) receives `A75_ANSI_WIN`
+> (currently 0.039). If the current mode is up to date but the other mode has a newer version, the
+> app shows a warning and suggests switching the keyboard: **Fn2 + W** — Windows mode, **Fn2 + M** —
+> Mac mode.
 
-Если сайт недоступен (нет интернета, ошибка HTTP, не удалось разобрать архив), приложение
-показывает ошибку проверки и не подменяет её локальным файлом.
+If the website is unreachable (no internet, HTTP error, archive parsing failure), the app shows a
+check error and never substitutes a local file.
 
-## Безопасность и ограничения
+## Security and limitations
 
-- При запуске, подключении и проверке прошивки приложение **не пишет** в клавиатуру. Первая запись
-  выполняется только по действию пользователя (тумблер/слайдер/кнопка).
-- Все HID-команды сериализованы (`DeviceSession` + `SerialTaskQueue`), таймауты: identity 2 с,
-  ACK 0,8 с; при обрыве ожидающий запрос завершается ошибкой, UI не показывает ложный успех.
-- Билдеры пакетов жёстко зажимают значения: яркость/скорость `0…9`, режим только из каталога,
-  `colourIndex` UI `0…6` → проводная палитра A75 `1…7` (только для цветных эффектов), HID usage
-  `0…255`, слоты `0…125`.
-- Точки срабатывания и подсветка A75 0.033 не читаются из клавиатуры (прошивка не отдаёт их в
-  identity). Приложение хранит локальную модель (по умолчанию 2.0 / 0.2 / 0.2 мм; подсветка «Выкл.»,
-  яркость 5, скорость 5).
-- После успешной прошивки настройки не записываются автоматически: показывается баннер
-  «сохранённые настройки не записаны», кнопки «Применить» активируются.
-- Поддерживается только A75 ANSI (TypeCode 75). Нет профилей, автопереключения по приложениям,
-  Last Win / RDT / RT+ / Turbo, произвольной per-key RGB-раскраски и макросов.
-- Живое нажатие — это отображение сырого датчика по шкале официального драйвера
-  (`updateKeyHeight`: Legacy — 33 отсчёта полного хода, OldHighPrec — 200), а не калиброванные
-  физические миллиметры; поток работает только на вкладке Rapid Trigger при активном окне и не
-  пишет настройки. Мультивыбор (⌥ + клик) меняет только локальные значения точек и записывается на
-  клавиатуру по кнопке «Применить».
-- Слои Fn/Fn2 и функции (`0xFB`, мультимедиа, мышь) закодированы по официальной таблице драйвера
-  A75 и сверены с захваченным baseline A75 Control Lab; запись всех трёх слоёв и ACK проверены на
-  A75 0.033, но фактическое срабатывание произвольных Fn/Fn2-сочетаний зависит от прошивки и
-  требует проверки нажатием. Защищённые Fn2 + Esc / W / M не назначаются.
-- Проверка прошивки требует интернет и обращается только к официальному сайту DrunkDeer; локальные
-  архивы обновлятора не читаются.
+- On launch, connection, and firmware check the app **writes nothing** to the keyboard. The first
+  write happens only after a user action (toggle, slider, button).
+- All HID commands are serialized (`DeviceSession` + `SerialTaskQueue`); timeouts: identity 2 s,
+  ACK 0.8 s; on disconnect a pending request fails and the UI never shows a false success.
+- Packet builders clamp values: brightness/speed `0…9`, effect only from the catalogue,
+  `colourIndex` UI `0…6` → A75 wire palette `1…7` (colour effects only), HID usage `0…255`, slots
+  `0…125`.
+- A75 0.033 actuation points and lighting are not readable from the keyboard (the firmware does
+  not report them in identity). The app keeps a local model (defaults 2.0 / 0.2 / 0.2 mm; lighting
+  “Off”, brightness 5, speed 5).
+- After a successful flash settings are not written automatically: a banner “saved settings were
+  not written automatically” appears and the “Apply” buttons become active.
+- Only A75 ANSI (TypeCode 75) is supported. There are no onboard profiles, per-app auto-switching,
+  Last Win / RDT / RT+ / Turbo, arbitrary per-key RGB painting, or macros.
+- Live key travel displays the raw sensor on the official driver’s scale (`updateKeyHeight`:
+  Legacy — 33 counts full travel, OldHighPrec — 200), not calibrated physical millimetres; the
+  stream runs only on the Rapid Trigger tab while the window is active and writes no settings.
+  Multi-select (⌥ + click) changes local key-point values only and is written to the keyboard with
+  the “Apply” button.
+- Fn/Fn2 layers and functions (`0xFB`, multimedia, mouse) are encoded from the official A75 driver
+  table and cross-checked against the captured A75 Control Lab baseline; writing all three layers
+  and ACKs were verified on A75 0.033, but actual triggering of arbitrary Fn/Fn2 combinations
+  depends on firmware and needs physical testing. Protected Fn2 + Esc / W / M cannot be assigned.
+- Firmware checks require internet and contact only the official DrunkDeer website; local updater
+  archives are not read.
 
-## Хранение данных
+## Data storage
 
-`~/Library/Application Support/DrunkDeerControl/state.json` — атомарная запись JSON: 126 настроек
-точек, переназначения трёх слоёв (`remapOverrides`, `fn1Overrides`, `fn2Overrides`),
-скрытые пресеты подсветки (`hiddenLightingEffects`), тумблер «Яркость нобом»
-(`fnKnobBrightnessEnabled`), порог сканирования (`scanThresholdPercent`), авто-проверка прошивки
-(`autoCheckFirmware`), видимость Dock и строки меню (`showDockIcon`, `showStatusItem`) и выбранная
-иконка строки меню (`statusItemIcon`), подсветка с
-`lastActiveEffect` и флаг `needsReapply`. Старые файлы без Fn-слоёв и `lastActiveEffect` читаются
-без сброса; повреждённый файл не удаляется — приложение стартует со значениями по умолчанию и
-показывает предупреждение.
+`~/Library/Application Support/DrunkDeerControl/state.json` — atomic JSON write: 126 key-point
+settings, remapping for three layers (`remapOverrides`, `fn1Overrides`, `fn2Overrides`), hidden
+lighting presets (`hiddenLightingEffects`), the “Knob brightness” toggle
+(`fnKnobBrightnessEnabled`), scan threshold (`scanThresholdPercent`), automatic firmware check
+(`autoCheckFirmware`), Dock and menu bar visibility (`showDockIcon`, `showStatusItem`), the chosen
+menu bar icon (`statusItemIcon`), lighting with `lastActiveEffect`, and the `needsReapply` flag.
+Older files without Fn layers and `lastActiveEffect` are read without resetting; a corrupted file
+is not deleted — the app starts with defaults and shows a warning.
 
-## Архитектура
+## Architecture
 
 ```text
-Sources/DrunkDeerKit/      протокол, IOHID, архивы/прошивка, DeviceSession; без SwiftUI
-  DeviceSpecs.swift        identity, TypeCode, версия, флаги, точность
-  KeyboardLayout.swift     раскладка A75 (82 клавиши), дефолтная HID-карта
-  RemapCatalog.swift       RemapBinding, слои, каталог назначений, заводские таблицы A75
-  KeyTracking.swift        парсер 0xB7 (59+59+8), шкала updateKeyHeight (33 / 200), мёртвая зона
-  KnobModifier.swift       Fn-порог и маппинг громкость → яркость для «Яркость нобом»
-  AppSettingsCatalog.swift каталог иконок строки меню и их валидация
-  Packets.swift            все HID-пакеты и последовательности (включая 42-пакетный remap)
-  HIDController.swift      IOHIDManager, 64-байтовые отчёты с report ID 4, ACK, поток 0xB7
-  DeviceSession.swift      сериализованные операции записи; пауза live-tracking на время записи
-  FirmwareArchive.swift    распаковка .7z/.zip, config.ini, выбор совместимого образа
-  FirmwareUpdateService.swift  проверка только по официальному сайту DrunkDeer Antler
-  FlashPlan.swift          старый план 0xF9 (оставлен для истории/тестов)
-  BootloaderProtocol.swift RYMicro-загрузчик: A5→1101→getv→0x31/0x32/0x33, стабы, ACK
-  StateStore.swift         атомарное хранение состояния
-Sources/DrunkDeerControl/     AppKit-оболочка (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
+Sources/DrunkDeerKit/      protocol, IOHID, archives/firmware, DeviceSession; no SwiftUI
+  DeviceSpecs.swift        identity, TypeCode, version, flags, precision
+  KeyboardLayout.swift     A75 layout (82 keys), default HID map
+  RemapCatalog.swift       RemapBinding, layers, assignment catalogue, A75 factory tables
+  KeyTracking.swift        0xB7 parser (59+59+8), updateKeyHeight scale (33 / 200), dead zone
+  KnobModifier.swift       Fn threshold and volume → brightness mapping for “Knob brightness”
+  AppSettingsCatalog.swift menu bar icon catalogue and validation
+  Packets.swift            all HID packets and sequences (including the 42-packet remap)
+  HIDController.swift      IOHIDManager, 64-byte reports with report ID 4, ACKs, 0xB7 stream
+  DeviceSession.swift      serialized write operations; pauses live-tracking during writes
+  FirmwareArchive.swift    .7z/.zip unpacking, config.ini, compatible image selection
+  FirmwareUpdateService.swift  checks only the official DrunkDeer Antler website
+  FlashPlan.swift          legacy 0xF9 plan (kept for history/tests)
+  BootloaderProtocol.swift RYMicro bootloader: A5→1101→getv→0x31/0x32/0x33, stubs, ACKs
+  StateStore.swift         atomic state storage + legacy folder migration
+Sources/DrunkDeerControl/  AppKit shell (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
 Sources/ddctl/             dev CLI: info, firmware-check, live-selftest, tracking
-Tests/DrunkDeerKitTests/   68 тестов (Swift Testing): пакеты, слои, live-tracking, архивы, state, bootloader
+Tests/DrunkDeerKitTests/   96 tests (Swift Testing): packets, layers, live-tracking, archives, state, bootloader
 Resources/                 Info.plist, AppIcon.icns
-scripts/                   build-app.sh, make-icon.swift
-docs/                      дизайн-спецификация, план, скриншоты
+scripts/                   build-app.sh, package-release.sh, make-icon.swift
+docs/                      design spec, plan, screenshots
 ```
 
-## Разработка и проверка
+## Development and verification
 
 ```bash
 swift test
 swift run ddctl info
 swift run ddctl firmware-check
-swift run ddctl live-selftest   # пишет в клавиатуру и восстанавливает состояние
-swift run ddctl tracking --seconds 2.5   # живой поток 0xB7: cycles / max_raw / active_slots
+swift run ddctl live-selftest   # writes to the keyboard and restores state
+swift run ddctl tracking --seconds 2.5   # live 0xB7 stream: cycles / max_raw / active_slots
 ```
 
-`ddctl live-selftest` выполняет: применение точек, RT вкл/выкл с проверкой по identity, ремап
-Caps→Esc и восстановление дефолтов, подсветку Always On → Off, восстановление точек 2.0/0.0/0.0 и
-RT off. **Запускайте только если согласны на временные изменения настроек клавиатуры.**
-`ddctl tracking` только читает поток глубины (включает и выключает `0xB6 03 01/00`), настройки не
-меняет; во время замера можно нажимать клавиши.
+`ddctl live-selftest` applies key points, toggles RT on/off and verifies it via identity, remaps
+Caps→Esc and restores defaults, sets lighting Always On → Off, restores key points 2.0/0.0/0.0 and
+RT off. **Run it only if you accept temporary changes to keyboard settings.** `ddctl tracking` only
+reads the depth stream (enables and disables `0xB6 03 01/00`) and changes no settings; you can
+press keys during the measurement.
 
-Отладочные аргументы запуска (используются для скриншотов, на обычную работу не влияют):
+Debug launch arguments (used for screenshots; do not affect normal operation):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
 
-### Журнал проверки (2026-12-20)
+### Verification log (2026-12-20)
 
-- `swift test`: **74 теста в 13 сьютах**, все проходят (включая шкалу live-tracking
-  Legacy 33 / OldHighPrec 200, палитру подсветки UI 0…6 → провод 1…7, скрытые пресеты,
-  «Яркость нобом», порог сканирования `KeyTracking.filteredPercent`, каталог иконок строки меню,
-  нормализацию `PersistedState` для новых настроек, legacy-декодирование с дефолтами и
-  `BootloaderProtocolTests`: getv/ACK/erase/write/final, стабы из официальной DLL, XOR-тег,
-  chip-id и защиту от несовместимого образа).
-- `ddctl firmware-check` (онлайн): `drunkdeer-antler.com` → `/drunk/index.html` →
-  `DrunkdeerUpdaterV2.3.4.7z` → совместимый образ `A75_ANSI_MAC 0.033 (0x0021)`, sibling
-  `A75_ANSI_WIN 0.039 (0x0027)`; установленная версия совпадает, обновление не предлагается.
-- `ddctl live-selftest` на подключённой A75 (`05AC:024F`, 0.033): `SELFTEST PASS` — все
-  последовательности получили ACK, RT читается обратно как 1/0, состояние восстановлено.
-- `ddctl tracking --seconds 1.5`: `chunks=150 cycles=50 max_raw=0 active_slots=[]` — поток `0xB7`
-  идёт и ре-армится (~33 цикла/с); проверка ненулевых значений требует физического нажатия клавиш.
-- Применение раскладки с пользовательскими назначениями на слое Fn2 через UI прошло без ошибок
-  (все 42 пакета и authority получили ACK, статус «Раскладка сохранена»).
-- **Исправление сохранения раскладки (v1.0.16):** после «Применить» в «Клавишах» клавиатура
-  иногда получала сдвинутую таблицу (Q→P, V→↑, Tab/Esc не работали; Tab срабатывал как Fn2+Tab).
-  Причина — лишние пакеты `0xAA 0x00 0x01` и пары `0xA7/0xA8` authority, которые приложение
-  отправляло для обычных переназначений, хотя официальный веб-драйвер шлёт только 42 пакета
-  раскладки; плюс `PreQuiesce` (`0xB5`) прямо перед ними. Теперь без активных RDT/Last Win
-  отправляются только 42 пакета (проверено на A75: после применения Esc→Esc, Q→Q, Tab→Tab,
-  RightAlt→PrintScreen по сохранённым переназначениям). После перепрошивки баннер «настройки не
-  записаны автоматически» больше не пропадает от отправки подсветки.
-- Визуальная проверка через open-computer-use и скриншоты: Rapid Trigger с живым бейджем и
-  мультивыбором (⌥ + клик: выбрано 2 клавиши, ползунки применяются к обеим), переключатель слоёв
-  Основной / Fn / Fn2, popover с подсветкой и цветовой палитрой, тёмная и светлая темы,
-  переподключение, закрытие/открытие окна, иконка Dock. Раздел «Скрытое» проверен: скрытие
-  пресетов значком глаза, счётчик, раскрытие, возврат кнопкой с глазом. **Яркость нобом**
-  проверен на клавиатуре пользователем: с зажатым Fn ноб меняет яркость монитора и не меняет
-  громкость; без Fn громкость работает как раньше. Проверено: слайдер «Порог сканирования»
-  (10 % по умолчанию) в Rapid Trigger; вкладка «Настройки» с автозапуском, авто-проверкой,
-  переключателями Dock/строки меню и выбором иконки (переключение иконки сохраняется в state.json);
-  бейдж режима **Windows** рядом с подключением. Исправлено наложение нижней строки состояния на
-  контент: убран внешний `GlassEffectContainer` вокруг окна (его glass-слои игнорировали обрезку
-  `ScrollView`), `ScrollView` получил `.clipped()`; проверено на минимальном размере окна 860×620.
-- Скриншоты в `docs/screenshots/`: `trigger-dark.png` (с «Порогом сканирования»),
-  `lighting-dark.png`, `lighting-hidden.png`, `remap-dark.png` (с карточкой «Яркость нобом»),
+- `swift test`: **74 tests in 13 suites**, all passing (including the live-tracking scale
+  Legacy 33 / OldHighPrec 200, lighting palette UI 0…6 → wire 1…7, hidden presets, “Knob
+  brightness”, scan threshold `KeyTracking.filteredPercent`, menu bar icon catalogue,
+  `PersistedState` normalization for new settings, legacy decoding with defaults, and
+  `BootloaderProtocolTests`: getv/ACK/erase/write/final, stubs from the official DLL, XOR tag,
+  chip-id, and incompatible-image protection).
+- `ddctl firmware-check` (online): `drunkdeer-antler.com` → `/drunk/index.html` →
+  `DrunkdeerUpdaterV2.3.4.7z` → compatible image `A75_ANSI_MAC 0.033 (0x0021)`, sibling
+  `A75_ANSI_WIN 0.039 (0x0027)`; installed version matches, no update offered.
+- `ddctl live-selftest` on a connected A75 (`05AC:024F`, 0.033): `SELFTEST PASS` — every sequence
+  received an ACK, RT reads back as 1/0, state restored.
+- `ddctl tracking --seconds 1.5`: `chunks=150 cycles=50 max_raw=0 active_slots=[]` — the `0xB7`
+  stream runs and re-arms (~33 cycles/s); checking non-zero values requires physical key presses.
+- Applying a keymap with custom Fn2-layer assignments through the UI succeeded (all 42 packets and
+  authority packets ACKed, status “Keymap saved”).
+- **Keymap save fix (v1.0.16):** after “Apply” on the Keys tab the keyboard sometimes received a
+  shifted table (Q→P, V→↑, Tab/Esc stopped working; Tab acted as Fn2+Tab). The cause was extra
+  `0xAA 0x00 0x01` packets and `0xA7/0xA8` authority pairs sent for plain remaps even though the
+  official web driver sends only the 42 remap packets, plus `PreQuiesce` (`0xB5`) right before
+  them. Without active RDT/Last Win only the 42 packets are sent now (verified on A75: after
+  applying, Esc→Esc, Q→Q, Tab→Tab, RightAlt→PrintScreen per saved remaps). After flashing, the
+  “settings were not written automatically” banner no longer disappears on lighting pushes.
+- Visual checks via open-computer-use and screenshots: Rapid Trigger with live badge and
+  multi-select (⌥ + click: 2 keys selected, sliders affect both), Base / Fn / Fn2 layer switcher,
+  popover with lighting and colour palette, dark and light themes, reconnecting, closing/opening
+  the window, Dock icon. The “Hidden” section was checked: hiding presets with the eye icon,
+  counter, expanding, restoring with the eye button. **Knob brightness** was verified on the
+  keyboard by the user: with Fn held the knob changes monitor brightness and not volume; without Fn
+  volume works as before. Checked: the “Scan threshold” slider (10 % default) in Rapid Trigger; the
+  Settings tab with launch at login, auto-check, Dock/menu bar toggles, and icon choice (icon choice
+  persists in state.json); the **Windows** mode badge next to the connection. Fixed the bottom
+  status line overlapping content: removed the outer `GlassEffectContainer` around the window (its
+  glass layers ignored `ScrollView` clipping), added `.clipped()` to the `ScrollView`; verified at
+  the minimum window size 860×620.
+- Screenshots in `docs/screenshots/`: `trigger-dark.png` (with “Scan threshold”),
+  `lighting-dark.png`, `lighting-hidden.png`, `remap-dark.png` (with the “Knob brightness” card),
   `firmware-dark.png`, `settings-dark.png`, `trigger-light.png`, `status-popover.png`.
 
-## Версионирование
+## Versioning
 
-- Каждая новая фича увеличивает **patch-версию**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
-- Minor/major (`1.1`, `2.0`) — только по прямому указанию пользователя.
-- Версия хранится в `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) и
-  показывается в сайдбаре из бандла. Текущая версия — **1.0.20** (порог сканирования — 1.0.1,
-  настройки приложения — 1.0.2, путь прошивки — 1.0.3, рабочая перепрошивка из приложения,
-  подсказка о смене режима Mac/Windows и кнопка «Перепрошить» — 1.0.4; функции официального
-  веб-драйвера: RDT/Last Win, пресеты и сброс клавиш, «Своя подсветка», профили, подсказка по
-  клику на бейдж режима и справка — 1.0.5; выбор языка Русский/English и темы Авто/Светлая/Тёмная —
-  1.0.6; монохромная иконка приложения в строке меню (залитая/контурная) — 1.0.7; исправление
-  синхронизации подсветки и подтверждений пакетов — 1.0.8; индикатор громкости и яркости на
-  клавиатуре — 1.0.9; инкрементальные пакеты индикатора без моргания — 1.0.10; аналоговая
-  подсветка нажатия — 1.0.11; эквалайзер под музыку — 1.0.12; превью эквалайзера в приложении —
-  1.0.13; сворачиваемое превью, доступное и при выключенном эквалайзере — 1.0.14; живое
-  превью при выключенном эквалайзере и анимированное демо — 1.0.15; исправление сохранения
-  раскладки и баннера после прошивки — 1.0.16; авто-публикация релиза AutoDeploy — 1.0.17;
-  исправление live-tracking при обновлениях подсветки (Fn + ноб) — 1.0.18; отключение
-  доп. функций на время эквалайзера — 1.0.19; переименование приложения в DrunkDeer Control
-  и миграция настроек — 1.0.20). Правила также зафиксированы
-  в
-  [`AGENTS.md`](AGENTS.md).
+- Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
+- Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
+- The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
+  is shown in the sidebar from the bundle. Current version — **1.0.20** (scan threshold — 1.0.1,
+  app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
+  “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
+  “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
+  and Auto/Light/Dark theme — 1.0.6; monochrome app icon in the menu bar (filled/outline) — 1.0.7;
+  lighting sync and packet ACK fixes — 1.0.8; volume & brightness indicator on the keyboard —
+  1.0.9; incremental indicator packets without blinking — 1.0.10; analog press lighting — 1.0.11;
+  music equalizer — 1.0.12; in-app equalizer preview — 1.0.13; collapsible preview available with
+  the equalizer off — 1.0.14; live preview with the equalizer off and animated demo — 1.0.15;
+  keymap save and post-flash banner fix — 1.0.16; AutoDeploy release publishing — 1.0.17;
+  live-tracking fix during lighting updates (Fn + knob) — 1.0.18; add-ons disabled while the
+  equalizer is on — 1.0.19; app renamed to DrunkDeer Control and settings migration — 1.0.20).
+  The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
-## Интерфейс и источники
+## UI and sources
 
-- **Визуальный язык:** macOS 27 / Liquid Glass — `glassEffect`, `GlassEffectContainer`, стеклянные
-  кнопки, плавающий сайдбар, прозрачный titlebar.
-- **UI-гайд:** рекомендации [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) —
-  системные SF Symbols без эмодзи, контраст в тёмной и светлой темах, явные состояния
-  disabled/selected, подписи и `accessibilityLabel` у иконочных и цветовых кнопок, уважение
-  `accessibilityReduceMotion` для popover, ритм отступов 8/16/24. Сгенерированные скиллом
-  рекомендации (FAQ-паттерн, зелёный акцент) не применялись — сохранён янтарный бренд-акцент.
-- **Протокол и раскладка:** официальный сайт DrunkDeer (`drunkdeer-antler.com`,
-  драйвер Keyboard 1.0 `/drunk/index.html` и его JS-бандл, таблицы `ddeerA75KeyProfile` /
-  `ddeerA75Colour`); [`3-141593/A75-Control-Lab`](https://github.com/3-141593/A75-Control-Lab)
-  (MIT) — исследование live-tracking оригинальной A75 (шкала датчика, мёртвая зона 0.2 мм,
-  проводная палитра 1…7), сверка baseline карты и защита Fn2-сочетаний; [`svumo/DrunkDeer-Control`](https://github.com/svumo/DrunkDeer-Control)
-  (MIT) — проверенные последовательности `0xB5/0xB6/0xA0/0xA7/0xA8/0xAE`, раскладка A75, карта HID;
+- **Visual language:** macOS 27 / Liquid Glass — `glassEffect`, `GlassEffectContainer`, glass
+  buttons, floating sidebar, transparent titlebar.
+- **UI guide:** recommendations from [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) —
+  system SF Symbols without emoji, contrast in dark and light themes, explicit disabled/selected
+  states, labels and `accessibilityLabel` for icon and colour buttons, respecting
+  `accessibilityReduceMotion` for the popover, 8/16/24 spacing rhythm. Skill-generated
+  recommendations (FAQ pattern, green accent) were not applied — the amber brand accent was kept.
+- **Protocol and layout:** official DrunkDeer website (`drunkdeer-antler.com`, Keyboard 1.0 driver
+  `/drunk/index.html` and its JS bundle, tables `ddeerA75KeyProfile` / `ddeerA75Colour`);
+  [`3-141593/A75-Control-Lab`](https://github.com/3-141593/A75-Control-Lab) (MIT) — original A75
+  live-tracking research (sensor scale, 0.2 mm dead zone, wire palette 1…7), map baseline
+  comparison, and Fn2 shortcut protection; [`svumo/DrunkDeer-Control`](https://github.com/svumo/DrunkDeer-Control)
+  (MIT) — verified `0xB5/0xB6/0xA0/0xA7/0xA8/0xAE` sequences, A75 layout, HID map;
   [`mojobojo/drunkdeer-daemon`](https://github.com/mojobojo/drunkdeer-daemon),
   [`2xxn/cli-drunkdeer`](https://github.com/2xxn/cli-drunkdeer),
-  [`l2-/DrunkDeerDriver`](https://github.com/l2-/DrunkDeerDriver) — дополнительные референсы.
-- **Официальный обновлятор:** `DrunkdeerUpdaterV2.3.4.7z` — ссылка, которую отдаёт текущий бандл
-  `/drunk/index.html` на `drunkdeer-antler.com`; архив скачивается с официального CDN во время
-  проверки, бинарники прошивки в репозиторий не включены.
-- Подробности: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md),
+  [`l2-/DrunkDeerDriver`](https://github.com/l2-/DrunkDeerDriver) — additional references.
+- **Official updater:** `DrunkdeerUpdaterV2.3.4.7z` — the link returned by the current
+  `/drunk/index.html` bundle on `drunkdeer-antler.com`; the archive is downloaded from the official
+  CDN during the check, and firmware binaries are not included in the repository.
+- Details: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md),
   [`docs/superpowers/specs/`](docs/superpowers/specs/), [`docs/superpowers/plans/`](docs/superpowers/plans/).
 
-## Лицензия
+## License
 
-Код проекта распространяется по лицензии [MIT](LICENSE). Сторонние материалы и товарные знаки
-описаны в [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Проект неофициальный и не связан с
-DrunkDeer.
+Project code is licensed under [MIT](LICENSE). Third-party materials and trademarks are described
+in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). This project is unofficial and not affiliated
+with DrunkDeer.
