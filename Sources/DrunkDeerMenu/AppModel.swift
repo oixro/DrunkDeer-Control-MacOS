@@ -72,6 +72,8 @@ final class AppModel: ObservableObject {
     @Published var selectedRemapSlot = 63
     @Published var remapDirty = false
     @Published var lighting: LightingState
+    @Published var hiddenLightingEffects: Set<UInt8>
+    @Published var showHiddenLightingEffects = false
     @Published var needsReapply: Bool
     @Published var liveDepthPercent: [Double] = Array(repeating: 0, count: PersistedState.keyCount)
     @Published var firmware = FirmwareViewState()
@@ -103,6 +105,7 @@ final class AppModel: ObservableObject {
         self.fn1Overrides = loaded.fn1Overrides
         self.fn2Overrides = loaded.fn2Overrides
         self.lighting = loaded.lighting
+        self.hiddenLightingEffects = loaded.hiddenLightingEffects
         self.needsReapply = loaded.needsReapply
 
         let hid = HIDController()
@@ -318,6 +321,7 @@ final class AppModel: ObservableObject {
             fn1Overrides: fn1Overrides,
             fn2Overrides: fn2Overrides,
             lighting: lighting,
+            hiddenLightingEffects: hiddenLightingEffects,
             needsReapply: needsReapply
         )
         do {

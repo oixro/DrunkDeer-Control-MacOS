@@ -45,6 +45,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var fn1Overrides: [Int: RemapBinding]
     public var fn2Overrides: [Int: RemapBinding]
     public var lighting: LightingState
+    /// Lighting presets hidden by the user in the «Скрытое» menu; effect 0 (Выкл.) is never hidden.
+    public var hiddenLightingEffects: Set<UInt8>
     public var needsReapply: Bool
 
     public init(
@@ -53,6 +55,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         fn1Overrides: [Int: RemapBinding] = [:],
         fn2Overrides: [Int: RemapBinding] = [:],
         lighting: LightingState = LightingState(),
+        hiddenLightingEffects: Set<UInt8> = [],
         needsReapply: Bool = false
     ) {
         self.keySettings = keySettings
@@ -60,6 +63,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.fn1Overrides = fn1Overrides
         self.fn2Overrides = fn2Overrides
         self.lighting = lighting
+        self.hiddenLightingEffects = hiddenLightingEffects
         self.needsReapply = needsReapply
     }
 
@@ -69,6 +73,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         case fn1Overrides
         case fn2Overrides
         case lighting
+        case hiddenLightingEffects
         case needsReapply
     }
 
@@ -82,6 +87,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.fn1Overrides = try container.decodeIfPresent([Int: RemapBinding].self, forKey: .fn1Overrides) ?? [:]
         self.fn2Overrides = try container.decodeIfPresent([Int: RemapBinding].self, forKey: .fn2Overrides) ?? [:]
         self.lighting = try container.decode(LightingState.self, forKey: .lighting)
+        self.hiddenLightingEffects = try container.decodeIfPresent(Set<UInt8>.self, forKey: .hiddenLightingEffects) ?? []
         self.needsReapply = try container.decodeIfPresent(Bool.self, forKey: .needsReapply) ?? false
     }
 
@@ -107,6 +113,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
             light.lastActiveEffect = nil
         }
         copy.lighting = light
+        copy.hiddenLightingEffects = hiddenLightingEffects.filter { $0 != 0 && LightingCatalog.isValid(code: $0) }
         return copy
     }
 

@@ -121,7 +121,7 @@ struct StatusPopoverView: View {
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 Menu {
-                    ForEach(LightingCatalog.effects) { effect in
+                    ForEach(visibleEffects) { effect in
                         Button {
                             model.updateLighting(effect: effect.code)
                         } label: {
@@ -129,6 +129,17 @@ struct StatusPopoverView: View {
                                 Label(effect.title, systemImage: "checkmark")
                             } else {
                                 Text(effect.title)
+                            }
+                        }
+                    }
+                    if !hiddenEffects.isEmpty {
+                        Divider()
+                        Menu("Скрытое") {
+                            ForEach(hiddenEffects) { effect in
+                                Button(effect.title) {
+                                    model.unhideLightingEffect(effect.code)
+                                    model.updateLighting(effect: effect.code)
+                                }
                             }
                         }
                     }
@@ -280,6 +291,14 @@ struct StatusPopoverView: View {
         guard model.rtEnabled, model.keySettings.indices.contains(model.selectedTriggerSlot) else { return "—" }
         let setting = model.keySettings[model.selectedTriggerSlot]
         return "↓ \(mm(setting.downstroke)) · ↑ \(mm(setting.upstroke))"
+    }
+
+    private var visibleEffects: [LightingEffect] {
+        LightingCatalog.effects.filter { !model.hiddenLightingEffects.contains($0.code) }
+    }
+
+    private var hiddenEffects: [LightingEffect] {
+        LightingCatalog.effects.filter { model.hiddenLightingEffects.contains($0.code) }
     }
 
     private var currentEffect: LightingEffect? {

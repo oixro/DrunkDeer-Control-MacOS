@@ -322,6 +322,20 @@ extension AppModel {
         }
     }
 
+    /// Hides a lighting preset from the effect lists (stored locally; the keyboard is untouched).
+    /// Effect 0 («Выкл.») is always available so the lighting can always be turned off.
+    func hideLightingEffect(_ code: UInt8) {
+        guard code != 0, LightingCatalog.isValid(code: code), !hiddenLightingEffects.contains(code) else { return }
+        hiddenLightingEffects.insert(code)
+        persist()
+    }
+
+    /// Brings a preset back into the normal effect lists (still available from «Скрытое»).
+    func unhideLightingEffect(_ code: UInt8) {
+        guard hiddenLightingEffects.remove(code) != nil else { return }
+        persist()
+    }
+
     /// Popover quick switch: Off remembers the last non-zero effect; On restores it.
     func setLightingEnabled(_ enabled: Bool) {
         if enabled {
