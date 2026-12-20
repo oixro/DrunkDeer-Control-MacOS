@@ -67,15 +67,35 @@ extension AppModel {
 
     private func applyLightingOSDFrame(kind: LightingOSD.Kind, level: Double) async {
         guard osdActive, isReady, let device, device.specs.isSupported, !isFlashing else { return }
+        let target = LightingOSD.colors(kind: kind, level: level)
+        let brightness = osdBrightness
+        if let shown = osdShownColors {
+            // Level step: the keyboard updates listed keys in place, so send only the keys whose
+            // colour changed (1–2 packets instead of 7). A full 7-packet frame briefly blanks the
+            // keyboard, which is what made every volume step blink.
+            let changes = LightingOSD.changedColors(from: shown, to: target)
+            guard !changes.isEmpty else {
+                osdShownColors = target
+                return
+            }
+            do {
+                try await session.applyCustomLightingChanges(changes, brightness: brightness)
+                osdShownColors = target
+            } catch {
+                // Unknown keyboard state after a failure: fall back to a full frame next time.
+                osdShownColors = nil
+            }
+            return
+        }
         let state = LightingState(
             effect: LightingCatalog.customLightingCode,
             colorIndex: 0,
-            brightness: osdBrightness,
+            brightness: brightness,
             speed: 0
         )
-        let colors = LightingOSD.colors(kind: kind, level: level)
         do {
-            try await session.applyLighting(state, customColors: colors)
+            try await session.applyLighting(state, customColors: target)
+            osdShownColors = target
         } catch {
             // Best-effort: the hide timer restores the saved lighting and reports failures.
         }
@@ -102,6 +122,7 @@ extension AppModel {
             if index < packets.count - 1 { usleep(15_000) }
         }
         osdActive = false
+        osdShownColors = nil
     }
 
     /// Stops the OSD timers immediately. With `restore` the saved lighting is re-applied
@@ -111,6 +132,7 @@ extension AppModel {
         osdActive = false
         osdKind = nil
         osdRenderedLevel = -1
+        osdShownColors = nil
         osdHideTask?.cancel()
         osdHideTask = nil
         guard restore, wasActive else { return }

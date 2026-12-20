@@ -39,6 +39,16 @@ public enum LightingOSD {
         return map
     }()
 
+    /// Keys whose colour differs between the frame shown on the keyboard and the next frame
+    /// (slot → new RRGGBB). Missing or equal colours are left untouched.
+    public static func changedColors(from shown: [Int: String], to target: [Int: String]) -> [Int: String] {
+        var result: [Int: String] = [:]
+        for (slot, hex) in target where shown[slot] != hex {
+            result[slot] = hex
+        }
+        return result
+    }
+
     /// Per-key colours (slot → RRGGBB) for one OSD frame. Keys below the level are lit from the
     /// bottom row upwards; volume uses the green→red vertical gradient, brightness is white.
     public static func colors(kind: Kind, level: Double) -> [Int: String] {

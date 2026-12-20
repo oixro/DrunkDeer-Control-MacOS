@@ -419,6 +419,43 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
         #expect(Array(clamped[0][8..<12]) == [128, 0, 0, 0])
     }
 
+    @Test func customLightingChangePacketsCarryOnlyChangedKeys() {
+        // Three keys from different official chunks fit into one incremental packet.
+        let changes: [Int: String] = [121: "0000FF", 0: "FF0000", 100: "00FF00"]
+        let packets = Packets.customLightingChangePackets(changes: changes, brightness: 7)
+        #expect(packets.count == 1)
+        let packet = packets[0]
+        #expect(packet.count == 63)
+        #expect(Array(packet.prefix(8)) == [0xAE, 0x01, 0x00, 0x00, 19, 0x06, 7, 0xFF])
+        // Entries follow visual keyboard order: Esc, End (LED value 99), Right arrow.
+        #expect(Array(packet[8..<12]) == [128, 0xFF, 0x00, 0x00])
+        #expect(Array(packet[12..<16]) == [128 + 99, 0x00, 0xFF, 0x00])
+        #expect(Array(packet[16..<20]) == [128 + 121, 0x00, 0x00, 0xFF])
+        #expect(packet[20] == 0xFF)
+        #expect(packet[21..<63].allSatisfy { $0 == 0 })
+
+        // Black entries are real changes (the key turns off), not omissions.
+        let off = Packets.customLightingChangePackets(changes: [64: "000000"], brightness: 5)
+        #expect(off.count == 1)
+        #expect(Array(off[0][8..<12]) == [128 + 64, 0, 0, 0])
+        #expect(off[0][12] == 0xFF)
+
+        // More than 13 changed keys spill into another packet; invalid input is skipped.
+        var many: [Int: String] = [:]
+        for key in KeyboardLayout.flat.prefix(14) { many[key.slot] = "FFFFFF" }
+        many[999] = "FF0000"
+        many[65] = "zzzzzz"
+        let spill = Packets.customLightingChangePackets(changes: many, brightness: 99)
+        #expect(spill.count == 2)
+        #expect(spill[0][6] == 9)
+        #expect(spill[0][60] == 0xFF)
+        #expect(spill[1][8] == 128 &+ Packets.customLightingKeyValue(forSlot: KeyboardLayout.flat[13].slot))
+        #expect(spill[1][12] == 0xFF)
+        #expect(spill[1][13..<63].allSatisfy { $0 == 0 })
+
+        #expect(Packets.customLightingChangePackets(changes: [:], brightness: 5).isEmpty)
+    }
+
     @Test func ledMode() {
         // UI/state palette indices 0…6 map to wire values 1…7 (A75 palette 0 is unused).
         let packet = Packets.ledMode(LightingState(effect: 4, colorIndex: 5, brightness: 9, speed: 7))

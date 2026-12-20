@@ -487,11 +487,37 @@ public enum Packets {
         return (UInt8((value >> 16) & 0xFF), UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF))
     }
 
+    /// Builds one «Своя подсветка» packet from at most 13 `[128+slot, R, G, B]` entries.
+    private static func customLightingPacket(entries: [[UInt8]], brightness: UInt8) -> [UInt8] {
+        let level = min(brightness, PersistedState.maxLevel)
+        var packet = [UInt8](repeating: 0, count: packetSize)
+        packet[0] = 0xAE
+        packet[1] = 0x01
+        packet[2] = 0x00
+        packet[3] = 0x00
+        packet[4] = LightingCatalog.customLightingCode
+        packet[5] = 0x06
+        packet[6] = level
+        packet[7] = 0xFF
+        let chunk = entries.prefix(13)
+        for (offset, entry) in chunk.enumerated() {
+            let base = 8 + offset * 4
+            packet[base] = entry[0]
+            packet[base + 1] = entry[1]
+            packet[base + 2] = entry[2]
+            packet[base + 3] = entry[3]
+        }
+        let terminator = 8 + chunk.count * 4
+        if terminator < packetSize {
+            packet[terminator] = 0xFF
+        }
+        return packet
+    }
+
     /// «Своя подсветка» (custom light, wire code 19): 7 packets of 13 keys × `[128+slot, R, G, B]`
     /// in visual keyboard order, each packet terminated by 0xFF. Mirrors the official
     /// `buildPkt_custom_led_mode_select` + `sendTurboLedModeData` path for A75.
     public static func customLightingPackets(colors: [Int: String], brightness: UInt8) -> [[UInt8]] {
-        let level = min(brightness, PersistedState.maxLevel)
         var entries: [[UInt8]] = []
         entries.reserveCapacity(KeyboardLayout.flat.count)
         for key in KeyboardLayout.flat {
@@ -504,27 +530,30 @@ public enum Packets {
         var index = 0
         while index < entries.count {
             let chunk = Array(entries[index..<min(index + perPacket, entries.count)])
-            var packet = [UInt8](repeating: 0, count: packetSize)
-            packet[0] = 0xAE
-            packet[1] = 0x01
-            packet[2] = 0x00
-            packet[3] = 0x00
-            packet[4] = LightingCatalog.customLightingCode
-            packet[5] = 0x06
-            packet[6] = level
-            packet[7] = 0xFF
-            for (offset, entry) in chunk.enumerated() {
-                let base = 8 + offset * 4
-                packet[base] = entry[0]
-                packet[base + 1] = entry[1]
-                packet[base + 2] = entry[2]
-                packet[base + 3] = entry[3]
-            }
-            let terminator = 8 + chunk.count * 4
-            if terminator < packetSize {
-                packet[terminator] = 0xFF
-            }
-            packets.append(packet)
+            packets.append(customLightingPacket(entries: chunk, brightness: brightness))
+            index += perPacket
+        }
+        return packets
+    }
+
+    /// Incremental «Своя подсветка» update: packets carry only the keys whose colour changed
+    /// (up to 13 entries each, in visual keyboard order). The keyboard updates the listed keys
+    /// in place, so one level step of the volume/brightness indicator needs 1–2 packets instead
+    /// of 7 and does not blank the whole keyboard on every step.
+    public static func customLightingChangePackets(changes: [Int: String], brightness: UInt8) -> [[UInt8]] {
+        var entries: [[UInt8]] = []
+        entries.reserveCapacity(changes.count)
+        for key in KeyboardLayout.flat {
+            guard let hex = changes[key.slot], let rgb = parseHexRGB(hex) else { continue }
+            let value = 128 &+ customLightingKeyValue(forSlot: key.slot)
+            entries.append([value, rgb.0, rgb.1, rgb.2])
+        }
+        var packets: [[UInt8]] = []
+        let perPacket = 13
+        var index = 0
+        while index < entries.count {
+            let chunk = Array(entries[index..<min(index + perPacket, entries.count)])
+            packets.append(customLightingPacket(entries: chunk, brightness: brightness))
             index += perPacket
         }
         return packets

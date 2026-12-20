@@ -134,6 +134,9 @@ final class AppModel: ObservableObject {
     var osdHideTask: Task<Void, Never>?
     var osdRefreshTask: Task<Void, Never>?
     var osdRenderedLevel: Double = -1
+    /// Per-key colours currently shown on the keyboard by the OSD; nil when the keyboard shows
+    /// the saved lighting. Level steps send only the difference to this snapshot.
+    var osdShownColors: [Int: String]?
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
     var remapRevision = 0

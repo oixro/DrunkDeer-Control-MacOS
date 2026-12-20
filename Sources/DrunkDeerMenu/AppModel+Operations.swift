@@ -492,6 +492,8 @@ extension AppModel {
 
     func pushLighting(announce: Bool = true) async {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
+        // The keyboard is about to show the saved lighting, not an OSD frame.
+        osdShownColors = nil
         let state = lighting
         let colors = customLightingColors
         do {

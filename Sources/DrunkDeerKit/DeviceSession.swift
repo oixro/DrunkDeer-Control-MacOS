@@ -248,6 +248,23 @@ public final class DeviceSession {
         }
     }
 
+    /// Incremental «Своя подсветка» update for the keyboard OSD: only the listed keys change.
+    /// Each packet is ACK-paced like `applyLighting`; ACK timeouts are ignored, transport
+    /// errors propagate.
+    public func applyCustomLightingChanges(_ changes: [Int: String], brightness: UInt8) async throws {
+        try await withDevice {
+            guard hid.isConnected else { throw DeviceSessionError.notConnected }
+            let packets = Packets.customLightingChangePackets(changes: changes, brightness: brightness)
+            for packet in packets {
+                do {
+                    _ = try await hid.request(packet, expect: 0xAE, timeout: 0.5)
+                } catch HIDError.timeout {
+                    continue
+                }
+            }
+        }
+    }
+
     public func flash(image: FirmwareImage, progress: @escaping @MainActor (Double) -> Void) async throws {
         try await withDevice {
             guard hid.isConnected else { throw DeviceSessionError.notConnected }
