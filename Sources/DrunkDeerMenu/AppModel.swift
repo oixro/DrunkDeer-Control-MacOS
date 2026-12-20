@@ -69,8 +69,6 @@ final class AppModel: ObservableObject {
     @Published var remapDirty = false
     @Published var lighting: LightingState
     @Published var needsReapply: Bool
-    @Published var selectedArchive: String?
-    @Published var showArchiveImporter = false
     @Published var firmware = FirmwareViewState()
     @Published var isFlashing = false
     @Published var flashProgress: Double = 0
@@ -96,7 +94,6 @@ final class AppModel: ObservableObject {
         self.remapOverrides = loaded.remapOverrides
         self.lighting = loaded.lighting
         self.needsReapply = loaded.needsReapply
-        self.selectedArchive = loaded.selectedArchive
 
         let hid = HIDController()
         self.hid = hid
@@ -264,7 +261,6 @@ final class AppModel: ObservableObject {
             keySettings: keySettings,
             remapOverrides: remapOverrides,
             lighting: lighting,
-            selectedArchive: selectedArchive,
             needsReapply: needsReapply
         )
         do {

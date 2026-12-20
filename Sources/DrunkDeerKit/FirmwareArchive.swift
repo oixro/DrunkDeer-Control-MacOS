@@ -131,52 +131,6 @@ public enum FirmwareArchive {
         return .orderedSame
     }
 
-    // MARK: Candidate discovery
-
-    public static func archiveCandidates(downloadsDir: URL, selectedArchive: String?) -> [URL] {
-        let fm = FileManager.default
-        var result: [URL] = []
-        if let selectedArchive {
-            let expanded = (selectedArchive as NSString).expandingTildeInPath
-            let url = URL(fileURLWithPath: expanded).standardizedFileURL
-            if fm.fileExists(atPath: url.path) {
-                result.append(url)
-            }
-        }
-        let selectedPath = result.first?.path
-        let keys: [URLResourceKey] = [.isRegularFileKey, .contentModificationDateKey]
-        let contents = (try? fm.contentsOfDirectory(at: downloadsDir, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
-        let pattern = "(?i)^drunkdeerupdaterv\\d+(?:\\.\\d+)*\\.(7z|zip)$"
-        let regex = try? NSRegularExpression(pattern: pattern)
-        let found = contents.filter { url in
-            let name = url.lastPathComponent
-            let full = NSRange(name.startIndex..., in: name)
-            guard regex?.firstMatch(in: name, range: full) != nil else { return false }
-            let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
-            return isFile && url.standardizedFileURL.path != selectedPath
-        }
-        let sorted = found.sorted { lhs, rhs in
-            let lv = packageVersion(fromName: lhs.lastPathComponent)
-            let rv = packageVersion(fromName: rhs.lastPathComponent)
-            switch (lv, rv) {
-            case let (l?, r?):
-                let cmp = comparePackageVersions(l, r)
-                if cmp != .orderedSame { return cmp == .orderedDescending }
-            case (_?, nil):
-                return true
-            case (nil, _?):
-                return false
-            default:
-                break
-            }
-            let ld = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            let rd = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            if ld != rd { return ld > rd }
-            return lhs.lastPathComponent.localizedStandardCompare(rhs.lastPathComponent) == .orderedAscending
-        }
-        return result + sorted
-    }
-
     // MARK: Evaluation
 
     public static func evaluateLocal(sourceURL: URL, match: DeviceMatch) throws -> FirmwareEvaluation {

@@ -18,8 +18,6 @@ func runCLI(_ args: [String]) async -> Int32 {
     switch command {
     case "info":
         return await runInfo(Array(args.dropFirst()))
-    case "firmware-eval":
-        return runFirmwareEval(Array(args.dropFirst()))
     case "firmware-check":
         return await runFirmwareCheck(Array(args.dropFirst()))
     case "live-selftest":
@@ -38,7 +36,6 @@ func printUsage() {
     print("""
     ddctl — DrunkDeer Menu developer CLI
       ddctl info [--timeout seconds]
-      ddctl firmware-eval <archive-or-folder>
       ddctl firmware-check
       ddctl live-selftest
     """)
@@ -86,47 +83,21 @@ func runInfo(_ args: [String]) async -> Int32 {
 }
 
 @MainActor
-func runFirmwareEval(_ args: [String]) -> Int32 {
-    guard let path = args.first else {
-        print("usage: ddctl firmware-eval <archive-or-folder>")
-        return 64
-    }
-    let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
-    let match = DeviceMatch(vendorID: 0x05AC, productID: 0x024F, identity: TypeTriple(0x0B, 0x04, 0x01))
-    do {
-        let evaluation = try FirmwareArchive.evaluateLocal(sourceURL: url, match: match)
-        let image = evaluation.compatible
-        print("source: \(evaluation.sourceName) package=\(evaluation.packageVersion ?? "unknown")")
-        print("compatible: folder=\(image.folder) version=\(image.version.display) raw=\(String(format: "0x%04X", image.version.raw)) file=\(image.fileName) bytes=\(image.data.count)")
-        print("sha256: \(image.sha256)")
-        for sibling in evaluation.siblings {
-            print("sibling: folder=\(sibling.folder) version=\(sibling.version.display) raw=\(String(format: "0x%04X", sibling.version.raw)) bytes=\(sibling.data.count)")
-        }
-        return 0
-    } catch {
-        print("error: \(error.localizedDescription)")
-        return 1
-    }
-}
-
-@MainActor
 func runFirmwareCheck(_ args: [String]) async -> Int32 {
     let service = FirmwareUpdateService()
     let match = DeviceMatch(vendorID: 0x05AC, productID: 0x024F, identity: TypeTriple(0x0B, 0x04, 0x01))
-    let outcome = await service.check(match: match, selectedArchive: nil, includeOnline: true)
+    let outcome = await service.check(match: match)
     if let evaluation = outcome.evaluation {
-        print("selected: \(evaluation.sourceName) online=\(evaluation.sourceIsOnline) package=\(evaluation.packageVersion ?? "unknown")")
+        print("source: \(evaluation.sourceName) online=\(evaluation.sourceIsOnline) package=\(evaluation.packageVersion ?? "unknown")")
         let image = evaluation.compatible
         print("compatible: folder=\(image.folder) version=\(image.version.display) raw=\(String(format: "0x%04X", image.version.raw))")
-        for sibling in evaluation.siblings {
+        for sibling in evaluation.siblings where sibling.folder != image.folder && sibling.version != image.version {
             print("sibling: folder=\(sibling.folder) version=\(sibling.version.display)")
         }
-    } else {
-        print("no compatible firmware found")
+        return 0
     }
-    print("online_checked: \(outcome.onlineChecked) online_error: \(outcome.onlineError ?? "none")")
-    for error in outcome.localErrors { print("local_error: \(error)") }
-    return outcome.evaluation == nil ? 1 : 0
+    print("error: \(outcome.errorMessage ?? "Не удалось проверить обновление на сайте")")
+    return 1
 }
 
 @MainActor

@@ -2,35 +2,28 @@ import Foundation
 
 public struct FirmwareCheckOutcome: Equatable, Sendable {
     public let evaluation: FirmwareEvaluation?
-    public let onlineChecked: Bool
-    public let onlineError: String?
-    public let localErrors: [String]
+    public let errorMessage: String?
 
-    public init(evaluation: FirmwareEvaluation?, onlineChecked: Bool, onlineError: String?, localErrors: [String]) {
+    public init(evaluation: FirmwareEvaluation?, errorMessage: String?) {
         self.evaluation = evaluation
-        self.onlineChecked = onlineChecked
-        self.onlineError = onlineError
-        self.localErrors = localErrors
+        self.errorMessage = errorMessage
     }
 }
 
+/// Checks firmware strictly against the official DrunkDeer website (`drunkdeer-antler.com`):
+/// legacy driver page `/drunk/index.html` → its JS bundle → official updater archive URL →
+/// fresh archive download → compatibility check. No local archive discovery or local file is used.
 public final class FirmwareUpdateService {
-    public static let antlerBaseURL = URL(string: "https://beta.drunkdeer-antler.com/")!
-    public static let pinnedArchiveURL = URL(string: "https://cdn.shopify.com/s/files/1/0671/4694/0719/files/DrunkdeerUpdaterV2.3.1.zip?v=1761113068")!
+    public static let antlerBaseURL = URL(string: "https://drunkdeer-antler.com/")!
+    /// Official Keyboard 1.0 (A75/A75 Pro/G60/G65/G75) web driver hosted on the same site.
+    public static let legacyDriverURL = URL(string: "https://drunkdeer-antler.com/drunk/index.html")!
+    /// Fallback only if the official driver page/bundle cannot be fetched or parsed; still an
+    /// official DrunkDeer CDN archive URL, never a local file.
+    public static let pinnedArchiveURL = URL(string: "https://cdn.shopify.com/s/files/1/0671/4694/0719/files/DrunkdeerUpdaterV2.3.4.7z?v=1772505743")!
 
-    private let downloadsDirectory: URL
-    private let cacheDirectory: URL
     private let session: URLSession
 
-    public init(downloadsDirectory: URL? = nil, cacheDirectory: URL? = nil, session: URLSession? = nil) {
-        let fm = FileManager.default
-        self.downloadsDirectory = downloadsDirectory ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
-        if let cacheDirectory {
-            self.cacheDirectory = cacheDirectory
-        } else {
-            let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches", isDirectory: true)
-            self.cacheDirectory = caches.appendingPathComponent("DrunkdeerMenu", isDirectory: true)
-        }
+    public init(session: URLSession? = nil) {
         if let session {
             self.session = session
         } else {
@@ -45,7 +38,7 @@ public final class FirmwareUpdateService {
     // MARK: Updater URL parsing
 
     public static func parseUpdaterURLs(fromJS js: String) -> [URL] {
-        let pattern = "https://cdn\\.shopify\\.com/[^\"'\\\\\\s]+?DrunkdeerUpdaterV\\d+(?:\\.\\d+)*\\.zip(?:\\?v=\\d+)?"
+        let pattern = "https://cdn\\.shopify\\.com/[^\"'\\\\\\s]+?DrunkdeerUpdaterV\\d+(?:\\.\\d+)*\\.(?:zip|7z)(?:\\?v=\\d+)?"
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
         let range = NSRange(js.startIndex..., in: js)
         var seen = Set<String>()
@@ -61,118 +54,82 @@ public final class FirmwareUpdateService {
     }
 
     public static func bestUpdaterURL(fromJS js: String) -> URL? {
-        parseUpdaterURLs(fromJS: js).max { lhs, rhs in
+        bestUpdaterURL(from: parseUpdaterURLs(fromJS: js))
+    }
+
+    public static func bestUpdaterURL(from urls: [URL]) -> URL? {
+        urls.max { lhs, rhs in
             let lv = FirmwareArchive.packageVersion(fromName: lhs.lastPathComponent) ?? "0"
             let rv = FirmwareArchive.packageVersion(fromName: rhs.lastPathComponent) ?? "0"
             return FirmwareArchive.comparePackageVersions(lv, rv) == .orderedAscending
         }
     }
 
-    /// Decides whether the official zip must be downloaded/evaluated: always when there is no
-    /// usable local evaluation or either package version is unknown; otherwise only when the
-    /// official package is newer than the best local updater package.
-    public static func shouldDownloadOnline(hasLocalEvaluation: Bool, localPackage: String?, remotePackage: String?) -> Bool {
-        guard hasLocalEvaluation else { return true }
-        guard let remotePackage, let localPackage else { return true }
-        return FirmwareArchive.comparePackageVersions(remotePackage, localPackage) == .orderedDescending
-    }
-
-    /// Higher target firmware wins; on equal target, higher updater package version wins; ties prefer local.
-    public static func chooseBest(local: [FirmwareEvaluation], online: FirmwareEvaluation?) -> FirmwareEvaluation? {
-        var candidates = local
-        if let online { candidates.append(online) }
-        return candidates.max { lhs, rhs in
-            if lhs.compatible.version.raw != rhs.compatible.version.raw {
-                return lhs.compatible.version.raw < rhs.compatible.version.raw
-            }
-            let lp = lhs.packageVersion ?? "0"
-            let rp = rhs.packageVersion ?? "0"
-            let cmp = FirmwareArchive.comparePackageVersions(lp, rp)
-            if cmp != .orderedSame { return cmp == .orderedAscending }
-            // Equal versions: local wins over online.
-            if lhs.sourceIsOnline != rhs.sourceIsOnline { return lhs.sourceIsOnline && !rhs.sourceIsOnline }
-            return false
+    /// Extracts local JS bundle URLs from the official driver HTML, preferring the entry bundle.
+    public static func scriptURLs(inHTML html: String, baseURL: URL) -> [URL] {
+        let pattern = "(?:src|href)=\"([^\"]+\\.js[^\"]*)\""
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        let range = NSRange(html.startIndex..., in: html)
+        var seen = Set<String>()
+        var urls: [URL] = []
+        for match in regex.matches(in: html, range: range) {
+            guard match.numberOfRanges > 1, let r = Range(match.range(at: 1), in: html) else { continue }
+            let raw = String(html[r])
+            guard let resolved = URL(string: raw, relativeTo: baseURL)?.absoluteURL else { continue }
+            if seen.insert(resolved.absoluteString).inserted { urls.append(resolved) }
+        }
+        return urls.sorted { lhs, rhs in
+            let l = lhs.lastPathComponent.hasPrefix("index.")
+            let r = rhs.lastPathComponent.hasPrefix("index.")
+            if l != r { return l && !r }
+            return lhs.lastPathComponent < rhs.lastPathComponent
         }
     }
 
     // MARK: Check flow
 
-    public func check(match: DeviceMatch, selectedArchive: String?, includeOnline: Bool = true) async -> FirmwareCheckOutcome {
-        let localURLs = FirmwareArchive.archiveCandidates(downloadsDir: downloadsDirectory, selectedArchive: selectedArchive)
-        var localEvaluations: [FirmwareEvaluation] = []
-        var localErrors: [String] = []
-        for url in localURLs {
-            do {
-                localEvaluations.append(try FirmwareArchive.evaluateLocal(sourceURL: url, match: match))
-            } catch {
-                localErrors.append("\(url.lastPathComponent): \(error.localizedDescription)")
-            }
+    public func check(match: DeviceMatch) async -> FirmwareCheckOutcome {
+        do {
+            let remoteURL = await discoverOnlineUpdaterURL()
+            let (fileURL, folderURL) = try await downloadToTemporaryFile(remoteURL)
+            defer { try? FileManager.default.removeItem(at: folderURL) }
+
+            let local = try FirmwareArchive.evaluateLocal(sourceURL: fileURL, match: match)
+            let evaluation = FirmwareEvaluation(
+                sourceName: remoteURL.lastPathComponent,
+                sourcePath: remoteURL.absoluteString,
+                sourceIsOnline: true,
+                packageVersion: local.packageVersion ?? FirmwareArchive.packageVersion(fromName: remoteURL.lastPathComponent),
+                compatible: local.compatible,
+                siblings: local.siblings
+            )
+            return FirmwareCheckOutcome(evaluation: evaluation, errorMessage: nil)
+        } catch {
+            return FirmwareCheckOutcome(evaluation: nil, errorMessage: error.localizedDescription)
         }
-
-        let bestLocal = Self.chooseBest(local: localEvaluations, online: nil)
-        var onlineEvaluation: FirmwareEvaluation?
-        var onlineError: String?
-        var onlineChecked = false
-
-        if includeOnline {
-            onlineChecked = true
-            do {
-                let remoteURL = await discoverOnlineUpdaterURL()
-                let remotePackage = FirmwareArchive.packageVersion(fromName: remoteURL.lastPathComponent)
-                let shouldDownload = Self.shouldDownloadOnline(
-                    hasLocalEvaluation: bestLocal != nil,
-                    localPackage: bestLocal?.packageVersion,
-                    remotePackage: remotePackage
-                )
-
-                if shouldDownload {
-                    let cached = try await download(remoteURL)
-                    let evaluation = try FirmwareArchive.evaluateLocal(sourceURL: cached, match: match)
-                    onlineEvaluation = FirmwareEvaluation(
-                        sourceName: evaluation.sourceName,
-                        sourcePath: remoteURL.absoluteString,
-                        sourceIsOnline: true,
-                        packageVersion: evaluation.packageVersion ?? remotePackage,
-                        compatible: evaluation.compatible,
-                        siblings: evaluation.siblings
-                    )
-                }
-            } catch {
-                onlineError = error.localizedDescription
-            }
-        }
-
-        return FirmwareCheckOutcome(
-            evaluation: Self.chooseBest(local: localEvaluations, online: onlineEvaluation),
-            onlineChecked: onlineChecked,
-            onlineError: onlineError,
-            localErrors: localErrors
-        )
     }
 
+    /// Resolves the official updater archive from the current `drunkdeer-antler.com` site.
+    /// The Keyboard 1.0 driver (used by A75/A75 Pro/G60/G65/G75) lives at `/drunk/index.html`;
+    /// its bundle contains the current `cdn.shopify.com/.../DrunkdeerUpdaterV*.{zip,7z}` link.
     private func discoverOnlineUpdaterURL() async -> URL {
         do {
-            let html = try await fetchString(Self.antlerBaseURL)
-            let pattern = "js/index\\.[A-Za-z0-9]+\\.js"
-            guard let regex = try? NSRegularExpression(pattern: pattern),
-                  let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
-                  let range = Range(match.range, in: html) else {
-                return Self.pinnedArchiveURL
+            let html = try await fetchString(Self.legacyDriverURL)
+            for scriptURL in Self.scriptURLs(inHTML: html, baseURL: Self.legacyDriverURL) {
+                guard let js = try? await fetchString(scriptURL) else { continue }
+                if let best = Self.bestUpdaterURL(fromJS: js) { return best }
             }
-            let relative = String(html[range])
-            guard let bundleURL = URL(string: relative, relativeTo: Self.antlerBaseURL)?.absoluteURL else {
-                return Self.pinnedArchiveURL
-            }
-            let js = try await fetchString(bundleURL)
-            return Self.bestUpdaterURL(fromJS: js) ?? Self.pinnedArchiveURL
         } catch {
-            return Self.pinnedArchiveURL
+            // Page unavailable — try the pinned official CDN archive below; the download itself
+            // still has to succeed for the check to return a result.
         }
+        return Self.pinnedArchiveURL
     }
 
     private func fetchString(_ url: URL) async throws -> String {
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw FirmwareError.extractionFailed("HTTP \(http.statusCode) для \(url.host ?? url.absoluteString)")
@@ -180,16 +137,12 @@ public final class FirmwareUpdateService {
         return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
     }
 
-    private func download(_ remoteURL: URL) async throws -> URL {
-        let fm = FileManager.default
-        try fm.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
-        let fileName = remoteURL.lastPathComponent.isEmpty ? "DrunkdeerUpdater.zip" : remoteURL.lastPathComponent
-        let destination = cacheDirectory.appendingPathComponent(fileName)
-        if fm.fileExists(atPath: destination.path) {
-            return destination
-        }
+    /// Downloads a fresh copy of the archive on every check so a changed online version is never
+    /// hidden by a stale cache. The temporary folder is removed by the caller after evaluation.
+    private func downloadToTemporaryFile(_ remoteURL: URL) async throws -> (file: URL, folder: URL) {
         var request = URLRequest(url: remoteURL)
         request.timeoutInterval = 60
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw FirmwareError.extractionFailed("HTTP \(http.statusCode) при загрузке обновлятора")
@@ -197,7 +150,17 @@ public final class FirmwareUpdateService {
         guard !data.isEmpty else {
             throw FirmwareError.extractionFailed("официальный сервер вернул пустой архив")
         }
-        try data.write(to: destination, options: .atomic)
-        return destination
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("DrunkDeerMenu-download-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = remoteURL.lastPathComponent.isEmpty ? "DrunkdeerUpdater.zip" : remoteURL.lastPathComponent
+        let file = folder.appendingPathComponent(name)
+        do {
+            try data.write(to: file, options: .atomic)
+        } catch {
+            try? fm.removeItem(at: folder)
+            throw error
+        }
+        return (file, folder)
     }
 }

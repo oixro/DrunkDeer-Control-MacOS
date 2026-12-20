@@ -110,19 +110,4 @@ import Testing
         #expect(FirmwareArchive.comparePackageVersions("2.3.4", "2.3.4") == .orderedSame)
         #expect(FirmwareArchive.comparePackageVersions("2.3.1", "2.3.4") == .orderedAscending)
     }
-
-    @Test func archiveCandidatesOrdersSelectedThenNewestPackage() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ddmenu-dl-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { FirmwareFixture.cleanup(dir) }
-        for name in ["DrunkdeerUpdaterV2.3.1.zip", "DrunkdeerUpdaterV2.3.4.7z", "drunkdeerupdaterv2.2.0.7z", "notes.txt"] {
-            try Data([1]).write(to: dir.appendingPathComponent(name))
-        }
-        let auto = FirmwareArchive.archiveCandidates(downloadsDir: dir, selectedArchive: nil)
-        #expect(auto.map(\.lastPathComponent) == ["DrunkdeerUpdaterV2.3.4.7z", "DrunkdeerUpdaterV2.3.1.zip", "drunkdeerupdaterv2.2.0.7z"])
-
-        let selected = dir.appendingPathComponent("DrunkdeerUpdaterV2.3.1.zip").path
-        let withSelected = FirmwareArchive.archiveCandidates(downloadsDir: dir, selectedArchive: selected)
-        #expect(withSelected.map(\.lastPathComponent) == ["DrunkdeerUpdaterV2.3.1.zip", "DrunkdeerUpdaterV2.3.4.7z", "drunkdeerupdaterv2.2.0.7z"])
-    }
 }

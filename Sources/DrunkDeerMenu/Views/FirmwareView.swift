@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import DrunkDeerKit
 
 struct FirmwareView: View {
@@ -9,14 +8,11 @@ struct FirmwareView: View {
     private var currentVersion: FirmwareVersion? { device?.specs.firmware }
     private var evaluation: FirmwareEvaluation? { model.firmware.evaluation }
     private var target: FirmwareVersion? { evaluation?.compatible.version }
-    private var updateAvailable: Bool {
-        guard let target, let current = currentVersion else { return false }
-        return target > current
-    }
+    private var isChecking: Bool { model.firmware.phase == .checking }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader("Прошивка", "Текущая версия, проверка официального обновлятора и обновление по USB.")
+            SectionHeader("Прошивка", "Текущая версия, проверка на официальном сайте DrunkDeer и обновление по USB.")
 
             currentCard
             sourceCard
@@ -27,15 +23,6 @@ struct FirmwareView: View {
         .padding(.top, 16)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .fileImporter(
-            isPresented: $model.showArchiveImporter,
-            allowedContentTypes: [.data, .folder],
-            allowsMultipleSelection: false
-        ) { result in
-            if case .success(let urls) = result, let url = urls.first {
-                model.setSelectedArchive(url)
-            }
-        }
     }
 
     private var currentCard: some View {
@@ -67,42 +54,33 @@ struct FirmwareView: View {
             Text("Источник обновления")
                 .font(.headline)
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "shippingbox")
+                Image(systemName: "globe")
                     .font(.system(size: 18, weight: .regular))
                     .foregroundStyle(.secondary)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(sourceName)
+                    Text(sourceTitle)
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if let version = evaluation?.packageVersion ?? archiveVersionHint {
-                        Text("Пакет обновлятора \(version)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(sourceSubtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Button("Проверить обновления") {
                     Task { await model.checkFirmware() }
                 }
                 .buttonStyle(DeerGlassButtonStyle())
-                .controlSize(.small)
-                .disabled(model.firmware.phase == .checking || !model.isReady)
-
-                Button("Выбрать архив…") {
-                    model.showArchiveImporter = true
-                }
-                .buttonStyle(DeerGlassButtonStyle())
-                .controlSize(.small)
-                .disabled(model.firmware.phase == .checking || model.isFlashing)
+                .disabled(isChecking || !model.isReady)
             }
 
-            if model.firmware.phase == .checking {
+            if isChecking {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Проверяю локальные архивы и официальный сайт…")
+                    Text("Проверяю официальный сайт DrunkDeer…")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -111,17 +89,16 @@ struct FirmwareView: View {
         .deerCard()
     }
 
-    private var sourceName: String {
-        if let name = evaluation?.sourceName { return name }
-        if let path = model.selectedArchive, !path.isEmpty {
-            return URL(fileURLWithPath: path).lastPathComponent
-        }
-        return "Архив не выбран"
+    private var sourceTitle: String {
+        if let evaluation { return "DrunkDeer Antler · \(evaluation.sourceName)" }
+        return "Официальный сайт DrunkDeer Antler"
     }
 
-    private var archiveVersionHint: String? {
-        guard let path = model.selectedArchive else { return nil }
-        return FirmwareArchive.packageVersion(fromName: path)
+    private var sourceSubtitle: String {
+        if let evaluation, let package = evaluation.packageVersion {
+            return "Пакет обновлятора \(package) с официального сайта"
+        }
+        return "drunkdeer-antler.com"
     }
 
     @ViewBuilder
@@ -148,22 +125,23 @@ struct FirmwareView: View {
                     .font(.system(size: 26, weight: .regular))
                     .foregroundStyle(available ? Color.deerAccent : Color.green)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(available ? "Доступно обновление \(target.display)" : "Установлена последняя версия")
+                    Text(available ? "Доступно обновление \(target.display)" : "Всё отлично — установлена последняя версия")
                         .font(.headline)
                     if available {
-                        Text("Совместимый образ: \(evaluation.compatible.folder) · \(target.display) → установка с \(current.display)")
+                        Text("На сайте DrunkDeer доступна версия \(target.display) для вашего подключения (образ \(evaluation.compatible.folder)); установлена \(current.display).")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Button("Обновить прошивку…") {
                             model.showFlashConfirm = true
                         }
                         .buttonStyle(DeerGlassButtonStyle(prominent: true))
-                        .controlSize(.large)
                         .padding(.top, 4)
                     } else {
-                        Text("Совместимый образ \(evaluation.compatible.folder) имеет версию \(evaluation.compatible.version.display) — она уже установлена.")
+                        Text("На сайте DrunkDeer для вашего подключения доступна версия \(evaluation.compatible.version.display) (образ \(evaluation.compatible.folder)) — она уже установлена.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -174,7 +152,7 @@ struct FirmwareView: View {
                     Image(systemName: "info.circle")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Text(siblingNote(sibling, compatible: evaluation.compatible))
+                    Text("На сайте также есть образ \(sibling.folder) версии \(sibling.version.display) — он предназначен для другого подключения (VID/PID) и не устанавливается на вашу клавиатуру.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -186,55 +164,39 @@ struct FirmwareView: View {
                         .fill(Color.primary.opacity(0.045))
                 )
             }
-
-            if model.firmware.outcome?.onlineError != nil {
-                Text("Онлайн-проверка недоступна: используется локальный архив.")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
         }
         .deerCard()
     }
 
     private func otherImages(_ evaluation: FirmwareEvaluation) -> [FirmwareImage] {
-        evaluation.siblings.filter { $0.folder != evaluation.compatible.folder }
-    }
-
-    private func siblingNote(_ sibling: FirmwareImage, compatible: FirmwareImage) -> String {
-        var text = "В архиве также есть образ \(sibling.folder) версии \(sibling.version.display)"
-        if sibling.version == compatible.version {
-            text += " — это та же версия для другого подключения (VID/PID)."
-        } else {
-            text += " — он предназначен для другого подключения (VID/PID) и не устанавливается на вашу клавиатуру."
+        evaluation.siblings.filter {
+            $0.folder != evaluation.compatible.folder && $0.version != evaluation.compatible.version
         }
-        return text
     }
 
     private var failedCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 24, weight: .regular))
-                    .foregroundStyle(.red)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Не удалось проверить обновление")
-                        .font(.headline)
-                    Text(model.firmware.errorMessage ?? "Неизвестная ошибка")
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Поместите DrunkdeerUpdaterV*.7z или .zip в ~/Downloads либо выберите архив или папку обновлятора.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 24, weight: .regular))
+                .foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Не удалось проверить обновление на сайте")
+                    .font(.headline)
+                Text(model.firmware.errorMessage ?? "Неизвестная ошибка")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Проверьте подключение к интернету и повторите. Приложение обращается только к официальному сайту DrunkDeer.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
         }
         .deerCard()
     }
 
     private var caption: some View {
-        Text("Прошивка выполняется только для совместимого образа и только по кнопке. Не отключайте клавиатуру во время обновления.")
+        Text("Прошивка выполняется только для совместимого образа с официального сайта и только по кнопке. Не отключайте клавиатуру во время обновления.")
             .font(.caption)
             .foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)

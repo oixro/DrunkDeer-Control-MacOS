@@ -17,7 +17,6 @@ import Testing
         #expect(state.keySettings.first == KeySetting(actuationPoint: 2.0, downstroke: 0.2, upstroke: 0.2))
         #expect(state.lighting == LightingState(effect: 0, colorIndex: 0, brightness: 5, speed: 5))
         #expect(state.remapOverrides.isEmpty)
-        #expect(state.selectedArchive == nil)
         #expect(state.needsReapply == false)
     }
 
@@ -28,8 +27,7 @@ import Testing
             state.keySettings[44] = KeySetting(actuationPoint: 0.4, downstroke: 0.1, upstroke: 0.2)
             state.remapOverrides = [63: 0x29]
             state.lighting = LightingState(effect: 4, colorIndex: 2, brightness: 7, speed: 3)
-            state.selectedArchive = "/tmp/DrunkdeerUpdaterV2.3.4.7z"
-            state.needsReapply = true
+                state.needsReapply = true
 
             try store.save(state)
             let loaded = StateStore(directory: dir).load()

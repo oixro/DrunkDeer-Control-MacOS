@@ -34,12 +34,15 @@ SOFTWARE.
 
 ## Official DrunkDeer artifacts
 
-- DrunkDeer Antler web driver (`https://beta.drunkdeer-antler.com/`, `js/index.*.js`): packet
-  builders, model identification, user-facing lighting order/translations and the `0xF9` updater
-  flow were matched against the publicly served bundle.
-- DrunkDeer firmware updater archives (`DrunkdeerUpdaterV2.3.1.zip`, `DrunkdeerUpdaterV2.3.4.7z`):
-  parsed locally for compatible firmware selection. Firmware binaries are not redistributed in this
-  repository; the app reads user-supplied or officially downloaded archives at runtime.
+- DrunkDeer web driver at `https://drunkdeer-antler.com/` (Keyboard 2.0) and its official Keyboard
+  1.0 driver at `https://drunkdeer-antler.com/drunk/index.html` with bundle
+  `drunk/js/index.QC8Mvgui.js`: packet builders, model identification, user-facing lighting
+  order/translations, the `0xF9` updater flow and the current updater archive URL were matched
+  against the publicly served site.
+- DrunkDeer firmware updater archive: resolved at runtime from the official `drunkdeer-antler.com`
+  driver bundle (currently `DrunkdeerUpdaterV2.3.4.7z` on Shopify CDN) and downloaded fresh for each
+  firmware check. Local firmware archives are not used and firmware binaries are not redistributed
+  in this repository.
 
 ## UI guidance
 

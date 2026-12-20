@@ -34,20 +34,17 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var keySettings: [KeySetting]
     public var remapOverrides: [Int: UInt8]
     public var lighting: LightingState
-    public var selectedArchive: String?
     public var needsReapply: Bool
 
     public init(
         keySettings: [KeySetting],
         remapOverrides: [Int: UInt8] = [:],
         lighting: LightingState = LightingState(),
-        selectedArchive: String? = nil,
         needsReapply: Bool = false
     ) {
         self.keySettings = keySettings
         self.remapOverrides = remapOverrides
         self.lighting = lighting
-        self.selectedArchive = selectedArchive
         self.needsReapply = needsReapply
     }
 
