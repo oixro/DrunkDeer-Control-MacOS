@@ -411,6 +411,9 @@ extension AppModel {
     }
 
     func scheduleLightingPush() {
+        // Any explicit lighting change replaces the transient OSD frame; the debounced push
+        // below applies the new saved lighting.
+        cancelLightingOSD(restore: false)
         lightingDebounceTask?.cancel()
         lightingDebounceTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 180_000_000)
@@ -487,7 +490,7 @@ extension AppModel {
         }
     }
 
-    private func pushLighting() async {
+    func pushLighting(announce: Bool = true) async {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
         let state = lighting
         let colors = customLightingColors
@@ -496,7 +499,9 @@ extension AppModel {
             lightingRetryScheduled = false
             clearReapplyIfNeeded()
             persist()
-            showStatus(L10n.t("Подсветка обновлена", "Lighting updated"), .success)
+            if announce {
+                showStatus(L10n.t("Подсветка обновлена", "Lighting updated"), .success)
+            }
         } catch {
             showStatus(L10n.t("Не удалось применить подсветку: \(error.localizedDescription)", "Failed to apply lighting: \(error.localizedDescription)"), .error, autoClear: false)
             if case HIDError.transport = error, !lightingRetryScheduled {

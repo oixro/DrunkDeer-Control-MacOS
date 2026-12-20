@@ -60,6 +60,7 @@ extension AppModel {
         flashProgress = 0
         flashPhase = L10n.t("Подготовка…", "Preparing…")
         lightingDebounceTask?.cancel()
+        cancelLightingOSD(restore: false)
         updateLiveTracking()
         Task { @MainActor [weak self] in
             await self?.runFirmwareFlash(evaluation: evaluation)

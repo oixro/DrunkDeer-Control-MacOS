@@ -18,7 +18,8 @@ private func knobEventTapCallback(
 
 /// Intercepts system volume key events coming from the A75 knob while Fn is held and turns
 /// them into standard brightness-key events. When Fn is not held (or the modifier is off) the
-/// original volume events pass through untouched.
+/// original volume events pass through untouched. Every volume/brightness key-down is also
+/// reported through `onKeyDown` so the app can show the keyboard level indicator (OSD).
 @MainActor
 final class KnobBrightnessMonitor {
     private var tap: CFMachPort?
@@ -26,6 +27,10 @@ final class KnobBrightnessMonitor {
     private var fnHeld = false
     private var suppressedUp = false
     private var suppressedDown = false
+
+    /// Called for every volume (0/1/7) or brightness (2/3) key-down seen by the tap, including
+    /// the brightness keys this monitor posts for Fn + knob.
+    var onKeyDown: ((Int) -> Void)?
 
     private(set) var isRunning = false
 
@@ -101,17 +106,24 @@ final class KnobBrightnessMonitor {
         let flags = Int((data1 & 0x0000_FF00) >> 8)
         let isDown = flags == 0x0A
         let isUp = flags == 0x0B
-        guard let brightnessKey = KnobModifier.brightnessKeyType(forSoundKeyType: keyType) else {
+
+        if KnobModifier.isBrightnessKeyType(keyType) {
+            if isDown { onKeyDown?(keyType) }
             return passthrough
         }
+        guard KnobModifier.isVolumeKeyType(keyType) else { return passthrough }
 
         if isDown {
-            guard fnHeld else { return passthrough }
-            if keyType == KnobModifier.soundUpKeyType { suppressedUp = true } else { suppressedDown = true }
-            postBrightnessKey(brightnessKey)
-            return nil
+            if fnHeld, let brightnessKey = KnobModifier.brightnessKeyType(forSoundKeyType: keyType) {
+                if keyType == KnobModifier.soundUpKeyType { suppressedUp = true } else { suppressedDown = true }
+                postBrightnessKey(brightnessKey)
+                onKeyDown?(brightnessKey)
+                return nil
+            }
+            onKeyDown?(keyType)
+            return passthrough
         }
-        if isUp {
+        if isUp, keyType == KnobModifier.soundUpKeyType || keyType == KnobModifier.soundDownKeyType {
             let suppressed = keyType == KnobModifier.soundUpKeyType ? suppressedUp : suppressedDown
             if keyType == KnobModifier.soundUpKeyType { suppressedUp = false } else { suppressedDown = false }
             return suppressed ? nil : passthrough

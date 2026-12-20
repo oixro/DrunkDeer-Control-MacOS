@@ -12,6 +12,19 @@ import Testing
         #expect(KnobModifier.brightnessKeyType(forSoundKeyType: 3) == nil)
     }
 
+    @Test func classifiesVolumeAndBrightnessKeysForOSD() {
+        #expect(KnobModifier.isVolumeKeyType(KnobModifier.soundUpKeyType))
+        #expect(KnobModifier.isVolumeKeyType(KnobModifier.soundDownKeyType))
+        #expect(KnobModifier.isVolumeKeyType(KnobModifier.muteKeyType))
+        #expect(!KnobModifier.isVolumeKeyType(KnobModifier.brightnessUpKeyType))
+        #expect(!KnobModifier.isVolumeKeyType(KnobModifier.brightnessDownKeyType))
+        #expect(!KnobModifier.isVolumeKeyType(16))
+        #expect(KnobModifier.isBrightnessKeyType(KnobModifier.brightnessUpKeyType))
+        #expect(KnobModifier.isBrightnessKeyType(KnobModifier.brightnessDownKeyType))
+        #expect(!KnobModifier.isBrightnessKeyType(KnobModifier.soundUpKeyType))
+        #expect(!KnobModifier.isBrightnessKeyType(KnobModifier.muteKeyType))
+    }
+
     @Test func fnHoldThresholdIgnoresSensorNoise() {
         // Legacy 0.033: Fn reads ~40 at bottom-out, noise is 1–2 counts.
         #expect(KnobModifier.isFnHeld(rawDepth: 0, precision: .legacy) == false)

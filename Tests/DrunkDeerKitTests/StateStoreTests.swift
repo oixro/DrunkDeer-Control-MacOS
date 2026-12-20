@@ -21,6 +21,7 @@ import Testing
         #expect(state.fn2Overrides.isEmpty)
         #expect(state.hiddenLightingEffects.isEmpty)
         #expect(state.fnKnobBrightnessEnabled == true)
+        #expect(state.lightingOSDEnabled == true)
         #expect(state.scanThresholdPercent == 10)
         #expect(state.autoCheckFirmware == true)
         #expect(state.showDockIcon == true)
@@ -201,7 +202,7 @@ import Testing
             var object = try #require(
                 JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
             )
-            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme"] {
+            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme", "lightingOSDEnabled"] {
                 object.removeValue(forKey: key)
             }
             try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -219,6 +220,7 @@ import Testing
             #expect(result.state.profiles[0].id == PersistedState.defaultProfileID)
             #expect(result.state.language == .ru)
             #expect(result.state.theme == .system)
+            #expect(result.state.lightingOSDEnabled == true)
         }
     }
 

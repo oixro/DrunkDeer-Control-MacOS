@@ -58,6 +58,8 @@ struct LightingView: View {
             if isCustomLighting {
                 customLightingCard
             }
+
+            osdCard
         }
         .padding(.horizontal, 24)
         .padding(.top, 16)
@@ -417,6 +419,71 @@ struct LightingView: View {
             }
         }
         .deerCard(padding: 12, cornerRadius: 20)
+    }
+
+    private var osdCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Индикатор громкости и яркости", "Volume & brightness indicator"))
+                        .font(.headline)
+                    Text(L10n.t("При вращении ноба клавиатура показывает уровень: громкость — градиент от зелёного к красному снизу вверх, яркость — белая заливка снизу вверх. Через 1,2 секунды возвращается выбранный эффект.", "While the knob is turning, the keyboard shows the level: volume as a green-to-red gradient filling bottom-up, brightness as a white fill. After 1.2 seconds the selected effect returns."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Toggle("", isOn: Binding(
+                    get: { model.lightingOSDEnabled },
+                    set: { model.setLightingOSDEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(.deerAccent)
+                .controlSize(.small)
+                .accessibilityLabel(L10n.t("Индикатор громкости и яркости на клавиатуре", "Volume & brightness indicator on the keyboard"))
+                .disabled(model.isFlashing)
+            }
+
+            HStack(spacing: 8) {
+                if model.lightingOSDEnabled {
+                    if model.knobMonitorUnavailable {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.orange)
+                        Text(L10n.t("Нужно разрешение «Универсальный доступ»: без него приложение не видит вращение ноба.", "Accessibility permission is required to see the knob events."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 6)
+                        Button(L10n.t("Открыть настройки", "Open Settings")) {
+                            model.openAccessibilitySettings()
+                        }
+                        .buttonStyle(DeerGlassButtonStyle())
+                        .controlSize(.small)
+                        Button(L10n.t("Проверить снова", "Check again")) {
+                            model.retryKnobMonitor()
+                        }
+                        .buttonStyle(DeerGlassButtonStyle())
+                        .controlSize(.small)
+                    } else if model.isReady {
+                        PillLabel(text: L10n.t("Активно · вращайте ноб", "Active · rotate the knob"), color: .secondary)
+                        Spacer(minLength: 0)
+                    } else {
+                        Text(L10n.t("Подключите DrunkDeer A75 — индикатор включится автоматически.", "Connect DrunkDeer A75 — the indicator will activate automatically."))
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                        Spacer(minLength: 0)
+                    }
+                } else {
+                    Text(L10n.t("Выключено: подсветка не меняется при вращении ноба.", "Disabled: lighting does not change while the knob turns."))
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .deerCard(padding: 14, cornerRadius: 20)
     }
 
     private func applyCustomColor(_ hex: String) {

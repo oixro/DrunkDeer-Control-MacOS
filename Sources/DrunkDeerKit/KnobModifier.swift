@@ -13,6 +13,17 @@ public enum KnobModifier {
     public static let soundDownKeyType = 1
     public static let brightnessUpKeyType = 2
     public static let brightnessDownKeyType = 3
+    public static let muteKeyType = 7
+
+    /// Volume keys (including mute) drive the volume OSD when the knob is not intercepted.
+    public static func isVolumeKeyType(_ keyType: Int) -> Bool {
+        keyType == soundUpKeyType || keyType == soundDownKeyType || keyType == muteKeyType
+    }
+
+    /// Brightness keys drive the brightness OSD (including the ones posted for Fn + knob).
+    public static func isBrightnessKeyType(_ keyType: Int) -> Bool {
+        keyType == brightnessUpKeyType || keyType == brightnessDownKeyType
+    }
 
     /// Fn (slot 116) counts as held once its travel reaches this fraction. Raw sensor noise is
     /// only 1–2 counts on Legacy firmware, while a real Fn press reads ~40 counts.

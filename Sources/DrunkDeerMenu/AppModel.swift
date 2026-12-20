@@ -96,6 +96,7 @@ final class AppModel: ObservableObject {
     @Published var hiddenLightingEffects: Set<UInt8>
     @Published var showHiddenLightingEffects = false
     @Published var fnKnobBrightnessEnabled: Bool
+    @Published var lightingOSDEnabled: Bool
     @Published var scanThresholdPercent: Int
     @Published var autoCheckFirmware: Bool
     @Published var showDockIcon: Bool
@@ -128,6 +129,11 @@ final class AppModel: ObservableObject {
     var autoUpdateCheckInFlight = false
     var lightingDebounceTask: Task<Void, Never>?
     var lightingRetryScheduled = false
+    var osdKind: LightingOSD.Kind?
+    var osdActive = false
+    var osdHideTask: Task<Void, Never>?
+    var osdRefreshTask: Task<Void, Never>?
+    var osdRenderedLevel: Double = -1
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
     var remapRevision = 0
@@ -156,6 +162,7 @@ final class AppModel: ObservableObject {
         self.activeProfileID = loaded.activeProfileID
         self.hiddenLightingEffects = loaded.hiddenLightingEffects
         self.fnKnobBrightnessEnabled = loaded.fnKnobBrightnessEnabled
+        self.lightingOSDEnabled = loaded.lightingOSDEnabled
         self.scanThresholdPercent = loaded.scanThresholdPercent
         self.autoCheckFirmware = loaded.autoCheckFirmware
         self.showDockIcon = loaded.showDockIcon
@@ -191,6 +198,9 @@ final class AppModel: ObservableObject {
         }
         hid.onKeyTrackingChunk = { [weak self] chunk in
             self?.handleKeyTrackingChunk(chunk)
+        }
+        knobMonitor.onKeyDown = { [weak self] keyType in
+            self?.handleKnobKey(keyType)
         }
         if loadResult.recoveredFromCorruption {
             self.status = StatusMessage(
@@ -317,9 +327,9 @@ final class AppModel: ObservableObject {
         if !shouldTrack { clearLiveDepths() }
     }
 
-    /// Keeps the volume→brightness event tap in sync with the modifier toggle and connection.
+    /// Keeps the volume/brightness event tap in sync with the modifier/OSD toggles and connection.
     private func syncKnobMonitor() {
-        let shouldRun = fnKnobBrightnessEnabled && isReady && !isFlashing
+        let shouldRun = (fnKnobBrightnessEnabled || lightingOSDEnabled) && isReady && !isFlashing
         if shouldRun {
             if !knobMonitor.isRunning {
                 let started = knobMonitor.start()
@@ -349,8 +359,23 @@ final class AppModel: ObservableObject {
     func retryKnobMonitor() {
         knobMonitor.stop()
         updateLiveTracking()
-        if fnKnobBrightnessEnabled, isReady, !isFlashing, !knobMonitor.isRunning {
+        if (fnKnobBrightnessEnabled || lightingOSDEnabled), isReady, !isFlashing, !knobMonitor.isRunning {
             knobMonitorUnavailable = true
+        }
+    }
+
+    /// Keyboard volume/brightness indicator (host-driven OSD frames while the knob turns).
+    func setLightingOSDEnabled(_ enabled: Bool) {
+        guard lightingOSDEnabled != enabled else { return }
+        lightingOSDEnabled = enabled
+        persist()
+        if !enabled {
+            cancelLightingOSD(restore: true)
+        }
+        updateLiveTracking()
+        if enabled, knobMonitorUnavailable {
+            KnobBrightnessMonitor.requestAccessibility()
+            updateLiveTracking()
         }
     }
 
@@ -444,6 +469,7 @@ final class AppModel: ObservableObject {
     }
 
     private func deviceClosed() {
+        cancelLightingOSD(restore: false)
         let wasPermissionDenied: Bool
         if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }
         device = nil
@@ -518,6 +544,7 @@ final class AppModel: ObservableObject {
             customLightingColors: customLightingColors,
             hiddenLightingEffects: hiddenLightingEffects,
             fnKnobBrightnessEnabled: fnKnobBrightnessEnabled,
+            lightingOSDEnabled: lightingOSDEnabled,
             scanThresholdPercent: scanThresholdPercent,
             autoCheckFirmware: autoCheckFirmware,
             showDockIcon: showDockIcon,
