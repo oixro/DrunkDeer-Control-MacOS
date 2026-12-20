@@ -34,19 +34,23 @@ import Testing
             try store.save(state)
             let loaded = StateStore(directory: dir).load()
             #expect(loaded == state)
+            #expect(StateStore(directory: dir).loadResult().recoveredFromCorruption == false)
         }
     }
 
     @Test func corruptJSONFallsBackToDefaultAndKeepsFile() throws {
         try withTempDirectory { dir in
             let store = StateStore(directory: dir)
+            #expect(store.loadResult().recoveredFromCorruption == false)
             try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             let garbage = Data("{not json".utf8)
             try garbage.write(to: store.fileURL)
 
-            let loaded = store.load()
-            #expect(loaded == PersistedState.default())
+            let result = store.loadResult()
+            #expect(result.state == PersistedState.default())
+            #expect(result.recoveredFromCorruption == true)
             #expect(try Data(contentsOf: store.fileURL) == garbage)
+            #expect(store.load() == PersistedState.default())
         }
     }
 

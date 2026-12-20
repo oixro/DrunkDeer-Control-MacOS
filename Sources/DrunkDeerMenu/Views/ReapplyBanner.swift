@@ -22,6 +22,7 @@ struct ReapplyBanner: View {
             }
             .buttonStyle(.plain)
             .help("Скрыть")
+            .accessibilityLabel("Скрыть уведомление")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)

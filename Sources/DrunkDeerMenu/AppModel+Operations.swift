@@ -50,6 +50,7 @@ extension AppModel {
         case .upstroke: setting.upstroke = rounded
         }
         keySettings[selectedTriggerSlot] = setting
+        keySettingsRevision += 1
         keyPointsDirty = true
         persist()
     }
@@ -62,6 +63,7 @@ extension AppModel {
         guard keySettings.indices.contains(selectedTriggerSlot) else { return }
         let setting = keySettings[selectedTriggerSlot]
         keySettings = Array(repeating: setting, count: PersistedState.keyCount)
+        keySettingsRevision += 1
         keyPointsDirty = true
         persist()
     }
@@ -69,11 +71,13 @@ extension AppModel {
     func requestRapidTrigger(_ enabled: Bool) {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
         rtEnabled = enabled
+        let settingsSnapshot = keySettings
+        let revision = keySettingsRevision
         enqueue { [weak self] in
             guard let self else { return }
             do {
-                try await self.session.setRapidTrigger(enabled: enabled, keySettings: self.keySettings)
-                if enabled { self.keyPointsDirty = false }
+                try await self.session.setRapidTrigger(enabled: enabled, keySettings: settingsSnapshot)
+                if enabled, self.keySettingsRevision == revision { self.keyPointsDirty = false }
                 self.clearReapplyIfNeeded()
                 self.persist()
                 self.showStatus(enabled ? "Rapid Trigger включён" : "Rapid Trigger выключен", .success)
@@ -86,11 +90,14 @@ extension AppModel {
 
     func applyKeyPoints() {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
+        let settingsSnapshot = keySettings
+        let rtSnapshot = rtEnabled
+        let revision = keySettingsRevision
         enqueue { [weak self] in
             guard let self else { return }
             do {
-                try await self.session.applyKeyPoints(settings: self.keySettings, rtEnabled: self.rtEnabled)
-                self.keyPointsDirty = false
+                try await self.session.applyKeyPoints(settings: settingsSnapshot, rtEnabled: rtSnapshot)
+                if self.keySettingsRevision == revision { self.keyPointsDirty = false }
                 self.clearReapplyIfNeeded()
                 self.persist()
                 self.showStatus("Точки срабатывания сохранены", .success)
@@ -115,6 +122,7 @@ extension AppModel {
         } else {
             remapOverrides.removeValue(forKey: selectedRemapSlot)
         }
+        remapRevision += 1
         remapDirty = true
         persist()
     }
@@ -122,6 +130,7 @@ extension AppModel {
     func resetRemaps() {
         guard !remapOverrides.isEmpty else { return }
         remapOverrides = [:]
+        remapRevision += 1
         remapDirty = true
         persist()
     }
@@ -150,13 +159,14 @@ extension AppModel {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
         let overrides = remapOverrides
         let rt = rtEnabled
+        let revision = remapRevision
         enqueue { [weak self] in
             guard let self else { return }
             do {
                 try await self.session.applyRemap(
                     baseMap: KeyboardLayout.defaultHidMap(), overrides: overrides, rtEnabled: rt
                 )
-                self.remapDirty = false
+                if self.remapRevision == revision { self.remapDirty = false }
                 self.clearReapplyIfNeeded()
                 self.persist()
                 self.showStatus("Раскладка сохранена", .success)

@@ -178,6 +178,9 @@ struct StatusPopoverView: View {
         if let target = model.firmware.evaluation?.compatible.version, target > current {
             return "\(current.display) · доступна \(target.display)"
         }
+        if model.firmware.phase == .result {
+            return "\(current.display) (последняя)"
+        }
         return current.display
     }
 }

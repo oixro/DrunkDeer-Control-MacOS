@@ -85,10 +85,13 @@ final class AppModel: ObservableObject {
     private var statusClearTask: Task<Void, Never>?
     var lightingDebounceTask: Task<Void, Never>?
     var firmwareCheckGeneration = 0
+    var keySettingsRevision = 0
+    var remapRevision = 0
 
     init(store: StateStore = StateStore()) {
         self.store = store
-        let loaded = store.load()
+        let loadResult = store.loadResult()
+        let loaded = loadResult.state
         self.keySettings = loaded.keySettings
         self.remapOverrides = loaded.remapOverrides
         self.lighting = loaded.lighting
@@ -115,6 +118,12 @@ final class AppModel: ObservableObject {
             self.device = nil
             self.rtEnabled = false
             self.connection = .permissionDenied
+        }
+        if loadResult.recoveredFromCorruption {
+            self.status = StatusMessage(
+                text: "Файл настроек повреждён — загружены значения по умолчанию",
+                style: .error
+            )
         }
     }
 
@@ -167,8 +176,9 @@ final class AppModel: ObservableObject {
             retryPermission()
             return
         }
-        connection = .searching
-        hid.refreshNow()
+        // Re-enumerate from scratch: if the device is already open, HIDController.refreshNow()
+        // would keep it and never fire onOpened again, leaving the UI stuck in `.searching`.
+        retryPermission()
     }
 
     func retryPermission() {
@@ -201,8 +211,6 @@ final class AppModel: ObservableObject {
             let specs = try await session.identify()
             device = ConnectedDevice(descriptor: descriptor, specs: specs)
             rtEnabled = specs.rapidTrigger
-            keyPointsDirty = false
-            remapDirty = false
             if specs.isSupported {
                 connection = .ready
                 showStatus("Клавиатура подключена", .success)
@@ -226,8 +234,6 @@ final class AppModel: ObservableObject {
         if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }
         device = nil
         rtEnabled = false
-        keyPointsDirty = false
-        remapDirty = false
         if !wasPermissionDenied { connection = .searching }
     }
 

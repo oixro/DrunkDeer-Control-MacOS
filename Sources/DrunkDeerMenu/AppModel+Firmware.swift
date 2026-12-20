@@ -123,6 +123,7 @@ extension AppModel {
     private func runFirmwareFlash(evaluation: FirmwareEvaluation) async {
         await queue.drain()
         let target = evaluation.compatible.version
+        var succeeded = false
         do {
             try await session.flash(image: evaluation.compatible.data) { [weak self] progress in
                 guard let self else { return }
@@ -150,6 +151,7 @@ extension AppModel {
             firmware.outcome = nil
             firmware.errorMessage = nil
             firmware.match = nil
+            succeeded = true
         } catch {
             showStatus(
                 "Ошибка прошивки: \(error.localizedDescription). Не отключайте кабель; переподключите клавиатуру и повторите.",
@@ -159,7 +161,7 @@ extension AppModel {
             firmware.errorMessage = "Прошивка не завершена. Переподключите клавиатуру и проверьте обновление снова."
         }
         isFlashing = false
-        if isReady {
+        if succeeded, isReady {
             Task { await self.checkFirmware() }
         }
     }

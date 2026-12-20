@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     let model = AppModel()
     var window: NSWindow!
     var popover: NSPopover!
     var statusItem: NSStatusItem!
+    private var lastPopoverClose = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
@@ -174,6 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func setupPopover() {
         let popover = NSPopover()
         popover.behavior = .transient
+        popover.delegate = self
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         popover.contentSize = NSSize(width: 320, height: 336)
         let root = StatusPopoverView(
@@ -193,6 +195,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self.popover = popover
     }
 
+    func popoverDidClose(_ notification: Notification) {
+        lastPopoverClose = Date()
+    }
+
     func hidePopover() {
         if popover?.isShown == true {
             popover.performClose(nil)
@@ -205,6 +211,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             popover.performClose(nil)
             return
         }
+        // A transient popover may close on mouse-down before the status item's mouse-up action
+        // runs; treat that as the click that closed it instead of reopening immediately.
+        if Date().timeIntervalSince(lastPopoverClose) < 0.25 { return }
         guard let button = statusItem.button else { return }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

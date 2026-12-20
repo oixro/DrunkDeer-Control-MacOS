@@ -96,6 +96,7 @@ public final class HIDController {
     private var timer: Timer?
     private var pending: HIDPending?
     private var didRequestPermission = false
+    private var permissionDeniedNotified = false
 
     public init(pollInterval: TimeInterval = 1.0) {
         self.pollInterval = pollInterval
@@ -108,6 +109,7 @@ public final class HIDController {
     // MARK: Lifecycle
 
     public func start() {
+        permissionDeniedNotified = false
         if timer == nil {
             let timer = Timer(timeInterval: pollInterval, repeats: true) { [weak self] _ in
                 Task { @MainActor [weak self] in self?.refresh() }
@@ -150,10 +152,11 @@ public final class HIDController {
             }
             if !Self.hasListenPermission {
                 if device != nil { closeCurrentDevice(notify: true) }
-                onPermissionDenied?()
+                notifyPermissionDenied()
                 return
             }
         }
+        permissionDeniedNotified = false
 
         let manager = ensureManager()
         if !managerOpened {
@@ -161,7 +164,7 @@ public final class HIDController {
             guard openResult == kIOReturnSuccess else {
                 if openResult == kIOReturnNotPermitted {
                     if device != nil { closeCurrentDevice(notify: true) }
-                    onPermissionDenied?()
+                    notifyPermissionDenied()
                 }
                 return
             }
@@ -201,7 +204,7 @@ public final class HIDController {
         let result = IOHIDDeviceOpen(candidate, IOOptionBits(kIOHIDOptionsTypeNone))
         guard result == kIOReturnSuccess else {
             if result == kIOReturnNotPermitted {
-                onPermissionDenied?()
+                notifyPermissionDenied()
             }
             return
         }
@@ -339,6 +342,12 @@ public final class HIDController {
     }
 
     // MARK: Properties
+
+    private func notifyPermissionDenied() {
+        guard !permissionDeniedNotified else { return }
+        permissionDeniedNotified = true
+        onPermissionDenied?()
+    }
 
     private func propertyInt(_ device: IOHIDDevice, _ key: String) -> Int {
         (IOHIDDeviceGetProperty(device, key as CFString) as? NSNumber)?.intValue ?? -1

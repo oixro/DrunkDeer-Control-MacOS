@@ -101,19 +101,26 @@ public final class DeviceSession {
             )
             try hid.sendNoAck(sequence.preQuiesce)
             try? await Task.sleep(nanoseconds: 15_000_000)
-            for packet in sequence.remap {
-                _ = try await hid.request(packet, expect: 0xA0, timeout: 0.8)
-            }
-            if let sentinel = sequence.clearRtpUpper {
-                try hid.sendNoAck(sentinel)
-                try? await Task.sleep(nanoseconds: 15_000_000)
-            }
-            for packet in sequence.authority {
-                _ = try await hid.request(packet, expect: packet[0], timeout: 0.8)
-            }
-            _ = try await hid.request(sequence.commonSwitch, expect: 0xB5, timeout: 0.8)
-            for packet in sequence.fireAndForget {
-                try hid.sendNoAck(packet)
+            do {
+                for packet in sequence.remap {
+                    _ = try await hid.request(packet, expect: 0xA0, timeout: 0.8)
+                }
+                if let sentinel = sequence.clearRtpUpper {
+                    try hid.sendNoAck(sentinel)
+                    try? await Task.sleep(nanoseconds: 15_000_000)
+                }
+                for packet in sequence.authority {
+                    _ = try await hid.request(packet, expect: packet[0], timeout: 0.8)
+                }
+                _ = try await hid.request(sequence.commonSwitch, expect: 0xB5, timeout: 0.8)
+                for packet in sequence.fireAndForget {
+                    try hid.sendNoAck(packet)
+                }
+            } catch {
+                // PreQuiesce turned LW/RDT off. If any remap/authority packet failed, restore the
+                // device's previous LW/RDT flags best-effort so the keyboard is not left quiesced.
+                try? hid.sendNoAck(sequence.commonSwitch)
+                throw error
             }
         }
     }

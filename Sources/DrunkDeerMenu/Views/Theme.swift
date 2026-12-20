@@ -115,6 +115,8 @@ struct PanelSlider: View {
             Slider(value: $value, in: range, step: step)
                 .tint(.deerAccent)
                 .disabled(disabled)
+                .accessibilityLabel(Text(title))
+                .accessibilityValue(Text(valueText))
         }
         .opacity(dimmed ? 0.5 : 1)
     }
