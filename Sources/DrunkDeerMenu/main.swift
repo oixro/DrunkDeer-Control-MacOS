@@ -1,4 +1,9 @@
-import Foundation
-import DrunkDeerKit
+import AppKit
 
-print("DrunkDeerMenu stub")
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.run()
+}

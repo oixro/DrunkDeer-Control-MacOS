@@ -1,9 +1,9 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "DrunkDeerMenu",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v26)],
     products: [
         .executable(name: "DrunkDeerMenu", targets: ["DrunkDeerMenu"]),
         .executable(name: "ddctl", targets: ["ddctl"]),
@@ -27,5 +27,5 @@ let package = Package(
             dependencies: ["DrunkDeerKit"]
         ),
     ],
-    swiftLanguageVersions: [.v5]
+    swiftLanguageModes: [.v5]
 )

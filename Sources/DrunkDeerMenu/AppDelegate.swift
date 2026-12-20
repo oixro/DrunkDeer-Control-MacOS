@@ -1,0 +1,197 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    let model = AppModel()
+    var window: NSWindow!
+    var popover: NSPopover!
+    var statusItem: NSStatusItem!
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        setupMainMenu()
+        setupStatusItem()
+        setupWindow()
+        setupPopover()
+        model.start()
+        applyLaunchArguments()
+        showMainWindow()
+    }
+
+    /// Developer hooks used for screenshot/UI verification: `--tab <rawValue>` and `--popover`.
+    private func applyLaunchArguments() {
+        let args = CommandLine.arguments
+        if let index = args.firstIndex(of: "--tab"), index + 1 < args.count, let tab = PanelTab(rawValue: args[index + 1]) {
+            model.selectTab(tab)
+        }
+        if args.contains("--light") {
+            window.appearance = NSAppearance(named: .aqua)
+        } else if args.contains("--dark") {
+            window.appearance = NSAppearance(named: .darkAqua)
+        }
+        if CommandLine.arguments.contains("--popover") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                self?.togglePopover()
+            }
+        }
+    }
+
+    // MARK: Menu
+
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+        let appItem = NSMenuItem()
+        mainMenu.addItem(appItem)
+        let appMenu = NSMenu(title: "DrunkDeer Menu")
+        appItem.submenu = appMenu
+
+        let openItem = NSMenuItem(title: "Открыть DrunkDeer Menu", action: #selector(openFromMenu), keyEquivalent: "0")
+        openItem.target = self
+        appMenu.addItem(openItem)
+        appMenu.addItem(.separator())
+
+        let aboutItem = NSMenuItem(title: "О DrunkDeer Menu", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        aboutItem.target = NSApp
+        appMenu.addItem(aboutItem)
+        appMenu.addItem(.separator())
+
+        let hideItem = NSMenuItem(title: "Скрыть DrunkDeer Menu", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        hideItem.target = NSApp
+        appMenu.addItem(hideItem)
+
+        let quitItem = NSMenuItem(title: "Завершить DrunkDeer Menu", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quitItem.target = NSApp
+        appMenu.addItem(quitItem)
+
+        NSApp.mainMenu = mainMenu
+    }
+
+    @objc private func openFromMenu() {
+        hidePopover()
+        showMainWindow()
+    }
+
+    // MARK: Window
+
+    private func setupWindow() {
+        let hosting = NSHostingController(rootView: MainWindowView().environmentObject(model))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 940, height: 680),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentViewController = hosting
+        window.setContentSize(NSSize(width: 940, height: 700))
+        window.title = "DrunkDeer Menu"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.minSize = NSSize(width: 860, height: 620)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        self.window = window
+    }
+
+    func showMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if model.isFlashing {
+            model.showStatus("Дождитесь завершения прошивки", .error, autoClear: false)
+            return false
+        }
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        model.isFlashing ? .terminateCancel : .terminateNow
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showMainWindow()
+        return false
+    }
+
+    // MARK: Status item
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = item.button {
+            let image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "DrunkDeer Menu")
+            image?.isTemplate = true
+            button.image = image
+            button.toolTip = "DrunkDeer Menu"
+            button.setAccessibilityLabel("DrunkDeer Menu")
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        statusItem = item
+    }
+
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            let menu = NSMenu()
+            let open = NSMenuItem(title: "Открыть приложение", action: #selector(openFromMenu), keyEquivalent: "")
+            open.target = self
+            menu.addItem(open)
+            menu.addItem(.separator())
+            let quit = NSMenuItem(title: "Завершить", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+            quit.target = NSApp
+            menu.addItem(quit)
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+            return
+        }
+        togglePopover()
+    }
+
+    // MARK: Popover
+
+    private func setupPopover() {
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        popover.contentSize = NSSize(width: 320, height: 336)
+        let root = StatusPopoverView(
+            model: model,
+            onOpenWindow: { [weak self] in
+                self?.hidePopover()
+                self?.showMainWindow()
+            },
+            onRefresh: { [weak self] in
+                self?.model.refreshConnection()
+            },
+            onOpenSettings: { [weak self] in
+                self?.model.openInputMonitoringSettings()
+            }
+        )
+        popover.contentViewController = NSHostingController(rootView: root)
+        self.popover = popover
+    }
+
+    func hidePopover() {
+        if popover?.isShown == true {
+            popover.performClose(nil)
+        }
+    }
+
+    func togglePopover() {
+        guard let popover else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+        guard let button = statusItem.button else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+}

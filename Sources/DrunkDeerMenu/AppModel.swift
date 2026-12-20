@@ -1,0 +1,269 @@
+import AppKit
+import Combine
+import Foundation
+import DrunkDeerKit
+
+enum ConnectionState: Equatable {
+    case searching
+    case permissionDenied
+    case unsupported(String)
+    case ready
+}
+
+enum PanelTab: String, CaseIterable, Identifiable {
+    case trigger
+    case lighting
+    case remap
+    case firmware
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .trigger: return "Rapid Trigger"
+        case .lighting: return "Подсветка"
+        case .remap: return "Клавиши"
+        case .firmware: return "Прошивка"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .trigger: return "waveform.path.ecg"
+        case .lighting: return "light.max"
+        case .remap: return "keyboard"
+        case .firmware: return "arrow.down.circle"
+        }
+    }
+}
+
+struct StatusMessage: Identifiable, Equatable {
+    enum Style { case info, success, error }
+    let id = UUID()
+    let text: String
+    let style: Style
+}
+
+struct FirmwareViewState: Equatable {
+    enum Phase: Equatable { case idle, checking, result, failed }
+    var phase: Phase = .idle
+    var evaluation: FirmwareEvaluation?
+    var outcome: FirmwareCheckOutcome?
+    var errorMessage: String?
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var connection: ConnectionState = .searching
+    @Published var device: ConnectedDevice?
+    @Published var selectedTab: PanelTab = .trigger
+    @Published var status: StatusMessage?
+    @Published var busyCount = 0
+    @Published var rtEnabled = false
+    @Published var keySettings: [KeySetting]
+    @Published var keyPointsDirty = false
+    @Published var selectedTriggerSlot = 44
+    @Published var remapOverrides: [Int: UInt8]
+    @Published var selectedRemapSlot = 63
+    @Published var remapDirty = false
+    @Published var lighting: LightingState
+    @Published var needsReapply: Bool
+    @Published var selectedArchive: String?
+    @Published var showArchiveImporter = false
+    @Published var firmware = FirmwareViewState()
+    @Published var isFlashing = false
+    @Published var flashProgress: Double = 0
+    @Published var flashPhase = ""
+    @Published var showFlashConfirm = false
+
+    let hid: HIDController
+    let session: DeviceSession
+    let queue = SerialTaskQueue()
+    let firmwareService: FirmwareUpdateService
+    private let store: StateStore
+    private var statusClearTask: Task<Void, Never>?
+    var lightingDebounceTask: Task<Void, Never>?
+    var firmwareCheckGeneration = 0
+
+    init(store: StateStore = StateStore()) {
+        self.store = store
+        let loaded = store.load()
+        self.keySettings = loaded.keySettings
+        self.remapOverrides = loaded.remapOverrides
+        self.lighting = loaded.lighting
+        self.needsReapply = loaded.needsReapply
+        self.selectedArchive = loaded.selectedArchive
+
+        let hid = HIDController()
+        self.hid = hid
+        self.session = DeviceSession(hid: hid)
+        self.firmwareService = FirmwareUpdateService()
+
+        hid.onOpened = { [weak self] descriptor in
+            guard let self else { return }
+            self.queue.enqueue { [weak self] in
+                guard let self else { return }
+                await self.identifyAndAttach(descriptor)
+            }
+        }
+        hid.onClosed = { [weak self] in
+            self?.deviceClosed()
+        }
+        hid.onPermissionDenied = { [weak self] in
+            guard let self else { return }
+            self.device = nil
+            self.rtEnabled = false
+            self.connection = .permissionDenied
+        }
+    }
+
+    // MARK: Derived state
+
+    var isReady: Bool {
+        connection == .ready && device?.specs.isSupported == true
+    }
+
+    var selectedTriggerKey: KeyboardLayout.LayoutKey {
+        KeyboardLayout.key(slot: selectedTriggerSlot) ?? KeyboardLayout.flat[0]
+    }
+
+    var connectionSubtitle: String {
+        switch connection {
+        case .ready:
+            if let device { return "\(device.specs.firmware.display) · подключена" }
+            return "Подключена"
+        case .searching:
+            return "Поиск клавиатуры…"
+        case .permissionDenied:
+            return "Нужен доступ к HID"
+        case .unsupported:
+            return "Не поддерживается"
+        }
+    }
+
+    var connectionTitle: String {
+        switch connection {
+        case .ready:
+            return "DrunkDeer A75"
+        case .searching:
+            return "Поиск клавиатуры"
+        case .permissionDenied:
+            return "Нужен доступ"
+        case .unsupported(let name):
+            return name
+        }
+    }
+
+    // MARK: Lifecycle
+
+    func start() {
+        hid.start()
+    }
+
+    func refreshConnection() {
+        guard !isFlashing else { return }
+        if case .permissionDenied = connection {
+            retryPermission()
+            return
+        }
+        connection = .searching
+        hid.refreshNow()
+    }
+
+    func retryPermission() {
+        guard !isFlashing else { return }
+        connection = .searching
+        hid.stop()
+        hid.start()
+    }
+
+    func openInputMonitoringSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func selectTab(_ tab: PanelTab) {
+        selectedTab = tab
+        if tab == .firmware, isReady, !isFlashing {
+            Task { await self.checkFirmware() }
+        }
+    }
+
+    func dismissReapply() {
+        needsReapply = false
+        persist()
+    }
+
+    private func identifyAndAttach(_ descriptor: HIDDeviceDescriptor) async {
+        do {
+            let specs = try await session.identify()
+            device = ConnectedDevice(descriptor: descriptor, specs: specs)
+            rtEnabled = specs.rapidTrigger
+            keyPointsDirty = false
+            remapDirty = false
+            if specs.isSupported {
+                connection = .ready
+                showStatus("Клавиатура подключена", .success)
+                if selectedTab == .firmware, firmware.phase != .checking {
+                    Task { await self.checkFirmware() }
+                }
+            } else {
+                connection = .unsupported(specs.modelName)
+                showStatus("Модель \(specs.modelName) не поддерживается", .error, autoClear: false)
+            }
+        } catch {
+            hid.closeCurrentDevice()
+            connection = .searching
+            device = nil
+            showStatus("Клавиатура не ответила. Повторяю…", .error)
+        }
+    }
+
+    private func deviceClosed() {
+        let wasPermissionDenied: Bool
+        if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }
+        device = nil
+        rtEnabled = false
+        keyPointsDirty = false
+        remapDirty = false
+        if !wasPermissionDenied { connection = .searching }
+    }
+
+    // MARK: Status
+
+    func showStatus(_ text: String, _ style: StatusMessage.Style, autoClear: Bool = true) {
+        status = StatusMessage(text: text, style: style)
+        statusClearTask?.cancel()
+        guard autoClear, style != .error else { return }
+        statusClearTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.status = nil
+        }
+    }
+
+    func enqueue(_ operation: @escaping @MainActor () async -> Void) {
+        busyCount += 1
+        queue.enqueue { [weak self] in
+            await operation()
+            guard let self else { return }
+            self.busyCount = max(0, self.busyCount - 1)
+        }
+    }
+
+    func persist() {
+        let state = PersistedState(
+            keySettings: keySettings,
+            remapOverrides: remapOverrides,
+            lighting: lighting,
+            selectedArchive: selectedArchive,
+            needsReapply: needsReapply
+        )
+        do {
+            try store.save(state)
+        } catch {
+            showStatus("Не удалось сохранить настройки: \(error.localizedDescription)", .error, autoClear: false)
+        }
+    }
+}
