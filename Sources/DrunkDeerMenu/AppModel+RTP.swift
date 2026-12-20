@@ -23,8 +23,8 @@ extension AppModel {
         }
         persist()
         applyTriggerConfiguration(
-            status: enabled ? "Release Dual-Trigger включён" : "Release Dual-Trigger выключен",
-            failurePrefix: "Не удалось переключить Release Dual-Trigger"
+            status: enabled ? L10n.t("Release Dual-Trigger включён", "Release Dual-Trigger enabled") : L10n.t("Release Dual-Trigger выключен", "Release Dual-Trigger disabled"),
+            failurePrefix: L10n.t("Не удалось переключить Release Dual-Trigger", "Failed to toggle Release Dual-Trigger")
         ) { [weak self] in
             guard let self else { return }
             self.rtEnabled = previous.0
@@ -53,8 +53,8 @@ extension AppModel {
         }
         persist()
         applyTriggerConfiguration(
-            status: enabled ? "Last Win (SOCD) включён" : "Last Win (SOCD) выключен",
-            failurePrefix: "Не удалось переключить Last Win"
+            status: enabled ? L10n.t("Last Win (SOCD) включён", "Last Win (SOCD) enabled") : L10n.t("Last Win (SOCD) выключен", "Last Win (SOCD) disabled"),
+            failurePrefix: L10n.t("Не удалось переключить Last Win", "Failed to toggle Last Win")
         ) { [weak self] in
             guard let self else { return }
             self.rtEnabled = previous.0
@@ -75,13 +75,13 @@ extension AppModel {
             do {
                 try await self.session.setLwReplace(enabled)
                 self.showStatus(
-                    enabled ? "Last Win: полная замена действия включена" : "Last Win: полная замена действия выключена",
+                    enabled ? L10n.t("Last Win: полная замена действия включена", "Last Win: replace full action enabled") : L10n.t("Last Win: полная замена действия выключена", "Last Win: replace full action disabled"),
                     .success
                 )
             } catch {
                 self.lwReplaceEnabled = previous
                 self.persist()
-                self.showStatus("Не удалось переключить замену действия: \(error.localizedDescription)", .error, autoClear: false)
+                self.showStatus(L10n.t("Не удалось переключить замену действия: \(error.localizedDescription)", "Failed to toggle replace full action: \(error.localizedDescription)"), .error, autoClear: false)
             }
         }
     }
@@ -90,7 +90,7 @@ extension AppModel {
 
     func addRDTGroup() {
         guard rdtGroups.count < PersistedState.maxRtpGroups else {
-            showStatus("Можно создать не более \(PersistedState.maxRtpGroups) групп RDT", .error)
+            showStatus(L10n.t("Можно создать не более \(PersistedState.maxRtpGroups) групп RDT", "You can create at most \(PersistedState.maxRtpGroups) RDT groups"), .error)
             return
         }
         rdtGroups.append(RDTGroup())
@@ -116,7 +116,7 @@ extension AppModel {
 
     func addLWGroup() {
         guard lwGroups.count < PersistedState.maxRtpGroups else {
-            showStatus("Можно создать не более \(PersistedState.maxRtpGroups) групп Last Win", .error)
+            showStatus(L10n.t("Можно создать не более \(PersistedState.maxRtpGroups) групп Last Win", "You can create at most \(PersistedState.maxRtpGroups) Last Win groups"), .error)
             return
         }
         lwGroups.append(LWGroup())
@@ -188,18 +188,18 @@ extension AppModel {
         guard let target = activeRtpTarget else { return }
         guard let key = KeyboardLayout.key(slot: slot) else { return }
         guard !RemapDefaults.protectedPhysicalSlots.contains(slot) else {
-            showStatus("Клавиши Fn и Fn2 нельзя использовать в парах", .error)
+            showStatus(L10n.t("Клавиши Fn и Fn2 нельзя использовать в парах", "Fn and Fn2 keys cannot be used in pairs"), .error)
             return
         }
         switch target {
         case .rdtMain(let index):
             guard rdtGroups.indices.contains(index) else { activeRtpTarget = nil; return }
             if rdtGroups[index].triggerSlot == slot {
-                showStatus("Клавиши пары должны быть разными", .error)
+                showStatus(L10n.t("Клавиши пары должны быть разными", "The two keys in a pair must be different"), .error)
                 return
             }
             if rdtGroups.indices.contains(where: { $0 != index && rdtGroups[$0].mainSlot == slot }) {
-                showStatus("Клавиша \(key.label) уже используется как основная в другой паре RDT", .error)
+                showStatus(L10n.t("Клавиша \(key.label) уже используется как основная в другой паре RDT", "Key \(key.label) is already used as the press key in another RDT pair"), .error)
                 return
             }
             rdtGroups[index].mainSlot = slot
@@ -209,7 +209,7 @@ extension AppModel {
         case .rdtTrigger(let index):
             guard rdtGroups.indices.contains(index) else { activeRtpTarget = nil; return }
             if rdtGroups[index].mainSlot == slot {
-                showStatus("Клавиши пары должны быть разными", .error)
+                showStatus(L10n.t("Клавиши пары должны быть разными", "The two keys in a pair must be different"), .error)
                 return
             }
             rdtGroups[index].triggerSlot = slot
@@ -221,7 +221,7 @@ extension AppModel {
         case .lwFirst(let index):
             guard lwGroups.indices.contains(index) else { activeRtpTarget = nil; return }
             if lwGroups[index].secondSlot == slot || lwSlotUsedElsewhere(slot, excluding: index) {
-                showStatus("Клавиша \(key.label) уже используется в другой паре Last Win", .error)
+                showStatus(L10n.t("Клавиша \(key.label) уже используется в другой паре Last Win", "Key \(key.label) is already used in another Last Win pair"), .error)
                 return
             }
             lwGroups[index].firstSlot = slot
@@ -231,7 +231,7 @@ extension AppModel {
         case .lwSecond(let index):
             guard lwGroups.indices.contains(index) else { activeRtpTarget = nil; return }
             if lwGroups[index].firstSlot == slot || lwSlotUsedElsewhere(slot, excluding: index) {
-                showStatus("Клавиша \(key.label) уже используется в другой паре Last Win", .error)
+                showStatus(L10n.t("Клавиша \(key.label) уже используется в другой паре Last Win", "Key \(key.label) is already used in another Last Win pair"), .error)
                 return
             }
             lwGroups[index].secondSlot = slot
@@ -255,7 +255,7 @@ extension AppModel {
     // MARK: UI helpers
 
     func rtpKeyLabel(_ slot: Int?) -> String {
-        guard let slot, let key = KeyboardLayout.key(slot: slot) else { return "Выбрать…" }
+        guard let slot, let key = KeyboardLayout.key(slot: slot) else { return L10n.t("Выбрать…", "Select…") }
         return key.code == "space" ? "Space" : key.label
     }
 
@@ -281,13 +281,13 @@ extension AppModel {
         guard let target = activeRtpTarget else { return nil }
         switch target {
         case .rdtMain(let index):
-            return "Кликните клавишу на схеме — она будет нажиматься в паре \(index + 1) (RDT)"
+            return L10n.t("Кликните клавишу на схеме — она будет нажиматься в паре \(index + 1) (RDT)", "Click a key on the map — it will be the press key of RDT pair \(index + 1)")
         case .rdtTrigger(let index):
-            return "Кликните клавишу на схеме — при её отпускании сработает пара \(index + 1) (RDT)"
+            return L10n.t("Кликните клавишу на схеме — при её отпускании сработает пара \(index + 1) (RDT)", "Click a key on the map — releasing it triggers RDT pair \(index + 1)")
         case .lwFirst(let index):
-            return "Кликните первую клавишу пары \(index + 1) (Last Win)"
+            return L10n.t("Кликните первую клавишу пары \(index + 1) (Last Win)", "Click the first key of Last Win pair \(index + 1)")
         case .lwSecond(let index):
-            return "Кликните вторую клавишу пары \(index + 1) (Last Win)"
+            return L10n.t("Кликните вторую клавишу пары \(index + 1) (Last Win)", "Click the second key of Last Win pair \(index + 1)")
         }
     }
 

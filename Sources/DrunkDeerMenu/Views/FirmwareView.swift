@@ -12,7 +12,7 @@ struct FirmwareView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader("Прошивка", "Текущая версия, проверка на официальном сайте DrunkDeer и обновление по USB.")
+            SectionHeader(L10n.t("Прошивка", "Firmware"), L10n.t("Текущая версия, проверка на официальном сайте DrunkDeer и обновление по USB.", "Current version, checks on the official DrunkDeer website and USB updates."))
 
             currentCard
             sourceCard
@@ -28,7 +28,7 @@ struct FirmwareView: View {
     private var currentCard: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Текущая прошивка")
+                Text(L10n.t("Текущая прошивка", "Current firmware"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(currentVersion?.display ?? "—")
@@ -51,7 +51,7 @@ struct FirmwareView: View {
 
     private var sourceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Источник обновления")
+            Text(L10n.t("Источник обновления", "Update source"))
                 .font(.headline)
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: "globe")
@@ -69,7 +69,7 @@ struct FirmwareView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Button("Проверить обновления") {
+                Button(L10n.t("Проверить обновления", "Check for updates")) {
                     Task { await model.checkFirmware() }
                 }
                 .buttonStyle(DeerGlassButtonStyle())
@@ -80,7 +80,7 @@ struct FirmwareView: View {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Проверяю официальный сайт DrunkDeer…")
+                    Text(L10n.t("Проверяю официальный сайт DrunkDeer…", "Checking the official DrunkDeer website…"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -91,12 +91,12 @@ struct FirmwareView: View {
 
     private var sourceTitle: String {
         if let evaluation { return "DrunkDeer Antler · \(evaluation.sourceName)" }
-        return "Официальный сайт DrunkDeer Antler"
+        return L10n.t("Официальный сайт DrunkDeer Antler", "Official DrunkDeer Antler website")
     }
 
     private var sourceSubtitle: String {
         if let evaluation, let package = evaluation.packageVersion {
-            return "Пакет обновлятора \(package) с официального сайта"
+            return L10n.t("Пакет обновлятора \(package) с официального сайта", "Updater package \(package) from the official website")
         }
         return "drunkdeer-antler.com"
     }
@@ -126,24 +126,24 @@ struct FirmwareView: View {
                     .font(.system(size: 26, weight: .regular))
                     .foregroundStyle(available ? Color.deerAccent : Color.green)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(available ? "Доступно обновление \(target.display)" : "Всё отлично — установлена последняя версия")
+                    Text(available ? L10n.t("Доступно обновление \(target.display)", "Update available: \(target.display)") : L10n.t("Всё отлично — установлена последняя версия", "All good — the latest version is installed"))
                         .font(.headline)
                     if available {
-                        Text("На сайте DrunkDeer доступна версия \(target.display) для вашего подключения (образ \(evaluation.compatible.folder)); установлена \(current.display).")
+                        Text(L10n.t("На сайте DrunkDeer доступна версия \(target.display) для вашего подключения (образ \(evaluation.compatible.folder)); установлена \(current.display).", "The DrunkDeer website offers version \(target.display) for your connection (image \(evaluation.compatible.folder)); installed: \(current.display)."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button("Обновить прошивку…") {
+                        Button(L10n.t("Обновить прошивку…", "Update firmware…")) {
                             model.showFlashConfirm = true
                         }
                         .buttonStyle(DeerGlassButtonStyle(prominent: true))
                         .padding(.top, 4)
                     } else {
-                        Text("На сайте DrunkDeer для вашего подключения доступна версия \(evaluation.compatible.version.display) (образ \(evaluation.compatible.folder)) — она уже установлена.")
+                        Text(L10n.t("На сайте DrunkDeer для вашего подключения доступна версия \(evaluation.compatible.version.display) (образ \(evaluation.compatible.folder)) — она уже установлена.", "The DrunkDeer website offers version \(evaluation.compatible.version.display) for your connection (image \(evaluation.compatible.folder)) — it is already installed."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button("Перепрошить \(target.display)…") {
+                        Button(L10n.t("Перепрошить \(target.display)…", "Reflash \(target.display)…")) {
                             model.showFlashConfirm = true
                         }
                         .buttonStyle(DeerGlassButtonStyle())
@@ -160,7 +160,7 @@ struct FirmwareView: View {
                         .font(.callout)
                         .foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("В другом режиме есть более новая прошивка \(newerSibling.version.display)")
+                        Text(L10n.t("В другом режиме есть более новая прошивка \(newerSibling.version.display)", "A newer firmware \(newerSibling.version.display) is available in the other mode"))
                             .font(.callout.weight(.semibold))
                         Text(switchModeHint(for: newerSibling, current: target))
                             .font(.caption)
@@ -181,7 +181,7 @@ struct FirmwareView: View {
                     Image(systemName: "info.circle")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Text("На сайте также есть образ \(sibling.folder) версии \(sibling.version.display) — он предназначен для другого подключения (VID/PID) и не устанавливается на вашу клавиатуру.")
+                    Text(L10n.t("На сайте также есть образ \(sibling.folder) версии \(sibling.version.display) — он предназначен для другого подключения (VID/PID) и не устанавливается на вашу клавиатуру.", "The website also has image \(sibling.folder) version \(sibling.version.display) — it is intended for a different connection (VID/PID) and will not be installed on your keyboard."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -208,11 +208,11 @@ struct FirmwareView: View {
             targetMode = "Mac"
             shortcut = "Fn2 + M"
         } else {
-            targetMode = "другой"
-            shortcut = "см. инструкцию"
+            targetMode = L10n.t("другой", "the other")
+            shortcut = L10n.t("см. инструкцию", "see instructions")
         }
         let currentMode = folder.contains("WIN") ? "Mac" : "Windows"
-        return "Сейчас клавиатура в режиме \(currentMode), для него последняя версия — \(current.display). Чтобы обновить прошивку до \(sibling.version.display), переключите клавиатуру в режим \(targetMode) сочетанием \(shortcut) и снова нажмите «Проверить обновления»."
+        return L10n.t("Сейчас клавиатура в режиме \(currentMode), для него последняя версия — \(current.display). Чтобы обновить прошивку до \(sibling.version.display), переключите клавиатуру в режим \(targetMode) сочетанием \(shortcut) и снова нажмите «Проверить обновления».", "The keyboard is currently in \(currentMode) mode, where the latest version is \(current.display). To update to \(sibling.version.display), switch the keyboard to \(targetMode) mode with \(shortcut) and press Check for updates again.")
     }
 
     private func otherImages(_ evaluation: FirmwareEvaluation) -> [FirmwareImage] {
@@ -227,12 +227,12 @@ struct FirmwareView: View {
                 .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(.red)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Не удалось проверить обновление на сайте")
+                Text(L10n.t("Не удалось проверить обновление на сайте", "Failed to check for updates on the website"))
                     .font(.headline)
-                Text(model.firmware.errorMessage ?? "Неизвестная ошибка")
+                Text(model.firmware.errorMessage ?? L10n.t("Неизвестная ошибка", "Unknown error"))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Проверьте подключение к интернету и повторите. Приложение обращается только к официальному сайту DrunkDeer.")
+                Text(L10n.t("Проверьте подключение к интернету и повторите. Приложение обращается только к официальному сайту DrunkDeer.", "Check your internet connection and try again. The app only contacts the official DrunkDeer website."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -243,7 +243,7 @@ struct FirmwareView: View {
     }
 
     private var caption: some View {
-        Text("Прошивка выполняется только для совместимого образа с официального сайта и только по кнопке. Не отключайте клавиатуру во время обновления.")
+        Text(L10n.t("Прошивка выполняется только для совместимого образа с официального сайта и только по кнопке. Не отключайте клавиатуру во время обновления.", "Flashing only uses a compatible image from the official website and only when you press the button. Do not disconnect the keyboard during the update."))
             .font(.caption)
             .foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)

@@ -75,12 +75,12 @@ struct SidebarView: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "arrow.clockwise")
-                    Text("Обновить")
+                    Text(L10n.t("Обновить", "Refresh"))
                     Spacer(minLength: 0)
                 }
             }
             .buttonStyle(DeerGlassButtonStyle(fullWidth: true))
-            .help("Обновить подключение")
+            .help(L10n.t("Обновить подключение", "Refresh connection"))
             .disabled(model.isFlashing)
 
             Text("v\(Self.appVersion)")
@@ -142,8 +142,8 @@ struct SidebarView: View {
                 .fixedSize()
         }
         .buttonStyle(.plain)
-        .help("Режим \(mode). Нажмите, чтобы увидеть, как переключить режим")
-        .accessibilityLabel("Режим \(mode)")
+        .help(L10n.t("Режим \(mode). Нажмите, чтобы увидеть, как переключить режим", "\(mode) mode. Click to see how to switch the mode"))
+        .accessibilityLabel(L10n.t("Режим \(mode)", "\(mode) mode"))
         .popover(isPresented: $ui.showModeHelp, arrowEdge: .bottom) {
             modeHelpPopover(mode)
         }
@@ -151,17 +151,17 @@ struct SidebarView: View {
 
     private func modeHelpPopover(_ mode: String) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("Режим клавиатуры: \(mode)")
+            Text(L10n.t("Режим клавиатуры: \(mode)", "Keyboard mode: \(mode)"))
                 .font(.headline)
-            Text("Режим переключает сама клавиатура — по USB нет команды для смены режима. При переключении она на несколько секунд отключается и подключается снова уже с другим USB-идентификатором.")
+            Text(L10n.t("Режим переключает сама клавиатура — по USB нет команды для смены режима. При переключении она на несколько секунд отключается и подключается снова уже с другим USB-идентификатором.", "The keyboard switches the mode itself — there is no USB command to change it. During the switch it disconnects for a few seconds and reconnects with a different USB identifier."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 5) {
-                shortcutRow(keys: "Fn2 + W", title: "режим Windows")
-                shortcutRow(keys: "Fn2 + M", title: "режим Mac")
+                shortcutRow(keys: "Fn2 + W", title: L10n.t("режим Windows", "Windows mode"))
+                shortcutRow(keys: "Fn2 + M", title: L10n.t("режим Mac", "Mac mode"))
             }
-            Text("Прошивки для режимов разные: после переключения проверьте обновления на вкладке «Прошивка».")
+            Text(L10n.t("Прошивки для режимов разные: после переключения проверьте обновления на вкладке «Прошивка».", "Mac and Windows use different firmware images: after switching, check for updates on the Firmware tab."))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)

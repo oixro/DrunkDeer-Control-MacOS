@@ -132,7 +132,7 @@ public final class FirmwareUpdateService {
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw FirmwareError.extractionFailed("HTTP \(http.statusCode) для \(url.host ?? url.absoluteString)")
+            throw FirmwareError.extractionFailed(KitL10n.t("HTTP \(http.statusCode) для \(url.host ?? url.absoluteString)", "HTTP \(http.statusCode) for \(url.host ?? url.absoluteString)"))
         }
         return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
     }
@@ -145,10 +145,10 @@ public final class FirmwareUpdateService {
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw FirmwareError.extractionFailed("HTTP \(http.statusCode) при загрузке обновлятора")
+            throw FirmwareError.extractionFailed(KitL10n.t("HTTP \(http.statusCode) при загрузке обновлятора", "HTTP \(http.statusCode) while downloading updater"))
         }
         guard !data.isEmpty else {
-            throw FirmwareError.extractionFailed("официальный сервер вернул пустой архив")
+            throw FirmwareError.extractionFailed(KitL10n.t("официальный сервер вернул пустой архив", "official server returned an empty archive"))
         }
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent("DrunkDeerMenu-download-\(UUID().uuidString)", isDirectory: true)

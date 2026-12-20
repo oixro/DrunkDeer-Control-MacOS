@@ -9,8 +9,12 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Настройки", "Автозапуск, автоматическая проверка прошивки, Dock и строка меню.")
+            SectionHeader(
+                L10n.t("Настройки", "Settings"),
+                L10n.t("Язык, тема, автозапуск, автоматическая проверка прошивки, Dock и строка меню.", "Language, theme, launch at login, automatic firmware checks, Dock and menu bar.")
+            )
 
+            languageThemeCard
             launchCard
             appearanceCard
             helpCard
@@ -21,14 +25,74 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    private var languageThemeCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.t("Язык и тема", "Language & theme"))
+                .font(.headline)
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("Язык интерфейса", "Interface language"))
+                        .font(.callout.weight(.medium))
+                    Text(L10n.t("Применяется сразу ко всем вкладкам, меню и подсказкам.", "Applies immediately to all tabs, menus and tooltips."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Picker("", selection: Binding(
+                    get: { model.language },
+                    set: { model.setLanguage($0) }
+                )) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.nativeTitle).tag(language)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 180)
+                .disabled(model.isFlashing)
+                .accessibilityLabel(L10n.t("Язык интерфейса", "Interface language"))
+            }
+
+            Divider()
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("Тема", "Theme"))
+                        .font(.callout.weight(.medium))
+                    Text(L10n.t("Светлое, тёмное оформление или автоматически как в системе.", "Light, dark or follow the system appearance automatically."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Picker("", selection: Binding(
+                    get: { model.theme },
+                    set: { model.setTheme($0) }
+                )) {
+                    Text(L10n.t("Авто", "Auto")).tag(AppTheme.system)
+                    Text(L10n.t("Светлая", "Light")).tag(AppTheme.light)
+                    Text(L10n.t("Тёмная", "Dark")).tag(AppTheme.dark)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 200)
+                .disabled(model.isFlashing)
+                .accessibilityLabel(L10n.t("Тема", "Theme"))
+            }
+        }
+        .deerCard(padding: 14, cornerRadius: 20)
+    }
+
     private var launchCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Запуск и обновления")
+            Text(L10n.t("Запуск и обновления", "Launch & updates"))
                 .font(.headline)
 
             settingToggle(
-                title: "Автозапуск приложения",
-                subtitle: "Запускать DrunkDeer Menu автоматически при входе в систему.",
+                title: L10n.t("Автозапуск приложения", "Launch at login"),
+                subtitle: L10n.t("Запускать DrunkDeer Menu автоматически при входе в систему.", "Start DrunkDeer Menu automatically when you log in."),
                 isOn: Binding(
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }
@@ -51,8 +115,11 @@ struct SettingsView: View {
             Divider()
 
             settingToggle(
-                title: "Автоматически проверять обновления прошивки",
-                subtitle: "При подключении клавиатуры и не чаще раза в 6 часов проверять официальный сайт DrunkDeer. Если выйдет новая версия, в строке состояния появится уведомление.",
+                title: L10n.t("Автоматически проверять обновления прошивки", "Check for firmware updates automatically"),
+                subtitle: L10n.t(
+                    "При подключении клавиатуры и не чаще раза в 6 часов проверять официальный сайт DrunkDeer. Если выйдет новая версия, в строке состояния появится уведомление.",
+                    "Check the official DrunkDeer website when the keyboard connects, at most once every 6 hours. If a newer version is available, a notification appears in the status line."
+                ),
                 isOn: Binding(
                     get: { model.autoCheckFirmware },
                     set: { model.setAutoCheckFirmware($0) }
@@ -64,12 +131,12 @@ struct SettingsView: View {
 
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Внешний вид")
+            Text(L10n.t("Внешний вид", "Appearance"))
                 .font(.headline)
 
             settingToggle(
-                title: "Показывать иконку в Dock",
-                subtitle: "Иконка приложения в Dock и переключение по ⌘Tab.",
+                title: L10n.t("Показывать иконку в Dock", "Show Dock icon"),
+                subtitle: L10n.t("Иконка приложения в Dock и переключение по ⌘Tab.", "App icon in the Dock and switching with ⌘Tab."),
                 isOn: Binding(
                     get: { model.showDockIcon },
                     set: { model.setShowDockIcon($0) }
@@ -80,8 +147,8 @@ struct SettingsView: View {
             Divider()
 
             settingToggle(
-                title: "Показывать иконку в строке меню",
-                subtitle: "Значок в строке меню открывает быстрый обзор и переключатели подсветки.",
+                title: L10n.t("Показывать иконку в строке меню", "Show menu bar icon"),
+                subtitle: L10n.t("Значок в строке меню открывает быстрый обзор и переключатели подсветки.", "The menu bar icon opens a quick overview and lighting switches."),
                 isOn: Binding(
                     get: { model.showStatusItem },
                     set: { model.setShowStatusItem($0) }
@@ -89,7 +156,10 @@ struct SettingsView: View {
                 disabled: !model.showDockIcon && model.showStatusItem
             )
 
-            Text("Хотя бы одна иконка должна оставаться видимой — иначе после закрытия окна приложение будет не открыть.")
+            Text(L10n.t(
+                "Хотя бы одна иконка должна оставаться видимой — иначе после закрытия окна приложение будет не открыть.",
+                "At least one icon must remain visible — otherwise the app cannot be reopened after closing the window."
+            ))
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -98,9 +168,9 @@ struct SettingsView: View {
 
             if model.showStatusItem {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Иконка в строке меню")
+                    Text(L10n.t("Иконка в строке меню", "Menu bar icon"))
                         .font(.callout.weight(.semibold))
-                    Text("Выберите символ, который показывается в строке меню. Изменение применяется сразу.")
+                    Text(L10n.t("Выберите символ, который показывается в строке меню. Изменение применяется сразу.", "Choose the symbol shown in the menu bar. The change applies immediately."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -116,7 +186,7 @@ struct SettingsView: View {
                                 Image(systemName: option.symbol)
                                     .font(.system(size: 18, weight: .medium))
                                     .frame(height: 22)
-                                Text(option.title)
+                                Text(L10n.catalog(option.title))
                                     .font(.system(size: 10, weight: selected ? .semibold : .regular))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
@@ -137,12 +207,12 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(model.isFlashing)
-                        .accessibilityLabel(Text("Иконка \(option.title)"))
+                        .accessibilityLabel(Text(L10n.t("Иконка \(L10n.catalog(option.title))", "Icon \(L10n.catalog(option.title))")))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
             } else {
-                Text("Включите иконку в строке меню, чтобы выбрать её значок.")
+                Text(L10n.t("Включите иконку в строке меню, чтобы выбрать её значок.", "Enable the menu bar icon to choose its symbol."))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
@@ -152,22 +222,25 @@ struct SettingsView: View {
 
     private var helpCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Справка")
+            Text(L10n.t("Справка", "Help"))
                 .font(.headline)
             HStack(spacing: 10) {
-                Button("Руководство пользователя") {
+                Button(L10n.t("Руководство пользователя", "User manual")) {
                     openURL("https://drunkdeer.com/pages/user-manual-select")
                 }
                 .buttonStyle(DeerGlassButtonStyle())
                 .controlSize(.small)
-                Button("Официальный сайт DrunkDeer") {
+                Button(L10n.t("Официальный сайт DrunkDeer", "Official DrunkDeer website")) {
                     openURL("https://drunkdeer-antler.com/")
                 }
                 .buttonStyle(DeerGlassButtonStyle())
                 .controlSize(.small)
                 Spacer(minLength: 0)
             }
-            Text("Режимы Mac и Windows используют разные прошивки. Переключение режима — на самой клавиатуре: Fn2 + W (Windows) или Fn2 + M (Mac); после переключения проверьте обновления на вкладке «Прошивка». Нажмите на значок режима в сайдбаре, чтобы увидеть подсказку.")
+            Text(L10n.t(
+                "Режимы Mac и Windows используют разные прошивки. Переключение режима — на самой клавиатуре: Fn2 + W (Windows) или Fn2 + M (Mac); после переключения проверьте обновления на вкладке «Прошивка». Нажмите на значок режима в сайдбаре, чтобы увидеть подсказку.",
+                "Mac and Windows modes use different firmware images. Switch the mode on the keyboard itself: Fn2 + W (Windows) or Fn2 + M (Mac); after switching, check for updates on the Firmware tab. Click the mode badge in the sidebar to see a hint."
+            ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

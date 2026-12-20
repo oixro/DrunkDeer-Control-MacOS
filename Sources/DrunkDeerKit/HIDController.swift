@@ -36,19 +36,19 @@ public enum HIDError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .permissionDenied:
-            return "Нет разрешения на доступ к HID-устройству (Мониторинг ввода)"
+            return KitL10n.t("Нет разрешения на доступ к HID-устройству (Мониторинг ввода)", "No permission to access the HID device (Input Monitoring)")
         case .deviceNotFound:
-            return "Клавиатура не найдена"
+            return KitL10n.t("Клавиатура не найдена", "Keyboard not found")
         case .notOpen:
-            return "Клавиатура не открыта"
+            return KitL10n.t("Клавиатура не открыта", "Keyboard is not open")
         case .disconnected:
-            return "Клавиатура отключена"
+            return KitL10n.t("Клавиатура отключена", "Keyboard disconnected")
         case .busy:
-            return "Предыдущая команда ещё выполняется"
+            return KitL10n.t("Предыдущая команда ещё выполняется", "Previous command is still running")
         case .timeout(let what):
-            return "Клавиатура не ответила (\(what))"
+            return KitL10n.t("Клавиатура не ответила (\(what))", "Keyboard did not respond (\(what))")
         case .transport(let detail):
-            return "Ошибка HID-обмена: \(detail)"
+            return KitL10n.t("Ошибка HID-обмена: \(detail)", "HID exchange error: \(detail)")
         }
     }
 }
@@ -382,7 +382,7 @@ public final class HIDController {
         guard device != nil else { throw HIDError.notOpen }
         let response = try await request(Packets.identityRequest(), expect: 0xA0, timeout: 2.0)
         guard let specs = DeviceSpecs(report: response) else {
-            throw HIDError.transport("некорректный ответ identity")
+            throw HIDError.transport(KitL10n.t("некорректный ответ identity", "invalid identity response"))
         }
         return specs
     }
@@ -498,7 +498,7 @@ public final class HIDController {
             info = try BootloaderProtocol.parseGetv(response)
             debugLog("getv response=\(response.prefix(32).map { String(format: "%02x", $0) }.joined(separator: " ")) chipLo=0x\(String(format: "%04X", info!.chipLo)) chipHi=0x\(String(format: "%04X", info!.chipHi)) flag=\(info!.flag)")
         }
-        guard let info else { throw BootloaderFlashError.getvInvalid("нет ответа") }
+        guard let info else { throw BootloaderFlashError.getvInvalid(KitL10n.t("нет ответа", "no response")) }
         try BootloaderProtocol.checkFlashGuard(info: info, chipID: validated.chipID)
         let flag = info.flag
         let appStart = BootloaderProtocol.appStartDefault
@@ -563,7 +563,7 @@ public final class HIDController {
             IOHIDManagerSetDeviceMatching(mgr, matching as CFDictionary)
             let openResult = IOHIDManagerOpen(mgr, IOOptionBits(kIOHIDOptionsTypeNone))
             guard openResult == kIOReturnSuccess else {
-                throw HIDError.transport("не удалось открыть менеджер загрузчика (\(openResult))")
+                throw HIDError.transport(KitL10n.t("не удалось открыть менеджер загрузчика (\(openResult))", "failed to open bootloader manager (\(openResult))"))
             }
             IOHIDManagerScheduleWithRunLoop(mgr, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
             bootManager = mgr
@@ -587,13 +587,13 @@ public final class HIDController {
             }
             try? await Task.sleep(nanoseconds: 200_000_000)
         }
-        throw HIDError.timeout("загрузчик 352D:1101 не появился")
+        throw HIDError.timeout(KitL10n.t("загрузчик 352D:1101 не появился", "bootloader 352D:1101 did not appear"))
     }
 
     private func openBootloader(_ candidate: IOHIDDevice) throws {
         let result = IOHIDDeviceOpen(candidate, IOOptionBits(kIOHIDOptionsTypeNone))
         guard result == kIOReturnSuccess else {
-            throw HIDError.transport("не удалось открыть загрузчик (\(result))")
+            throw HIDError.transport(KitL10n.t("не удалось открыть загрузчик (\(result))", "failed to open bootloader (\(result))"))
         }
         let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 256)
         buffer.initialize(repeating: 0, count: 256)
@@ -632,7 +632,7 @@ public final class HIDController {
                 IOHIDDeviceSetReport(bootDevice, kIOHIDReportTypeOutput, 0, pointer.baseAddress!, payload.count)
             }
             guard result == kIOReturnSuccess else {
-                throw HIDError.transport("ошибка записи в загрузчик (\(result))")
+                throw HIDError.transport(KitL10n.t("ошибка записи в загрузчик (\(result))", "bootloader write error (\(result))"))
             }
         }
     }
@@ -654,7 +654,7 @@ public final class HIDController {
     }
 
     private func sendBootCommandWithAck(_ command: [UInt8], flag: Int, timeout: TimeInterval) async throws {
-        guard let opcode = command.first else { throw HIDError.transport("пустая команда загрузчику") }
+        guard let opcode = command.first else { throw HIDError.transport(KitL10n.t("пустая команда загрузчику", "empty bootloader command")) }
         for attempt in 0..<3 {
             bootResponse = nil
             try sendBootCommand(command)
@@ -664,7 +664,7 @@ public final class HIDController {
             }
             if attempt < 2 { continue }
         }
-        throw HIDError.timeout(String(format: "ответ загрузчика 0x%02X", opcode))
+        throw HIDError.timeout(String(format: KitL10n.t("ответ загрузчика 0x%02X", "bootloader response 0x%02X"), opcode))
     }
 
     // MARK: Properties

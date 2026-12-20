@@ -24,7 +24,7 @@ enum LightingPalette {
     }
 
     static func name(_ index: Int) -> String {
-        names.indices.contains(index) ? names[index] : "—"
+        names.indices.contains(index) ? L10n.catalog(names[index]) : "—"
     }
 }
 

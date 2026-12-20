@@ -7,9 +7,9 @@ public enum DeviceSessionError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .notConnected:
-            return "Клавиатура не подключена"
+            return KitL10n.t("Клавиатура не подключена", "Keyboard is not connected")
         case .unsupportedModel(let name):
-            return "Модель \(name) не поддерживается (нужна DrunkDeer A75 ANSI)"
+            return KitL10n.t("Модель \(name) не поддерживается (нужна DrunkDeer A75 ANSI)", "Model \(name) is not supported (DrunkDeer A75 ANSI required)")
         }
     }
 }

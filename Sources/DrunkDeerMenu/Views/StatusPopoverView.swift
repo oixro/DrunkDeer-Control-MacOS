@@ -23,10 +23,10 @@ struct StatusPopoverView: View {
                 }
             }
             Spacer(minLength: 0)
-            Button("Открыть приложение", action: onOpenWindow)
+            Button(L10n.t("Открыть приложение", "Open app"), action: onOpenWindow)
                 .buttonStyle(DeerGlassButtonStyle(prominent: true, fullWidth: true))
             if !model.isReady && !model.isFlashing {
-                Button("Проверить снова", action: onRefresh)
+                Button(L10n.t("Проверить снова", "Check again"), action: onRefresh)
                     .buttonStyle(DeerGlassButtonStyle(fullWidth: true))
             }
         }
@@ -62,7 +62,7 @@ struct StatusPopoverView: View {
                             .background(
                                 Capsule().fill(mode == "Mac" ? Color.deerAccent.opacity(0.85) : Color.primary.opacity(0.12))
                             )
-                            .accessibilityLabel("Режим \(mode)")
+                            .accessibilityLabel(L10n.t("Режим \(mode)", "\(mode) mode"))
                     }
                 }
             }
@@ -73,8 +73,8 @@ struct StatusPopoverView: View {
     private var headerTitle: String {
         switch model.connection {
         case .ready: return "DrunkDeer A75"
-        case .searching: return "Клавиатура не найдена"
-        case .permissionDenied: return "Нужен доступ"
+        case .searching: return L10n.t("Клавиатура не найдена", "Keyboard not found")
+        case .permissionDenied: return L10n.t("Нужен доступ", "Access needed")
         case .unsupported(let name): return name
         }
     }
@@ -92,14 +92,14 @@ struct StatusPopoverView: View {
     private var dashboard: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Сейчас на клавиатуре")
+                Text(L10n.t("Сейчас на клавиатуре", "Currently on the keyboard"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                DashboardRow(label: "Rapid Trigger", value: model.rtEnabled ? "Включён" : "Выключен", valueColor: model.rtEnabled ? .deerAccent : .secondary)
-                DashboardRow(label: "Точка срабатывания", value: triggerSummary)
-                DashboardRow(label: "Чувствительность", value: sensitivitySummary, valueColor: model.rtEnabled ? .primary : .secondary)
-                DashboardRow(label: "Раскладка", value: remapSummary)
-                DashboardRow(label: "Прошивка", value: firmwareSummary)
+                DashboardRow(label: "Rapid Trigger", value: model.rtEnabled ? L10n.t("Включён", "Enabled") : L10n.t("Выключен", "Disabled"), valueColor: model.rtEnabled ? .deerAccent : .secondary)
+                DashboardRow(label: L10n.t("Точка срабатывания", "Actuation point"), value: triggerSummary)
+                DashboardRow(label: L10n.t("Чувствительность", "Sensitivity"), value: sensitivitySummary, valueColor: model.rtEnabled ? .primary : .secondary)
+                DashboardRow(label: L10n.t("Раскладка", "Keymap"), value: remapSummary)
+                DashboardRow(label: L10n.t("Прошивка", "Firmware"), value: firmwareSummary)
             }
             .deerCard(padding: 12, cornerRadius: 18)
 
@@ -110,7 +110,7 @@ struct StatusPopoverView: View {
     private var lightingControls: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("Подсветка")
+                Text(L10n.t("Подсветка", "Lighting"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
@@ -122,12 +122,12 @@ struct StatusPopoverView: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .tint(.deerAccent)
-                .accessibilityLabel("Подсветка")
+                .accessibilityLabel(L10n.t("Подсветка", "Lighting"))
                 .disabled(model.isFlashing)
             }
 
             HStack(spacing: 8) {
-                Text("Эффект")
+                Text(L10n.t("Эффект", "Effect"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
@@ -137,17 +137,17 @@ struct StatusPopoverView: View {
                             model.updateLighting(effect: effect.code)
                         } label: {
                             if effect.code == model.lighting.effect {
-                                Label(effect.title, systemImage: "checkmark")
+                                Label(L10n.catalog(effect.title), systemImage: "checkmark")
                             } else {
-                                Text(effect.title)
+                                Text(L10n.catalog(effect.title))
                             }
                         }
                     }
                     if !hiddenEffects.isEmpty {
                         Divider()
-                        Menu("Скрытое") {
+                        Menu(L10n.t("Скрытое", "Hidden")) {
                             ForEach(hiddenEffects) { effect in
-                                Button(effect.title) {
+                                Button(L10n.catalog(effect.title)) {
                                     model.unhideLightingEffect(effect.code)
                                     model.updateLighting(effect: effect.code)
                                 }
@@ -173,13 +173,13 @@ struct StatusPopoverView: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .disabled(model.isFlashing)
-                .accessibilityLabel("Эффект подсветки")
+                .accessibilityLabel(L10n.t("Эффект подсветки", "Lighting effect"))
                 .accessibilityValue(currentEffectTitle)
             }
 
             if let effect = currentEffect, effect.supportsColor {
                 HStack(spacing: 7) {
-                    Text("Цвет")
+                    Text(L10n.t("Цвет", "Colour"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
@@ -212,13 +212,13 @@ struct StatusPopoverView: View {
                 }
             } else {
                 HStack(spacing: 8) {
-                    Text("Цвет")
+                    Text(L10n.t("Цвет", "Colour"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
                     Text(model.lighting.effect == 0
-                         ? "Подсветка выключена"
-                         : "Недоступен для эффекта «\(currentEffectTitle)»")
+                         ? L10n.t("Подсветка выключена", "Lighting is off")
+                         : L10n.t("Недоступен для эффекта «\(currentEffectTitle)»", "Not available for effect “\(currentEffectTitle)”"))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
@@ -232,7 +232,7 @@ struct StatusPopoverView: View {
 
     private var flashing: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Обновление прошивки")
+            Text(L10n.t("Обновление прошивки", "Firmware update"))
                 .font(.headline)
             HStack(spacing: 10) {
                 ProgressView(value: model.flashProgress)
@@ -245,7 +245,7 @@ struct StatusPopoverView: View {
             Text(model.flashPhase)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Text("Не отключайте клавиатуру и кабель")
+            Text(L10n.t("Не отключайте клавиатуру и кабель", "Do not disconnect the keyboard or cable"))
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
@@ -258,23 +258,23 @@ struct StatusPopoverView: View {
         case .searching:
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
-                Text("Подключите DrunkDeer A75 по USB — приложение найдёт клавиатуру автоматически.")
+                Text(L10n.t("Подключите DrunkDeer A75 по USB — приложение найдёт клавиатуру автоматически.", "Connect DrunkDeer A75 via USB — the app will find the keyboard automatically."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
             .deerCard(padding: 12, cornerRadius: 18)
         case .permissionDenied:
             VStack(alignment: .leading, spacing: 10) {
-                Text("Разрешите «Мониторинг ввода» для DrunkDeer Menu в системных настройках.")
+                Text(L10n.t("Разрешите «Мониторинг ввода» для DrunkDeer Menu в системных настройках.", "Allow Input Monitoring for DrunkDeer Menu in System Settings."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Button("Открыть настройки", action: onOpenSettings)
+                Button(L10n.t("Открыть настройки", "Open Settings"), action: onOpenSettings)
                     .buttonStyle(DeerGlassButtonStyle())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .deerCard(padding: 12, cornerRadius: 18)
         case .unsupported(let name):
-            Text("\(name) не поддерживается. Приложение работает только с DrunkDeer A75 ANSI (TypeCode 75).")
+            Text(L10n.t("\(name) не поддерживается. Приложение работает только с DrunkDeer A75 ANSI (TypeCode 75).", "\(name) is not supported. The app only works with DrunkDeer A75 ANSI (TypeCode 75)."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .deerCard(padding: 12, cornerRadius: 18)
@@ -288,7 +288,7 @@ struct StatusPopoverView: View {
     }
 
     private func mm(_ value: Double) -> String {
-        String(format: precision == .legacy ? "%.1f мм" : "%.2f мм", value)
+        String(format: precision == .legacy ? L10n.t("%.1f мм", "%.1f mm") : L10n.t("%.2f мм", "%.2f mm"), value)
     }
 
     private var triggerSummary: String {
@@ -317,22 +317,22 @@ struct StatusPopoverView: View {
     }
 
     private var currentEffectTitle: String {
-        currentEffect?.title ?? "Выкл."
+        currentEffect.map { L10n.catalog($0.title) } ?? L10n.t("Выкл.", "Off")
     }
 
     private var remapSummary: String {
         let count = model.remapOverrideCount
-        return count == 0 ? "По умолчанию" : "Изменено клавиш: \(count)"
+        return count == 0 ? L10n.t("По умолчанию", "Default") : L10n.t("Изменено клавиш: \(count)", "Changed keys: \(count)")
     }
 
     private var firmwareSummary: String {
         guard let device = model.device else { return "—" }
         let current = device.specs.firmware
         if let target = model.firmware.evaluation?.compatible.version, target > current {
-            return "\(current.display) · доступна \(target.display)"
+            return L10n.t("\(current.display) · доступна \(target.display)", "\(current.display) · \(target.display) available")
         }
         if model.firmware.phase == .result {
-            return "\(current.display) (последняя)"
+            return L10n.t("\(current.display) (последняя)", "\(current.display) (latest)")
         }
         return current.display
     }

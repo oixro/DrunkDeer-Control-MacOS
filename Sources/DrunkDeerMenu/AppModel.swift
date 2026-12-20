@@ -23,11 +23,11 @@ enum PanelTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .trigger: return "Rapid Trigger"
-        case .lighting: return "Подсветка"
-        case .remap: return "Клавиши"
-        case .profiles: return "Профили"
-        case .firmware: return "Прошивка"
-        case .settings: return "Настройки"
+        case .lighting: return L10n.t("Подсветка", "Lighting")
+        case .remap: return L10n.t("Клавиши", "Keys")
+        case .profiles: return L10n.t("Профили", "Profiles")
+        case .firmware: return L10n.t("Прошивка", "Firmware")
+        case .settings: return L10n.t("Настройки", "Settings")
         }
     }
 
@@ -114,6 +114,8 @@ final class AppModel: ObservableObject {
     @Published var showFlashConfirm = false
     @Published var profiles: [ConfigurationProfile]
     @Published var activeProfileID: UUID
+    @Published var language: AppLanguage
+    @Published var theme: AppTheme
 
     let hid: HIDController
     let session: DeviceSession
@@ -136,6 +138,10 @@ final class AppModel: ObservableObject {
         self.store = store
         let loadResult = store.loadResult()
         let loaded = loadResult.state
+        L10n.language = loaded.language
+        KitL10n.language = loaded.language
+        self.language = loaded.language
+        self.theme = loaded.theme
         self.keySettings = loaded.keySettings
         self.remapOverrides = loaded.remapOverrides
         self.fn1Overrides = loaded.fn1Overrides
@@ -187,7 +193,7 @@ final class AppModel: ObservableObject {
         }
         if loadResult.recoveredFromCorruption {
             self.status = StatusMessage(
-                text: "Файл настроек повреждён — загружены значения по умолчанию",
+                text: L10n.t("Файл настроек повреждён — загружены значения по умолчанию", "Settings file is corrupted — defaults loaded"),
                 style: .error
             )
         }
@@ -206,14 +212,14 @@ final class AppModel: ObservableObject {
     var connectionSubtitle: String {
         switch connection {
         case .ready:
-            if let device { return "\(device.specs.firmware.display) · подключена" }
-            return "Подключена"
+            if let device { return L10n.t("\(device.specs.firmware.display) · подключена", "\(device.specs.firmware.display) · connected") }
+            return L10n.t("Подключена", "Connected")
         case .searching:
-            return "Поиск клавиатуры…"
+            return L10n.t("Поиск клавиатуры…", "Searching for keyboard…")
         case .permissionDenied:
-            return "Нужен доступ к HID"
+            return L10n.t("Нужен доступ к HID", "HID access required")
         case .unsupported:
-            return "Не поддерживается"
+            return L10n.t("Не поддерживается", "Not supported")
         }
     }
 
@@ -231,13 +237,13 @@ final class AppModel: ObservableObject {
         switch connection {
         case .ready:
             if let device { return device.specs.firmware.display }
-            return "Подключена"
+            return L10n.t("Подключена", "Connected")
         case .searching:
-            return "Поиск…"
+            return L10n.t("Поиск…", "Searching…")
         case .permissionDenied:
-            return "Нужен доступ"
+            return L10n.t("Нужен доступ", "Access needed")
         case .unsupported:
-            return "Не поддерживается"
+            return L10n.t("Не поддерживается", "Not supported")
         }
     }
 
@@ -246,9 +252,9 @@ final class AppModel: ObservableObject {
         case .ready:
             return "DrunkDeer A75"
         case .searching:
-            return "Поиск клавиатуры"
+            return L10n.t("Поиск клавиатуры", "Searching for keyboard")
         case .permissionDenied:
-            return "Нужен доступ"
+            return L10n.t("Нужен доступ", "Access needed")
         case .unsupported(let name):
             return name
         }
@@ -411,7 +417,7 @@ final class AppModel: ObservableObject {
             lwReplaceEnabled = specs.lwReplace
             if specs.isSupported {
                 connection = .ready
-                showStatus("Клавиатура подключена", .success)
+                showStatus(L10n.t("Клавиатура подключена", "Keyboard connected"), .success)
                 updateLiveTracking()
                 if selectedTab == .firmware, firmware.phase != .checking {
                     Task { await self.checkFirmware() }
@@ -421,14 +427,14 @@ final class AppModel: ObservableObject {
             } else {
                 connection = .unsupported(specs.modelName)
                 updateLiveTracking()
-                showStatus("Модель \(specs.modelName) не поддерживается", .error, autoClear: false)
+                showStatus(L10n.t("Модель \(specs.modelName) не поддерживается", "Model \(specs.modelName) is not supported"), .error, autoClear: false)
             }
         } catch {
             hid.closeCurrentDevice()
             connection = .searching
             device = nil
             updateLiveTracking()
-            showStatus("Клавиатура не ответила. Повторяю…", .error)
+            showStatus(L10n.t("Клавиатура не ответила. Повторяю…", "Keyboard did not respond. Retrying…"), .error)
         }
     }
 
@@ -467,6 +473,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func setLanguage(_ newLanguage: AppLanguage) {
+        guard language != newLanguage else { return }
+        L10n.language = newLanguage
+        KitL10n.language = newLanguage
+        language = newLanguage
+        status = nil
+        refreshLaunchAtLoginStatus()
+        persist()
+    }
+
+    func setTheme(_ newTheme: AppTheme) {
+        guard theme != newTheme else { return }
+        theme = newTheme
+        persist()
+    }
+
     func persist() {
         // Keep the active profile snapshot in sync with the live fields.
         var updatedProfiles = profiles
@@ -475,7 +497,7 @@ final class AppModel: ObservableObject {
             let name = updatedProfiles[activeIndex].name
             updatedProfiles[activeIndex] = makeProfileSnapshot(id: activeProfileID, name: name)
         } else {
-            let created = makeProfileSnapshot(id: activeProfileID, name: "Профиль 1")
+            let created = makeProfileSnapshot(id: activeProfileID, name: L10n.t("Профиль 1", "Profile 1"))
             updatedProfiles.append(created)
         }
         profiles = updatedProfiles
@@ -497,13 +519,15 @@ final class AppModel: ObservableObject {
             showStatusItem: showStatusItem,
             statusItemIcon: statusItemIcon,
             needsReapply: needsReapply,
+            language: language,
+            theme: theme,
             profiles: updatedProfiles,
             activeProfileID: activeProfileID
         )
         do {
             try store.save(state)
         } catch {
-            showStatus("Не удалось сохранить настройки: \(error.localizedDescription)", .error, autoClear: false)
+            showStatus(L10n.t("Не удалось сохранить настройки: \(error.localizedDescription)", "Failed to save settings: \(error.localizedDescription)"), .error, autoClear: false)
         }
     }
 

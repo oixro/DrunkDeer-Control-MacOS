@@ -7,7 +7,7 @@ struct ReapplyBanner: View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.down.circle.fill")
                 .foregroundStyle(Color.deerAccent)
-            Text("Прошивка обновлена — сохранённые настройки не записаны автоматически")
+            Text(L10n.t("Прошивка обновлена — сохранённые настройки не записаны автоматически", "Firmware updated — saved settings were not written automatically"))
                 .font(.system(size: 12))
                 .lineLimit(2)
             Spacer(minLength: 8)
@@ -21,8 +21,8 @@ struct ReapplyBanner: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Скрыть")
-            .accessibilityLabel("Скрыть уведомление")
+            .help(L10n.t("Скрыть", "Hide"))
+            .accessibilityLabel(L10n.t("Скрыть уведомление", "Dismiss notification"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)

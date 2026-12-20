@@ -6,7 +6,7 @@ extension AppModel {
     func checkFirmware() async {
         guard let dev = device, dev.specs.isSupported else {
             firmware.phase = .failed
-            firmware.errorMessage = "Клавиатура не подключена"
+            firmware.errorMessage = L10n.t("Клавиатура не подключена", "Keyboard is not connected")
             return
         }
         firmwareCheckGeneration += 1
@@ -23,7 +23,7 @@ extension AppModel {
         guard generation == firmwareCheckGeneration else { return }
         guard isStillConnected(to: dev) else {
             firmware.phase = .failed
-            firmware.errorMessage = "Клавиатура отключилась во время проверки"
+            firmware.errorMessage = L10n.t("Клавиатура отключилась во время проверки", "Keyboard disconnected during the check")
             return
         }
         firmware.outcome = outcome
@@ -34,7 +34,7 @@ extension AppModel {
             firmware.errorMessage = nil
         } else {
             firmware.phase = .failed
-            firmware.errorMessage = outcome.errorMessage ?? "Не удалось проверить обновления на сайте DrunkDeer"
+            firmware.errorMessage = outcome.errorMessage ?? L10n.t("Не удалось проверить обновления на сайте DrunkDeer", "Failed to check for updates on the DrunkDeer website")
         }
     }
 
@@ -52,13 +52,13 @@ extension AppModel {
               dev.specs.isSupported,
               firmware.match == DeviceMatch(vendorID: dev.descriptor.vendorID, productID: dev.descriptor.productID, identity: dev.specs.typeBytes),
               evaluation.compatible.version >= dev.specs.firmware else {
-            showStatus("Образ старее установленной прошивки или не совпадает с подключением", .error, autoClear: false)
+            showStatus(L10n.t("Образ старее установленной прошивки или не совпадает с подключением", "The image is older than the installed firmware or does not match this connection"), .error, autoClear: false)
             return
         }
         firmwareCheckGeneration += 1
         isFlashing = true
         flashProgress = 0
-        flashPhase = "Подготовка…"
+        flashPhase = L10n.t("Подготовка…", "Preparing…")
         lightingDebounceTask?.cancel()
         updateLiveTracking()
         Task { @MainActor [weak self] in
@@ -74,16 +74,16 @@ extension AppModel {
             try await session.flash(image: evaluation.compatible) { [weak self] progress in
                 guard let self else { return }
                 self.flashProgress = progress
-                self.flashPhase = progress < 1 ? "Передача образа…" : "Перезагрузка…"
+                self.flashPhase = progress < 1 ? L10n.t("Передача образа…", "Transferring image…") : L10n.t("Перезагрузка…", "Rebooting…")
             }
-            flashPhase = "Ожидание клавиатуры…"
+            flashPhase = L10n.t("Ожидание клавиатуры…", "Waiting for keyboard…")
             let deadline = Date().addingTimeInterval(25)
             while Date() < deadline {
                 if let current = device, current.specs.firmware == target { break }
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
             guard let current = device, current.specs.firmware == target else {
-                throw HIDError.timeout("Клавиатура не вернулась с прошивкой \(target.display)")
+                throw HIDError.timeout(L10n.t("Клавиатура не вернулась с прошивкой \(target.display)", "Keyboard did not return with firmware \(target.display)"))
             }
             needsReapply = true
             keyPointsDirty = true
@@ -91,7 +91,7 @@ extension AppModel {
             rtEnabled = current.specs.rapidTrigger
             persist()
             flashProgress = 1.0
-            showStatus("Прошивка обновлена до \(target.display)", .success, autoClear: false)
+            showStatus(L10n.t("Прошивка обновлена до \(target.display)", "Firmware updated to \(target.display)"), .success, autoClear: false)
             firmware.phase = .idle
             firmware.evaluation = nil
             firmware.outcome = nil
@@ -100,11 +100,11 @@ extension AppModel {
             succeeded = true
         } catch {
             showStatus(
-                "Ошибка прошивки: \(error.localizedDescription). Не отключайте кабель; переподключите клавиатуру и повторите.",
+                L10n.t("Ошибка прошивки: \(error.localizedDescription). Не отключайте кабель; переподключите клавиатуру и повторите.", "Firmware error: \(error.localizedDescription). Do not unplug the cable; reconnect the keyboard and try again."),
                 .error, autoClear: false
             )
             firmware.phase = .failed
-            firmware.errorMessage = "Прошивка не завершена. Переподключите клавиатуру и проверьте обновление снова."
+            firmware.errorMessage = L10n.t("Прошивка не завершена. Переподключите клавиатуру и проверьте обновление снова.", "Firmware update was not completed. Reconnect the keyboard and check for updates again.")
         }
         isFlashing = false
         updateLiveTracking()

@@ -10,13 +10,13 @@ public enum FirmwareError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .extractionFailed(let reason):
-            return "Не удалось распаковать архив: \(reason)"
+            return KitL10n.t("Не удалось распаковать архив: \(reason)", "Failed to extract archive: \(reason)")
         case .configMissing:
-            return "В архиве не найден config/config.ini"
+            return KitL10n.t("В архиве не найден config/config.ini", "config/config.ini not found in archive")
         case .noMatchingImage(let detail):
-            return detail.isEmpty ? "В архиве нет совместимого образа прошивки" : "В архиве нет совместимого образа: \(detail)"
+            return detail.isEmpty ? KitL10n.t("В архиве нет совместимого образа прошивки", "No compatible firmware image in archive") : KitL10n.t("В архиве нет совместимого образа: \(detail)", "No compatible image in archive: \(detail)")
         case .imageMissing(let name):
-            return "Не найден файл образа: \(name)"
+            return KitL10n.t("Не найден файл образа: \(name)", "Image file not found: \(name)")
         }
     }
 }
@@ -137,7 +137,7 @@ public enum FirmwareArchive {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: sourceURL.path, isDirectory: &isDir) else {
-            throw FirmwareError.extractionFailed("источник не найден: \(sourceURL.path)")
+            throw FirmwareError.extractionFailed(KitL10n.t("источник не найден: \(sourceURL.path)", "source not found: \(sourceURL.path)"))
         }
         let sourceName = sourceURL.lastPathComponent
         if isDir.boolValue {
@@ -160,7 +160,7 @@ public enum FirmwareArchive {
     public static func evaluateArchive(archiveURL: URL, match: DeviceMatch) throws -> FirmwareEvaluation {
         let fm = FileManager.default
         guard fm.fileExists(atPath: archiveURL.path) else {
-            throw FirmwareError.extractionFailed("архив не найден: \(archiveURL.path)")
+            throw FirmwareError.extractionFailed(KitL10n.t("архив не найден: \(archiveURL.path)", "archive not found: \(archiveURL.path)"))
         }
         let temp = fm.temporaryDirectory.appendingPathComponent("DrunkDeerMenu-extract-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: temp, withIntermediateDirectories: true)
@@ -189,7 +189,7 @@ public enum FirmwareArchive {
         guard process.terminationStatus == 0 else {
             let data = errPipe.fileHandleForReading.readDataToEndOfFile()
             let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            throw FirmwareError.extractionFailed(message.isEmpty ? "tar завершился с кодом \(process.terminationStatus)" : message)
+            throw FirmwareError.extractionFailed(message.isEmpty ? KitL10n.t("tar завершился с кодом \(process.terminationStatus)", "tar exited with code \(process.terminationStatus)") : message)
         }
     }
 
@@ -263,7 +263,7 @@ public enum FirmwareArchive {
             }
         }
         guard let compatible else {
-            throw FirmwareError.noMatchingImage(String(format: "нет записи для %04X:%04X / %02X %02X %02X", match.vendorID, match.productID, match.identity.b4, match.identity.b5, match.identity.b6))
+            throw FirmwareError.noMatchingImage(String(format: KitL10n.t("нет записи для %04X:%04X / %02X %02X %02X", "no entry for %04X:%04X / %02X %02X %02X"), match.vendorID, match.productID, match.identity.b4, match.identity.b5, match.identity.b6))
         }
         return FirmwareEvaluation(
             sourceName: sourceName, sourcePath: sourcePath, sourceIsOnline: sourceIsOnline,

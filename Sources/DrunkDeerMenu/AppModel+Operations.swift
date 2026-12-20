@@ -163,8 +163,8 @@ extension AppModel {
             activeRtpTarget = nil
         }
         applyTriggerConfiguration(
-            status: enabled ? "Rapid Trigger включён" : "Rapid Trigger выключен",
-            failurePrefix: "Не удалось переключить Rapid Trigger"
+            status: enabled ? L10n.t("Rapid Trigger включён", "Rapid Trigger enabled") : L10n.t("Rapid Trigger выключен", "Rapid Trigger disabled"),
+            failurePrefix: L10n.t("Не удалось переключить Rapid Trigger", "Failed to toggle Rapid Trigger")
         ) { [weak self] in
             guard let self else { return }
             self.rtEnabled = previous.0
@@ -180,10 +180,12 @@ extension AppModel {
 
     /// Unified save: key points, common switch, remap layers and RDT/Last Win pair entries.
     func applyTriggerConfiguration(
-        status: String? = "Настройки срабатывания сохранены",
-        failurePrefix: String = "Не удалось применить настройки срабатывания",
+        status: String? = nil,
+        failurePrefix: String? = nil,
         rollback: (() -> Void)? = nil
     ) {
+        let status = status ?? L10n.t("Настройки срабатывания сохранены", "Trigger settings saved")
+        let failurePrefix = failurePrefix ?? L10n.t("Не удалось применить настройки срабатывания", "Failed to apply trigger settings")
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
         let keySettingsSnapshot = keySettings
         let rt = rtEnabled
@@ -216,7 +218,7 @@ extension AppModel {
                 if self.remapRevision == remapRevisionSnapshot { self.remapDirty = false }
                 self.clearReapplyIfNeeded()
                 self.persist()
-                if let status { self.showStatus(status, .success) }
+                self.showStatus(status, .success)
             } catch {
                 rollback?()
                 self.showStatus("\(failurePrefix): \(error.localizedDescription)", .error, autoClear: false)
@@ -320,40 +322,42 @@ extension AppModel {
     func remapTitle(for slot: Int) -> String {
         let layer = selectedRemapLayer
         if let binding = overrides(for: layer)[slot] {
-            return RemapKeyCatalog.title(for: binding)
+            return L10n.catalog(RemapKeyCatalog.title(for: binding))
         }
         if let baseline = RemapDefaults.defaultBinding(for: layer, slot: slot), !baseline.isEmpty {
             switch layer {
             case .base:
                 if let key = KeyboardLayout.key(slot: slot) {
-                    return "\(key.label) (по умолчанию)"
+                    return L10n.t("\(key.label) (по умолчанию)", "\(key.label) (default)")
                 }
-                return "\(RemapKeyCatalog.title(for: baseline)) (по умолчанию)"
+                return L10n.t("\(L10n.catalog(RemapKeyCatalog.title(for: baseline))) (по умолчанию)", "\(L10n.catalog(RemapKeyCatalog.title(for: baseline))) (default)")
             case .fn2:
-                return "\(RemapKeyCatalog.title(for: baseline)) (по умолчанию)"
+                return L10n.t("\(L10n.catalog(RemapKeyCatalog.title(for: baseline))) (по умолчанию)", "\(L10n.catalog(RemapKeyCatalog.title(for: baseline))) (default)")
             case .fn1:
-                return RemapKeyCatalog.title(for: baseline)
+                return L10n.catalog(RemapKeyCatalog.title(for: baseline))
             }
         }
-        return layer == .base ? "—" : "Не назначено"
+        return layer == .base ? "—" : L10n.t("Не назначено", "Not assigned")
     }
 
     func remapMenuTitle(for slot: Int) -> String {
         let layer = selectedRemapLayer
         if let binding = overrides(for: layer)[slot] {
-            return RemapKeyCatalog.title(for: binding)
+            return L10n.catalog(RemapKeyCatalog.title(for: binding))
         }
         if let baseline = RemapDefaults.defaultBinding(for: layer, slot: slot), !baseline.isEmpty {
             switch layer {
             case .base:
-                if let key = KeyboardLayout.key(slot: slot) { return "По умолчанию — \(key.label)" }
+                if let key = KeyboardLayout.key(slot: slot) {
+                    return L10n.t("По умолчанию — \(key.label)", "Default — \(key.label)")
+                }
             case .fn2:
-                return "По умолчанию — \(RemapKeyCatalog.title(for: baseline))"
+                return L10n.t("По умолчанию — \(L10n.catalog(RemapKeyCatalog.title(for: baseline)))", "Default — \(L10n.catalog(RemapKeyCatalog.title(for: baseline)))")
             case .fn1:
                 break
             }
         }
-        return layer == .base ? "По умолчанию" : "Не назначено"
+        return layer == .base ? L10n.t("По умолчанию", "Default") : L10n.t("Не назначено", "Not assigned")
     }
 
     func remapDefaultOptionTitle(for slot: Int) -> String {
@@ -361,14 +365,14 @@ extension AppModel {
         if let baseline = RemapDefaults.defaultBinding(for: layer, slot: slot), !baseline.isEmpty {
             switch layer {
             case .base:
-                return "По умолчанию"
+                return L10n.t("По умолчанию", "Default")
             case .fn2:
-                return "По умолчанию — \(RemapKeyCatalog.title(for: baseline))"
+                return L10n.t("По умолчанию — \(L10n.catalog(RemapKeyCatalog.title(for: baseline)))", "Default — \(L10n.catalog(RemapKeyCatalog.title(for: baseline)))")
             case .fn1:
                 break
             }
         }
-        return "Не назначено"
+        return L10n.t("Не назначено", "Not assigned")
     }
 
     var remapOverrideCount: Int {
@@ -377,8 +381,8 @@ extension AppModel {
 
     func applyRemap() {
         applyTriggerConfiguration(
-            status: "Раскладка сохранена",
-            failurePrefix: "Не удалось сохранить раскладку"
+            status: L10n.t("Раскладка сохранена", "Keymap saved"),
+            failurePrefix: L10n.t("Не удалось сохранить раскладку", "Failed to save keymap")
         )
     }
 
@@ -491,9 +495,9 @@ extension AppModel {
             try await session.applyLighting(state, customColors: colors)
             clearReapplyIfNeeded()
             persist()
-            showStatus("Подсветка обновлена", .success)
+            showStatus(L10n.t("Подсветка обновлена", "Lighting updated"), .success)
         } catch {
-            showStatus("Не удалось применить подсветку: \(error.localizedDescription)", .error, autoClear: false)
+            showStatus(L10n.t("Не удалось применить подсветку: \(error.localizedDescription)", "Failed to apply lighting: \(error.localizedDescription)"), .error, autoClear: false)
         }
     }
 

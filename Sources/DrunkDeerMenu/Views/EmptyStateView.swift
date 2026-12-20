@@ -9,9 +9,9 @@ struct EmptyStateView: View {
             case .searching:
                 ProgressView()
                     .controlSize(.regular)
-                Text("Подключите DrunkDeer A75 по USB")
+                Text(L10n.t("Подключите DrunkDeer A75 по USB", "Connect DrunkDeer A75 via USB"))
                     .font(.title3.weight(.semibold))
-                Text("Приложение найдёт клавиатуру автоматически")
+                Text(L10n.t("Приложение найдёт клавиатуру автоматически", "The app will find the keyboard automatically"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
@@ -19,17 +19,17 @@ struct EmptyStateView: View {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 34, weight: .regular))
                     .foregroundStyle(.secondary)
-                Text("Нужен доступ к клавиатуре")
+                Text(L10n.t("Нужен доступ к клавиатуре", "Keyboard access required"))
                     .font(.title3.weight(.semibold))
-                Text("Разрешите «Мониторинг ввода» для DrunkDeer Menu в системных настройках, затем нажмите «Проверить снова».")
+                Text(L10n.t("Разрешите «Мониторинг ввода» для DrunkDeer Menu в системных настройках, затем нажмите «Проверить снова».", "Allow Input Monitoring for DrunkDeer Menu in System Settings, then press Check again."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 360)
                 HStack(spacing: 10) {
-                    Button("Проверить снова") { model.retryPermission() }
+                    Button(L10n.t("Проверить снова", "Check again")) { model.retryPermission() }
                         .buttonStyle(DeerGlassButtonStyle(prominent: true))
-                    Button("Открыть настройки") { model.openInputMonitoringSettings() }
+                    Button(L10n.t("Открыть настройки", "Open Settings")) { model.openInputMonitoringSettings() }
                         .buttonStyle(DeerGlassButtonStyle())
                 }
 
@@ -37,13 +37,13 @@ struct EmptyStateView: View {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 34, weight: .regular))
                     .foregroundStyle(.orange)
-                Text("\(name) не поддерживается")
+                Text(L10n.t("\(name) не поддерживается", "\(name) is not supported"))
                     .font(.title3.weight(.semibold))
-                Text("Приложение работает с DrunkDeer A75 ANSI (TypeCode 75).")
+                Text(L10n.t("Приложение работает с DrunkDeer A75 ANSI (TypeCode 75).", "The app supports DrunkDeer A75 ANSI (TypeCode 75)."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                Button("Проверить снова") { model.refreshConnection() }
+                Button(L10n.t("Проверить снова", "Check again")) { model.refreshConnection() }
                     .buttonStyle(DeerGlassButtonStyle())
 
             case .ready:

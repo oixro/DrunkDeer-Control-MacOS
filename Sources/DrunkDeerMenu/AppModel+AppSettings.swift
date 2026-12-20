@@ -17,7 +17,7 @@ extension AppModel {
     func setShowDockIcon(_ show: Bool) {
         guard showDockIcon != show else { return }
         guard show || showStatusItem else {
-            showStatus("Нельзя скрыть и Dock, и строку меню — приложение станет недоступно", .error, autoClear: false)
+            showStatus(L10n.t("Нельзя скрыть и Dock, и строку меню — приложение станет недоступно", "You cannot hide both the Dock and the menu bar icon — the app would become unreachable"), .error, autoClear: false)
             return
         }
         showDockIcon = show
@@ -27,7 +27,7 @@ extension AppModel {
     func setShowStatusItem(_ show: Bool) {
         guard showStatusItem != show else { return }
         guard show || showDockIcon else {
-            showStatus("Нельзя скрыть и Dock, и строку меню — приложение станет недоступно", .error, autoClear: false)
+            showStatus(L10n.t("Нельзя скрыть и Dock, и строку меню — приложение станет недоступно", "You cannot hide both the Dock and the menu bar icon — the app would become unreachable"), .error, autoClear: false)
             return
         }
         showStatusItem = show
@@ -48,9 +48,9 @@ extension AppModel {
         launchAtLogin = status == .enabled
         switch status {
         case .requiresApproval:
-            launchAtLoginDetail = "Разрешите DrunkDeer Menu в «Системные настройки → Основные → Элементы входа»."
+            launchAtLoginDetail = L10n.t("Разрешите DrunkDeer Menu в «Системные настройки → Основные → Элементы входа».", "Allow DrunkDeer Menu in System Settings → General → Login Items.")
         case .notFound:
-            launchAtLoginDetail = "Автозапуск доступен, когда приложение лежит в папке «Программы» (Applications)."
+            launchAtLoginDetail = L10n.t("Автозапуск доступен, когда приложение лежит в папке «Программы» (Applications).", "Launch at login is available when the app is located in the Applications folder.")
         default:
             launchAtLoginDetail = nil
         }
@@ -64,7 +64,7 @@ extension AppModel {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            showStatus("Не удалось изменить автозапуск: \(error.localizedDescription)", .error, autoClear: false)
+            showStatus(L10n.t("Не удалось изменить автозапуск: \(error.localizedDescription)", "Failed to change launch at login: \(error.localizedDescription)"), .error, autoClear: false)
         }
         refreshLaunchAtLoginStatus()
     }
@@ -86,12 +86,12 @@ extension AppModel {
                   let current = self.device?.specs.firmware,
                   let evaluation = self.firmware.evaluation else { return }
             if evaluation.compatible.version > current {
-                self.showStatus("Доступно обновление прошивки \(evaluation.compatible.version.display)", .info, autoClear: false)
+                self.showStatus(L10n.t("Доступно обновление прошивки \(evaluation.compatible.version.display)", "Firmware update available: \(evaluation.compatible.version.display)"), .info, autoClear: false)
             } else if let sibling = evaluation.siblings.first(where: { $0.version > current }) {
                 let folder = sibling.folder.uppercased()
                 let targetMode = folder.contains("WIN") ? "Windows" : "Mac"
                 let shortcut = folder.contains("WIN") ? "Fn2 + W" : "Fn2 + M"
-                self.showStatus("Новее \(sibling.version.display) — переключите клавиатуру в режим \(targetMode) (\(shortcut))", .info, autoClear: false)
+                self.showStatus(L10n.t("Новее \(sibling.version.display) — переключите клавиатуру в режим \(targetMode) (\(shortcut))", "Newer \(sibling.version.display) is available — switch the keyboard to \(targetMode) mode (\(shortcut))"), .info, autoClear: false)
             }
         }
     }

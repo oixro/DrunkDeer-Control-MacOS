@@ -176,6 +176,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var showStatusItem: Bool
     public var statusItemIcon: String
     public var needsReapply: Bool
+    /// Interface language (Русский / English) and appearance (system / light / dark).
+    public var language: AppLanguage
+    public var theme: AppTheme
     /// Local configuration files and the active one. The live fields above mirror the active profile.
     public var profiles: [ConfigurationProfile]
     public var activeProfileID: UUID
@@ -198,6 +201,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         showStatusItem: Bool = true,
         statusItemIcon: String = StatusBarIconCatalog.defaultSymbol,
         needsReapply: Bool = false,
+        language: AppLanguage = .ru,
+        theme: AppTheme = .system,
         profiles: [ConfigurationProfile] = [],
         activeProfileID: UUID? = nil
     ) {
@@ -218,6 +223,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.showStatusItem = showStatusItem
         self.statusItemIcon = statusItemIcon
         self.needsReapply = needsReapply
+        self.language = language
+        self.theme = theme
         if profiles.isEmpty {
             let profile = ConfigurationProfile(
                 id: Self.defaultProfileID,
@@ -258,6 +265,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         case showStatusItem
         case statusItemIcon
         case needsReapply
+        case language
+        case theme
         case profiles
         case activeProfileID
     }
@@ -284,6 +293,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.showStatusItem = try container.decodeIfPresent(Bool.self, forKey: .showStatusItem) ?? true
         self.statusItemIcon = try container.decodeIfPresent(String.self, forKey: .statusItemIcon) ?? StatusBarIconCatalog.defaultSymbol
         self.needsReapply = try container.decodeIfPresent(Bool.self, forKey: .needsReapply) ?? false
+        self.language = (try? container.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? .ru
+        self.theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? .system
         let decodedProfiles = try container.decodeIfPresent([ConfigurationProfile].self, forKey: .profiles) ?? []
         if decodedProfiles.isEmpty {
             let profile = ConfigurationProfile(

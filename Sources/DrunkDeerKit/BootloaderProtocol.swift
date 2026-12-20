@@ -10,16 +10,16 @@ public enum BootloaderFlashError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalidImage(let reason):
-            return "Некорректный образ прошивки: \(reason)"
+            return KitL10n.t("Некорректный образ прошивки: \(reason)", "Invalid firmware image: \(reason)")
         case .checksumMismatch(let expected, let actual):
-            return String(format: "Контрольная сумма образа не совпадает с именем файла (0x%08X ≠ 0x%08X)", actual, expected)
+            return String(format: KitL10n.t("Контрольная сумма образа не совпадает с именем файла (0x%08X ≠ 0x%08X)", "Image checksum does not match the file name (0x%08X ≠ 0x%08X)"), actual, expected)
         case .getvInvalid(let reason):
-            return "Загрузчик не прошёл проверку getv: \(reason)"
+            return KitL10n.t("Загрузчик не прошёл проверку getv: \(reason)", "Bootloader getv check failed: \(reason)")
         case .flashGuard(let reason):
-            return "Прошивка отклонена загрузчиком: \(reason)"
+            return KitL10n.t("Прошивка отклонена загрузчиком: \(reason)", "Firmware rejected by bootloader: \(reason)")
         case .badAck(let opcode, let got):
             let hex = got.prefix(12).map { String(format: "%02x", $0) }.joined(separator: " ")
-            return String(format: "Загрузчик отклонил команду 0x%02X (ответ: %@)", opcode, hex.isEmpty ? "нет" : hex)
+            return String(format: KitL10n.t("Загрузчик отклонил команду 0x%02X (ответ: %@)", "Bootloader rejected command 0x%02X (reply: %@)"), opcode, hex.isEmpty ? KitL10n.t("нет", "none") : hex)
         }
     }
 }
@@ -120,23 +120,23 @@ public enum BootloaderProtocol {
     public static func parseGetv(_ raw: [UInt8]) throws -> BootloaderInfo {
         let resp = normalizeResponse(raw)
         guard resp.count >= 0x18 else {
-            throw BootloaderFlashError.getvInvalid("короткий ответ (\(resp.count) байт)")
+            throw BootloaderFlashError.getvInvalid(KitL10n.t("короткий ответ (\(resp.count) байт)", "short response (\(resp.count) bytes)"))
         }
         guard (resp[0] | 0x30) == 0x30 else {
-            throw BootloaderFlashError.getvInvalid(String(format: "статус 0x%02X", resp[0]))
+            throw BootloaderFlashError.getvInvalid(String(format: KitL10n.t("статус 0x%02X", "status 0x%02X"), resp[0]))
         }
         let kind = UInt16(resp[4]) | (UInt16(resp[5]) << 8)
         guard kind == 0x10 || kind == 0x20 else {
-            throw BootloaderFlashError.getvInvalid(String(format: "тип 0x%04X", kind))
+            throw BootloaderFlashError.getvInvalid(String(format: KitL10n.t("тип 0x%04X", "type 0x%04X"), kind))
         }
         let chipLo = (UInt16(resp[0x10]) << 8) | UInt16(resp[0x11])
         let chipHi = (UInt16(resp[0x14]) << 8) | UInt16(resp[0x15])
         let low12 = chipLo & 0x0FFF
         if kind == 0x20, low12 <= 0x123 {
-            throw BootloaderFlashError.getvInvalid(String(format: "тип 0x20 при chip_lo 0x%04X", chipLo))
+            throw BootloaderFlashError.getvInvalid(String(format: KitL10n.t("тип 0x20 при chip_lo 0x%04X", "type 0x20 with chip_lo 0x%04X"), chipLo))
         }
         if kind == 0x10, low12 > 0x123 {
-            throw BootloaderFlashError.getvInvalid(String(format: "тип 0x10 при chip_lo 0x%04X", chipLo))
+            throw BootloaderFlashError.getvInvalid(String(format: KitL10n.t("тип 0x10 при chip_lo 0x%04X", "type 0x10 with chip_lo 0x%04X"), chipLo))
         }
         let flag = (resp[0] == 0x30 && low12 > 0x107) ? 0 : 1
         let uid = Array(resp[0x18..<0x28])
@@ -205,12 +205,12 @@ public enum BootloaderProtocol {
     }
 
     public static func validateImage(_ data: Data, fileName: String) throws -> (tag: UInt32, chipID: UInt16) {
-        guard !data.isEmpty else { throw BootloaderFlashError.invalidImage("пустой файл") }
+        guard !data.isEmpty else { throw BootloaderFlashError.invalidImage(KitL10n.t("пустой файл", "empty file")) }
         guard let chipID = chipID(fromFileName: fileName) else {
-            throw BootloaderFlashError.invalidImage("не удалось определить chip id из имени \(fileName)")
+            throw BootloaderFlashError.invalidImage(KitL10n.t("не удалось определить chip id из имени \(fileName)", "could not determine chip id from file name \(fileName)"))
         }
         guard let tag = imageTag(fromFileName: fileName) else {
-            throw BootloaderFlashError.invalidImage("в имени \(fileName) нет 8-hex контрольной суммы")
+            throw BootloaderFlashError.invalidImage(KitL10n.t("в имени \(fileName) нет 8-hex контрольной суммы", "file name \(fileName) has no 8-hex checksum"))
         }
         let actual = wholeFileChecksum(data)
         guard actual == tag else {
@@ -222,13 +222,13 @@ public enum BootloaderProtocol {
     public static func checkFlashGuard(info: BootloaderInfo, chipID: UInt16) throws {
         if (chipID & 0x0FFF) > (info.chipHi & 0x0FFF) {
             throw BootloaderFlashError.flashGuard(String(
-                format: "chip id образа 0x%04X новее загрузчика 0x%04X", chipID, info.chipHi
+                format: KitL10n.t("chip id образа 0x%04X новее загрузчика 0x%04X", "image chip id 0x%04X is newer than bootloader 0x%04X"), chipID, info.chipHi
             ))
         }
         let high = info.chipLo & 0xF000
         if high == 0xF000 || high < 0x1000 {
             throw BootloaderFlashError.flashGuard(String(
-                format: "недопустимый chip_lo загрузчика 0x%04X", info.chipLo
+                format: KitL10n.t("недопустимый chip_lo загрузчика 0x%04X", "invalid bootloader chip_lo 0x%04X"), info.chipLo
             ))
         }
     }

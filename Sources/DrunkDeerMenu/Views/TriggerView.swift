@@ -36,7 +36,7 @@ struct TriggerView: View {
     }
 
     private func mm(_ value: Double) -> String {
-        String(format: precision == .legacy ? "%.1f мм" : "%.2f мм", value)
+        String(format: precision == .legacy ? L10n.t("%.1f мм", "%.1f mm") : L10n.t("%.2f мм", "%.2f mm"), value)
     }
 
     private var liveStateBadge: some View {
@@ -47,7 +47,7 @@ struct TriggerView: View {
             Circle()
                 .fill(pressed ? Color.green : Color.secondary.opacity(0.45))
                 .frame(width: 6, height: 6)
-            Text(pressed ? "Нажата · \(percent)%" : "Не нажата")
+            Text(pressed ? L10n.t("Нажата · \(percent)%", "Pressed · \(percent)%") : L10n.t("Не нажата", "Released"))
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(pressed ? Color.primary : Color.secondary)
@@ -59,14 +59,14 @@ struct TriggerView: View {
             Capsule().stroke(pressed ? Color.green.opacity(0.35) : Color.primary.opacity(0.08), lineWidth: 0.7)
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Состояние клавиши \(model.selectedTriggerKey.label)")
-        .accessibilityValue(pressed ? "Нажата, \(percent) процентов" : "Не нажата")
-        .help("Основная клавиша \(model.selectedTriggerKey.label). Датчик нажатия: \(pressed ? "\(percent)%" : "не нажата")")
+        .accessibilityLabel(L10n.t("Состояние клавиши \(model.selectedTriggerKey.label)", "State of key \(model.selectedTriggerKey.label)"))
+        .accessibilityValue(pressed ? L10n.t("Нажата, \(percent) процентов", "Pressed, \(percent) percent") : L10n.t("Не нажата", "Released"))
+        .help(L10n.t("Основная клавиша \(model.selectedTriggerKey.label). Датчик нажатия: \(pressed ? "\(percent)%" : "не нажата")", "Primary key \(model.selectedTriggerKey.label). Travel sensor: \(pressed ? "\(percent)%" : "released")"))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Rapid Trigger", "Точка срабатывания, чувствительность и расширенные функции. Живое нажатие; ⌥ + клик — выбрать несколько клавиш.")
+            SectionHeader("Rapid Trigger", L10n.t("Точка срабатывания, чувствительность и расширенные функции. Живое нажатие; ⌥ + клик — выбрать несколько клавиш.", "Actuation point, sensitivity and advanced features. Live key travel; ⌥ + click to select multiple keys."))
 
             featureCard
 
@@ -100,19 +100,19 @@ struct TriggerView: View {
             }
 
             HStack(spacing: 10) {
-                Text(selectedCount > 1 ? "Выбрано клавиш: \(selectedCount)" : "Клавиша \(model.selectedTriggerKey.label)")
+                Text(selectedCount > 1 ? L10n.t("Выбрано клавиш: \(selectedCount)", "Keys selected: \(selectedCount)") : L10n.t("Клавиша \(model.selectedTriggerKey.label)", "Key \(model.selectedTriggerKey.label)"))
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 if selectedCount > 1 {
-                    PillLabel(text: "основная — \(model.selectedTriggerKey.label)", color: .deerAccent)
+                    PillLabel(text: L10n.t("основная — \(model.selectedTriggerKey.label)", "primary — \(model.selectedTriggerKey.label)"), color: .deerAccent)
                 }
                 if model.keyPointsDirty {
-                    PillLabel(text: "Есть изменения", color: .deerAccent)
+                    PillLabel(text: L10n.t("Есть изменения", "Unsaved changes"), color: .deerAccent)
                 }
                 liveStateBadge
                 Spacer(minLength: 8)
-                Button("Скопировать на все") {
+                Button(L10n.t("Скопировать на все", "Copy to all")) {
                     model.copyTriggerToAllKeys()
                 }
                 .buttonStyle(DeerGlassButtonStyle())
@@ -126,26 +126,26 @@ struct TriggerView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 if selectedCount > 1 {
-                    Text("Ползунки применяются ко всем выбранным клавишам (\(selectedCount)). «Скопировать на все» перенесёт значения основной клавиши \(model.selectedTriggerKey.label) на все 126 слотов.")
+                    Text(L10n.t("Ползунки применяются ко всем выбранным клавишам (\(selectedCount)). «Скопировать на все» перенесёт значения основной клавиши \(model.selectedTriggerKey.label) на все 126 слотов.", "Sliders apply to all selected keys (\(selectedCount)). “Copy to all” copies the primary key \(model.selectedTriggerKey.label) values to all 126 slots."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if model.rdtEnabled || model.lwEnabled {
-                    Text("Ползунки ниже настраивают выбранную клавишу пары: точку срабатывания и чувствительность. После изменения пар нажмите «Применить».")
+                    Text(L10n.t("Ползунки ниже настраивают выбранную клавишу пары: точку срабатывания и чувствительность. После изменения пар нажмите «Применить».", "The sliders below configure the selected pair key: actuation point and sensitivity. After changing pairs, press Apply."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 PanelSlider(
-                    title: "Точка срабатывания",
+                    title: L10n.t("Точка срабатывания", "Actuation point"),
                     valueText: mm(setting(for: .actuation)),
                     range: 0.2...apMax,
                     step: step,
                     value: binding(.actuation)
                 )
                 PanelSlider(
-                    title: "Чувствительность вниз",
+                    title: L10n.t("Чувствительность вниз", "Downstroke sensitivity"),
                     valueText: mm(setting(for: .downstroke)),
                     range: 0.0...dsusMax,
                     step: step,
@@ -153,7 +153,7 @@ struct TriggerView: View {
                     dimmed: !model.rtEnabled
                 )
                 PanelSlider(
-                    title: "Чувствительность вверх",
+                    title: L10n.t("Чувствительность вверх", "Upstroke sensitivity"),
                     valueText: mm(setting(for: .upstroke)),
                     range: 0.0...dsusMax,
                     step: step,
@@ -165,7 +165,7 @@ struct TriggerView: View {
                     .padding(.vertical, 2)
 
                 PanelSlider(
-                    title: "Порог сканирования",
+                    title: L10n.t("Порог сканирования", "Scan threshold"),
                     valueText: "\(model.scanThresholdPercent)%",
                     range: 0...Double(PersistedState.maxScanThresholdPercent),
                     step: 1,
@@ -175,30 +175,30 @@ struct TriggerView: View {
                     ),
                     disabled: model.isFlashing
                 )
-                Text("Скрывает нажатия ниже порога на схеме и в бейдже. Только отображение — на клавиатуру не записывается.")
+                Text(L10n.t("Скрывает нажатия ниже порога на схеме и в бейдже. Только отображение — на клавиатуру не записывается.", "Hides presses below the threshold on the map and badge. Display only — not written to the keyboard."))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(alignment: .center, spacing: 8) {
-                    Text("Значения точек и пары RDT/Last Win хранятся в приложении и записываются на клавиатуру.")
+                    Text(L10n.t("Значения точек и пары RDT/Last Win хранятся в приложении и записываются на клавиатуру.", "Key point values and RDT/Last Win pairs are stored in the app and written to the keyboard."))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button("Сбросить клавишу") {
+                    Button(L10n.t("Сбросить клавишу", "Reset key")) {
                         model.resetTriggerKey()
                     }
                     .buttonStyle(DeerGlassButtonStyle())
                     .controlSize(.small)
                     .disabled(model.isFlashing)
-                    Button("Сбросить все") {
+                    Button(L10n.t("Сбросить все", "Reset all")) {
                         model.resetAllTriggerKeys()
                     }
                     .buttonStyle(DeerGlassButtonStyle())
                     .controlSize(.small)
                     .disabled(model.isFlashing)
-                    Button("Применить") {
+                    Button(L10n.t("Применить", "Apply")) {
                         model.applyKeyPoints()
                     }
                     .buttonStyle(DeerGlassButtonStyle(prominent: true))
@@ -219,7 +219,7 @@ struct TriggerView: View {
         VStack(alignment: .leading, spacing: 0) {
             featureRow(
                 title: "Rapid Trigger",
-                subtitle: "Сброс при подъёме и повторное срабатывание",
+                subtitle: L10n.t("Сброс при подъёме и повторное срабатывание", "Reset on release and re-trigger on press"),
                 isOn: Binding(
                     get: { model.rtEnabled },
                     set: { model.requestRapidTrigger($0) }
@@ -229,7 +229,7 @@ struct TriggerView: View {
             Divider().padding(.vertical, 8)
             featureRow(
                 title: "Release Dual-Trigger (DKS)",
-                subtitle: "Действие при нажатии и отдельное действие при отпускании клавиши",
+                subtitle: L10n.t("Действие при нажатии и отдельное действие при отпускании клавиши", "One action on press and a separate action on release"),
                 isOn: Binding(
                     get: { model.rdtEnabled },
                     set: { model.requestRDT($0) }
@@ -239,7 +239,7 @@ struct TriggerView: View {
             Divider().padding(.vertical, 8)
             featureRow(
                 title: "Last Win (SOCD)",
-                subtitle: "При одновременном нажатии пары клавиш приоритет у последней нажатой",
+                subtitle: L10n.t("При одновременном нажатии пары клавиш приоритет у последней нажатой", "When both keys of a pair are pressed, the last pressed one wins"),
                 isOn: Binding(
                     get: { model.lwEnabled },
                     set: { model.requestLastWin($0) }
@@ -285,7 +285,7 @@ struct TriggerView: View {
             Text(hint)
                 .font(.caption.weight(.semibold))
             Spacer(minLength: 4)
-            Text("Повторный клик по слоту отменит выбор")
+            Text(L10n.t("Повторный клик по слоту отменит выбор", "Click the slot again to cancel"))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -305,7 +305,7 @@ struct TriggerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Release Dual-Trigger (DKS)")
                         .font(.headline)
-                    Text("Группа — это клавиша нажатия и клавиша отпускания. Нажмите на слот, затем кликните клавишу на схеме выше. До 5 групп.")
+                    Text(L10n.t("Группа — это клавиша нажатия и клавиша отпускания. Нажмите на слот, затем кликните клавишу на схеме выше. До 5 групп.", "A group is a press key and a release key. Click a slot, then click a key on the map above. Up to 5 groups."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -314,7 +314,7 @@ struct TriggerView: View {
                 Button {
                     model.addRDTGroup()
                 } label: {
-                    Label("Добавить группу", systemImage: "plus")
+                    Label(L10n.t("Добавить группу", "Add group"), systemImage: "plus")
                 }
                 .buttonStyle(DeerGlassButtonStyle())
                 .controlSize(.small)
@@ -328,7 +328,7 @@ struct TriggerView: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 16)
                     slotButton(
-                        title: "Нажатие",
+                        title: L10n.t("Нажатие", "Press"),
                         slot: group.mainSlot,
                         target: .rdtMain(index)
                     )
@@ -336,7 +336,7 @@ struct TriggerView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
                     slotButton(
-                        title: "Отпускание",
+                        title: L10n.t("Отпускание", "Release"),
                         slot: group.triggerSlot,
                         target: .rdtTrigger(index)
                     )
@@ -351,7 +351,7 @@ struct TriggerView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-                    .help("Удалить группу \(index + 1)")
+                    .help(L10n.t("Удалить группу \(index + 1)", "Delete group \(index + 1)"))
                     .disabled(model.isFlashing)
                 }
             }
@@ -365,7 +365,7 @@ struct TriggerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Last Win (SOCD)")
                         .font(.headline)
-                    Text("Пара клавиш, между которыми побеждает последнее нажатие (например, A и D). Нажмите на слот, затем кликните клавишу на схеме выше. До 5 групп.")
+                    Text(L10n.t("Пара клавиш, между которыми побеждает последнее нажатие (например, A и D). Нажмите на слот, затем кликните клавишу на схеме выше. До 5 групп.", "A pair of keys where the last pressed one wins (for example A and D). Click a slot, then click a key on the map above. Up to 5 groups."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -374,7 +374,7 @@ struct TriggerView: View {
                 Button {
                     model.addLWGroup()
                 } label: {
-                    Label("Добавить группу", systemImage: "plus")
+                    Label(L10n.t("Добавить группу", "Add group"), systemImage: "plus")
                 }
                 .buttonStyle(DeerGlassButtonStyle())
                 .controlSize(.small)
@@ -388,7 +388,7 @@ struct TriggerView: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 16)
                     slotButton(
-                        title: "Клавиша 1",
+                        title: L10n.t("Клавиша 1", "Key 1"),
                         slot: group.firstSlot,
                         target: .lwFirst(index)
                     )
@@ -396,7 +396,7 @@ struct TriggerView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
                     slotButton(
-                        title: "Клавиша 2",
+                        title: L10n.t("Клавиша 2", "Key 2"),
                         slot: group.secondSlot,
                         target: .lwSecond(index)
                     )
@@ -411,7 +411,7 @@ struct TriggerView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-                    .help("Удалить группу \(index + 1)")
+                    .help(L10n.t("Удалить группу \(index + 1)", "Delete group \(index + 1)"))
                     .disabled(model.isFlashing)
                 }
             }
@@ -420,9 +420,9 @@ struct TriggerView: View {
 
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Заменять действие полностью")
+                    Text(L10n.t("Заменять действие полностью", "Replace full action"))
                         .font(.callout.weight(.medium))
-                    Text("Оба нажатия обрабатываются как обычно до упора — для более естественного ощущения.")
+                    Text(L10n.t("Оба нажатия обрабатываются как обычно до упора — для более естественного ощущения.", "Both presses are processed normally to the bottom — for a more natural feel."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -436,7 +436,7 @@ struct TriggerView: View {
                 .toggleStyle(.switch)
                 .tint(.deerAccent)
                 .controlSize(.small)
-                .accessibilityLabel("Заменять действие полностью")
+                .accessibilityLabel(L10n.t("Заменять действие полностью", "Replace full action"))
                 .disabled(model.isFlashing || model.busyCount > 0)
             }
         }
@@ -473,23 +473,23 @@ struct TriggerView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.isFlashing)
-        .help(armed ? "Кликните клавишу на схеме (повторный клик отменит выбор)" : "Нажмите, чтобы выбрать клавишу на схеме")
+        .help(armed ? L10n.t("Кликните клавишу на схеме (повторный клик отменит выбор)", "Click a key on the map (click the slot again to cancel)") : L10n.t("Нажмите, чтобы выбрать клавишу на схеме", "Click to pick a key on the map"))
         .accessibilityLabel("\(title): \(model.rtpKeyLabel(slot))")
-        .accessibilityValue(armed ? "Ожидает выбора клавиши" : "")
+        .accessibilityValue(armed ? L10n.t("Ожидает выбора клавиши", "Waiting for a key") : "")
     }
 
     // MARK: Selection presets
 
     private var presetRow: some View {
         HStack(spacing: 6) {
-            Text("Выбор:")
+            Text(L10n.t("Выбор:", "Select:"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             presetButton("WASD") { model.selectTriggerPresetWASD() }
-            presetButton("Все") { model.selectTriggerPresetAll() }
-            presetButton("Буквы") { model.selectTriggerPresetLetters() }
-            presetButton("Цифры") { model.selectTriggerPresetDigits() }
-            presetButton("Только основная") { model.clearTriggerSelection() }
+            presetButton(L10n.t("Все", "All")) { model.selectTriggerPresetAll() }
+            presetButton(L10n.t("Буквы", "Letters")) { model.selectTriggerPresetLetters() }
+            presetButton(L10n.t("Цифры", "Digits")) { model.selectTriggerPresetDigits() }
+            presetButton(L10n.t("Только основная", "Primary only")) { model.clearTriggerSelection() }
             Spacer(minLength: 0)
         }
     }

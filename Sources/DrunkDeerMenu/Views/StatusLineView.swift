@@ -8,7 +8,7 @@ struct StatusLineView: View {
             if model.busyCount > 0 {
                 ProgressView()
                     .controlSize(.small)
-                Text("Выполняется…")
+                Text(L10n.t("Выполняется…", "Working…"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if let status = model.status {
@@ -20,7 +20,7 @@ struct StatusLineView: View {
                     .truncationMode(.tail)
                     .help(status.text)
             } else {
-                Text("Готово")
+                Text(L10n.t("Готово", "Done"))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }

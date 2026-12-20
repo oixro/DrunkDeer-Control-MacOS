@@ -11,7 +11,7 @@ struct FlashOverlayView: View {
                 Image(systemName: "arrow.down.circle")
                     .font(.system(size: 40, weight: .regular))
                     .foregroundStyle(Color.deerAccent)
-                Text("Обновление прошивки")
+                Text(L10n.t("Обновление прошивки", "Firmware update"))
                     .font(.title3.bold())
                 Text(model.flashPhase)
                     .font(.callout)
@@ -22,7 +22,7 @@ struct FlashOverlayView: View {
                     .frame(width: 280)
                 Text("\(Int((model.flashProgress * 100).rounded()))%")
                     .font(.callout.monospacedDigit())
-                Text("Не отключайте клавиатуру и кабель")
+                Text(L10n.t("Не отключайте клавиатуру и кабель", "Do not disconnect the keyboard or cable"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

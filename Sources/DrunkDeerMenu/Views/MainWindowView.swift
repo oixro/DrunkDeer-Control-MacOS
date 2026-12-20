@@ -62,15 +62,15 @@ struct MainWindowView: View {
         }
         .ignoresSafeArea()
         .frame(minWidth: 860, minHeight: 620)
-        .alert("Обновить прошивку?", isPresented: $model.showFlashConfirm) {
-            Button("Отмена", role: .cancel) {}
-            Button("Обновить", role: .destructive) {
+        .alert(L10n.t("Обновить прошивку?", "Update firmware?"), isPresented: $model.showFlashConfirm) {
+            Button(L10n.t("Отмена", "Cancel"), role: .cancel) {}
+            Button(L10n.t("Обновить", "Update"), role: .destructive) {
                 model.startFirmwareFlash()
             }
         } message: {
             Text(currentDisplay == targetDisplay
-                 ? "Перепрошить версию \(targetDisplay) заново? Не отключайте клавиатуру и кабель около 2 минут."
-                 : "Версия \(currentDisplay) → \(targetDisplay). Не отключайте клавиатуру и кабель около 2 минут.")
+                 ? L10n.t("Перепрошить версию \(targetDisplay) заново? Не отключайте клавиатуру и кабель около 2 минут.", "Reflash version \(targetDisplay)? Do not disconnect the keyboard or cable for about 2 minutes.")
+                 : L10n.t("Версия \(currentDisplay) → \(targetDisplay). Не отключайте клавиатуру и кабель около 2 минут.", "Version \(currentDisplay) → \(targetDisplay). Do not disconnect the keyboard or cable for about 2 minutes."))
         }
     }
 

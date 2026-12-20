@@ -10,7 +10,7 @@ struct RemapView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Клавиши", "Переназначение клавиш на слоях Основной, Fn и Fn2.")
+            SectionHeader(L10n.t("Клавиши", "Keys"), L10n.t("Переназначение клавиш на слоях Основной, Fn и Fn2.", "Remap keys on the Base, Fn and Fn2 layers."))
 
             layerPicker
 
@@ -30,7 +30,7 @@ struct RemapView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     if hasOverride {
-                        PillLabel(text: "изменено", color: .deerAccent)
+                        PillLabel(text: L10n.t("изменено", "changed"), color: .deerAccent)
                     }
                     Spacer()
                 }
@@ -41,7 +41,7 @@ struct RemapView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 10) {
-                    Text("Новая клавиша")
+                    Text(L10n.t("Новая клавиша", "New key"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Menu {
@@ -50,15 +50,15 @@ struct RemapView: View {
                         }
                         Divider()
                         ForEach(RemapKeyCatalog.sections) { section in
-                            Section(section.title) {
+                            Section(L10n.catalog(section.title)) {
                                 ForEach(section.options) { option in
                                     Button {
                                         model.setRemapBinding(option.binding)
                                     } label: {
                                         if option.binding == model.effectiveRemapBinding(for: slot) {
-                                            Label(option.title, systemImage: "checkmark")
+                                            Label(L10n.catalog(option.title), systemImage: "checkmark")
                                         } else {
-                                            Text(option.title)
+                                            Text(L10n.catalog(option.title))
                                         }
                                     }
                                 }
@@ -86,22 +86,22 @@ struct RemapView: View {
                 }
 
                 HStack(alignment: .center, spacing: 10) {
-                    Text("При применении записываются все три слоя; заводские сочетания Fn2 сохраняются.")
+                    Text(L10n.t("При применении записываются все три слоя; заводские сочетания Fn2 сохраняются.", "Applying writes all three layers; factory Fn2 shortcuts are preserved."))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button("Сбросить слой") {
+                    Button(L10n.t("Сбросить слой", "Reset layer")) {
                         model.resetRemapLayer()
                     }
                     .buttonStyle(DeerGlassButtonStyle())
                     .disabled(model.overrides(for: layer).isEmpty || model.isFlashing)
-                    Button("Сбросить всё") {
+                    Button(L10n.t("Сбросить всё", "Reset all")) {
                         model.resetAllRemapLayers()
                     }
                     .buttonStyle(DeerGlassButtonStyle())
                     .disabled(model.remapOverrideCount == 0 || model.isFlashing)
-                    Button("Применить") {
+                    Button(L10n.t("Применить", "Apply")) {
                         model.applyRemap()
                     }
                     .buttonStyle(DeerGlassButtonStyle(prominent: true))
@@ -122,9 +122,9 @@ struct RemapView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Яркость нобом")
+                    Text(L10n.t("Яркость нобом", "Knob brightness"))
                         .font(.headline)
-                    Text("Поворотный энкодер (ноб): при удержании Fn вращение меняет яркость монитора вместо громкости. Приложение отправляет системе стандартную команду яркости — какой экран менять, решают система и ваши приложения.")
+                    Text(L10n.t("Поворотный энкодер (ноб): при удержании Fn вращение меняет яркость монитора вместо громкости. Приложение отправляет системе стандартную команду яркости — какой экран менять, решают система и ваши приложения.", "Rotary encoder (knob): while Fn is held, rotating it changes display brightness instead of volume. The app sends the standard system brightness command — the system and your apps decide which display to change."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -138,7 +138,7 @@ struct RemapView: View {
                 .toggleStyle(.switch)
                 .tint(.deerAccent)
                 .controlSize(.small)
-                .accessibilityLabel("Яркость нобом: Fn + вращение ноба")
+                .accessibilityLabel(L10n.t("Яркость нобом: Fn + вращение ноба", "Knob brightness: Fn + knob rotation"))
                 .disabled(model.isFlashing)
             }
 
@@ -148,35 +148,35 @@ struct RemapView: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.orange)
-                        Text("Нужно разрешение «Универсальный доступ»: без него нельзя перехватить громкость ноба.")
+                        Text(L10n.t("Нужно разрешение «Универсальный доступ»: без него нельзя перехватить громкость ноба.", "Accessibility permission is required to intercept the knob volume events."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 6)
-                        Button("Открыть настройки") {
+                        Button(L10n.t("Открыть настройки", "Open Settings")) {
                             model.openAccessibilitySettings()
                         }
                         .buttonStyle(DeerGlassButtonStyle())
                         .controlSize(.small)
-                        Button("Проверить снова") {
+                        Button(L10n.t("Проверить снова", "Check again")) {
                             model.retryKnobMonitor()
                         }
                         .buttonStyle(DeerGlassButtonStyle())
                         .controlSize(.small)
                     } else if model.isReady {
                         PillLabel(
-                            text: model.fnKeyHeld ? "Fn удерживается — ноб меняет яркость" : "Активно · зажмите Fn и вращайте ноб",
+                            text: model.fnKeyHeld ? L10n.t("Fn удерживается — ноб меняет яркость", "Fn is held — the knob changes brightness") : L10n.t("Активно · зажмите Fn и вращайте ноб", "Active · hold Fn and rotate the knob"),
                             color: model.fnKeyHeld ? .deerAccent : .secondary
                         )
                         Spacer(minLength: 0)
                     } else {
-                        Text("Подключите DrunkDeer A75 — модификатор включится автоматически.")
+                        Text(L10n.t("Подключите DrunkDeer A75 — модификатор включится автоматически.", "Connect DrunkDeer A75 — the modifier will activate automatically."))
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                         Spacer(minLength: 0)
                     }
                 } else {
-                    Text("Выключено: ноб всегда меняет громкость.")
+                    Text(L10n.t("Выключено: ноб всегда меняет громкость.", "Disabled: the knob always changes volume."))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                     Spacer(minLength: 0)
@@ -189,11 +189,11 @@ struct RemapView: View {
     private var layerExplanation: String {
         switch layer {
         case .base:
-            return "Основной слой: обычные действия клавиш. Клавиши Fn и Fn2 — служебные и не переназначаются."
+            return L10n.t("Основной слой: обычные действия клавиш. Клавиши Fn и Fn2 — служебные и не переназначаются.", "Base layer: normal key actions. Fn and Fn2 are service keys and cannot be remapped.")
         case .fn1:
-            return "Слой Fn: назначение срабатывает при удержании Fn + выбранная клавиша. «Не назначено» — на этом слое клавиша ничего не делает."
+            return L10n.t("Слой Fn: назначение срабатывает при удержании Fn + выбранная клавиша. «Не назначено» — на этом слое клавиша ничего не делает.", "Fn layer: the assignment triggers while holding Fn + the selected key. “Not assigned” means the key does nothing on this layer.")
         case .fn2:
-            return "Слой Fn2: назначение срабатывает при удержании Fn2 + выбранная клавиша. Сочетания Fn2 + Esc / W / M зарезервированы прошивкой (сброс и смена режима ОС) и защищены."
+            return L10n.t("Слой Fn2: назначение срабатывает при удержании Fn2 + выбранная клавиша. Сочетания Fn2 + Esc / W / M зарезервированы прошивкой (сброс и смена режима ОС) и защищены.", "Fn2 layer: the assignment triggers while holding Fn2 + the selected key. Fn2 + Esc / W / M are reserved by the firmware (reset and OS mode switch) and protected.")
         }
     }
 
@@ -207,7 +207,7 @@ struct RemapView: View {
                         model.selectRemapLayer(candidate)
                     } label: {
                         HStack(spacing: 7) {
-                            Text(candidate.title)
+                            Text(L10n.catalog(candidate.title))
                                 .font(.system(size: 13, weight: selected ? .semibold : .medium))
                             if candidate == .fn2 {
                                 Image(systemName: "light.max")
@@ -236,8 +236,8 @@ struct RemapView: View {
                         in: Capsule()
                     )
                     .disabled(model.isFlashing)
-                    .accessibilityLabel("Слой \(candidate.title)")
-                    .accessibilityValue(count > 0 ? "Изменено клавиш: \(count)" : "Без изменений")
+                    .accessibilityLabel(L10n.t("Слой \(L10n.catalog(candidate.title))", "Layer \(L10n.catalog(candidate.title))"))
+                    .accessibilityValue(count > 0 ? L10n.t("Изменено клавиш: \(count)", "Changed keys: \(count)") : L10n.t("Без изменений", "No changes"))
                 }
                 Spacer(minLength: 0)
                 Text(layerSummary)
@@ -250,9 +250,9 @@ struct RemapView: View {
 
     private var layerSummary: String {
         switch layer {
-        case .base: return "Базовые действия клавиш"
-        case .fn1: return "Удержание Fn"
-        case .fn2: return "Удержание Fn2"
+        case .base: return L10n.t("Базовые действия клавиш", "Base key actions")
+        case .fn1: return L10n.t("Удержание Fn", "While Fn is held")
+        case .fn2: return L10n.t("Удержание Fn2", "While Fn2 is held")
         }
     }
 }

@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import DrunkDeerKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
@@ -10,11 +11,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     var statusItem: NSStatusItem?
     private var lastPopoverClose = Date.distantPast
     private var cancellables = Set<AnyCancellable>()
+    private var launchAppearanceOverride = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
         if model.showStatusItem { setupStatusItem() }
         setupWindow()
+        applyTheme(model.theme)
         setupPopover()
         bindAppearanceSettings()
         model.refreshLaunchAtLoginStatus()
@@ -31,8 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             model.selectTab(tab)
         }
         if args.contains("--light") {
+            launchAppearanceOverride = true
             window.appearance = NSAppearance(named: .aqua)
         } else if args.contains("--dark") {
+            launchAppearanceOverride = true
             window.appearance = NSAppearance(named: .darkAqua)
         }
         if CommandLine.arguments.contains("--popover") {
@@ -51,35 +56,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         let appMenu = NSMenu(title: "DrunkDeer Menu")
         appItem.submenu = appMenu
 
-        let openItem = NSMenuItem(title: "Открыть DrunkDeer Menu", action: #selector(openFromMenu), keyEquivalent: "0")
+        let openItem = NSMenuItem(title: L10n.t("Открыть DrunkDeer Menu", "Open DrunkDeer Menu"), action: #selector(openFromMenu), keyEquivalent: "0")
         openItem.target = self
         appMenu.addItem(openItem)
         appMenu.addItem(.separator())
 
-        let aboutItem = NSMenuItem(title: "О DrunkDeer Menu", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: L10n.t("О DrunkDeer Menu", "About DrunkDeer Menu"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         aboutItem.target = NSApp
         appMenu.addItem(aboutItem)
         appMenu.addItem(.separator())
 
-        let hideItem = NSMenuItem(title: "Скрыть DrunkDeer Menu", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideItem = NSMenuItem(title: L10n.t("Скрыть DrunkDeer Menu", "Hide DrunkDeer Menu"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         hideItem.target = NSApp
         appMenu.addItem(hideItem)
 
-        let quitItem = NSMenuItem(title: "Завершить DrunkDeer Menu", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L10n.t("Завершить DrunkDeer Menu", "Quit DrunkDeer Menu"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.target = NSApp
         appMenu.addItem(quitItem)
 
         let windowItem = NSMenuItem()
         mainMenu.addItem(windowItem)
-        let windowMenu = NSMenu(title: "Окно")
+        let windowMenu = NSMenu(title: L10n.t("Окно", "Window"))
         windowItem.submenu = windowMenu
-        let closeItem = NSMenuItem(title: "Закрыть окно", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let closeItem = NSMenuItem(title: L10n.t("Закрыть окно", "Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         closeItem.target = nil
         windowMenu.addItem(closeItem)
-        let minimizeItem = NSMenuItem(title: "Свернуть", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        let minimizeItem = NSMenuItem(title: L10n.t("Свернуть", "Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         minimizeItem.target = nil
         windowMenu.addItem(minimizeItem)
-        let zoomItem = NSMenuItem(title: "Масштабировать", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        let zoomItem = NSMenuItem(title: L10n.t("Масштабировать", "Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         zoomItem.target = nil
         windowMenu.addItem(zoomItem)
         NSApp.windowsMenu = windowMenu
@@ -124,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if model.isFlashing {
-            model.showStatus("Дождитесь завершения прошивки", .error, autoClear: false)
+            model.showStatus(L10n.t("Дождитесь завершения прошивки", "Wait for the firmware update to finish"), .error, autoClear: false)
             return false
         }
         return true
@@ -184,6 +189,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
                 Task { @MainActor in self?.applyStatusItemIcon() }
             }
             .store(in: &cancellables)
+        model.$theme
+            .dropFirst()
+            .sink { [weak self] theme in
+                Task { @MainActor in self?.applyTheme(theme) }
+            }
+            .store(in: &cancellables)
+        model.$language
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.setupMainMenu() }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func applyTheme(_ theme: AppTheme) {
+        switch theme {
+        case .system:
+            NSApp.appearance = nil
+        case .light:
+            NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark:
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+        if !launchAppearanceOverride {
+            window?.appearance = nil
+        }
     }
 
     private func applyDockVisibility(_ show: Bool) {
@@ -228,11 +259,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            let open = NSMenuItem(title: "Открыть приложение", action: #selector(openFromMenu), keyEquivalent: "")
+            let open = NSMenuItem(title: L10n.t("Открыть приложение", "Open app"), action: #selector(openFromMenu), keyEquivalent: "")
             open.target = self
             menu.addItem(open)
             menu.addItem(.separator())
-            let quit = NSMenuItem(title: "Завершить", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+            let quit = NSMenuItem(title: L10n.t("Завершить", "Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
             quit.target = NSApp
             menu.addItem(quit)
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)

@@ -27,6 +27,8 @@ import Testing
         #expect(state.showStatusItem == true)
         #expect(state.statusItemIcon == "keyboard")
         #expect(state.needsReapply == false)
+        #expect(state.language == .ru)
+        #expect(state.theme == .system)
     }
 
     @Test func saveLoadRoundTrip() throws {
@@ -50,6 +52,8 @@ import Testing
             state.showStatusItem = true
             state.statusItemIcon = "sparkles"
             state.needsReapply = true
+            state.language = .en
+            state.theme = .dark
 
             try store.save(state)
             let loaded = StateStore(directory: dir).load()
@@ -192,7 +196,7 @@ import Testing
             var object = try #require(
                 JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
             )
-            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID"] {
+            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme"] {
                 object.removeValue(forKey: key)
             }
             try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -208,6 +212,8 @@ import Testing
             #expect(result.state.profiles[0].name == "Профиль 1")
             #expect(result.state.activeProfileID == result.state.profiles[0].id)
             #expect(result.state.profiles[0].id == PersistedState.defaultProfileID)
+            #expect(result.state.language == .ru)
+            #expect(result.state.theme == .system)
         }
     }
 

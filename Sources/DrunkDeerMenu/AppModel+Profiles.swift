@@ -4,12 +4,13 @@ import DrunkDeerKit
 @MainActor
 extension AppModel {
     var activeProfileName: String {
-        profiles.first { $0.id == activeProfileID }?.name ?? "Профиль"
+        let stored = profiles.first { $0.id == activeProfileID }?.name ?? L10n.t("Профиль", "Profile")
+        return L10n.profileName(stored)
     }
 
     func uniqueProfileName(base: String) -> String {
         let trimmed = base.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallback = trimmed.isEmpty ? "Профиль" : trimmed
+        let fallback = trimmed.isEmpty ? L10n.t("Профиль", "Profile") : trimmed
         if !profiles.contains(where: { $0.name == fallback }) { return fallback }
         var number = 2
         while profiles.contains(where: { $0.name == "\(fallback) \(number)" }) {
@@ -46,7 +47,7 @@ extension AppModel {
         applyProfileToLive(target)
         persist()
         showStatus(
-            "Профиль «\(target.name)» выбран — нажмите «Применить» на вкладке, чтобы записать его в клавиатуру",
+            L10n.t("Профиль «\(L10n.profileName(target.name))» выбран — нажмите «Применить» на вкладке, чтобы записать его в клавиатуру", "Profile “\(L10n.profileName(target.name))” selected — press Apply on a tab to write it to the keyboard"),
             .info,
             autoClear: false
         )
@@ -55,19 +56,19 @@ extension AppModel {
 
     func createProfile() {
         persist()
-        let name = uniqueProfileName(base: "Профиль \(profiles.count + 1)")
+        let name = uniqueProfileName(base: L10n.t("Профиль \(profiles.count + 1)", "Profile \(profiles.count + 1)"))
         let id = UUID()
         let snapshot = makeProfileSnapshot(id: id, name: name)
         profiles.append(snapshot)
         activeProfileID = id
         persist()
-        showStatus("Создан профиль «\(name)»", .success)
+        showStatus(L10n.t("Создан профиль «\(name)»", "Profile “\(name)” created"), .success)
     }
 
     func duplicateProfile(_ id: UUID) {
         persist()
         guard let source = profiles.first(where: { $0.id == id }) else { return }
-        let name = uniqueProfileName(base: "\(source.name) — копия")
+        let name = uniqueProfileName(base: L10n.t("\(L10n.profileName(source.name)) — копия", "\(L10n.profileName(source.name)) — copy"))
         var copy = source
         copy.id = UUID()
         copy.name = name
@@ -75,7 +76,7 @@ extension AppModel {
         activeProfileID = copy.id
         applyProfileToLive(copy)
         persist()
-        showStatus("Профиль скопирован: «\(name)»", .success)
+        showStatus(L10n.t("Профиль скопирован: «\(name)»", "Profile copied: “\(name)”"), .success)
         if isReady && !isFlashing { scheduleLightingPush() }
     }
 
@@ -83,12 +84,12 @@ extension AppModel {
         let name = String(rawName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
         guard !name.isEmpty, let index = profiles.firstIndex(where: { $0.id == id }) else { return }
         if profiles.contains(where: { $0.id != id && $0.name == name }) {
-            showStatus("Профиль с именем «\(name)» уже существует", .error)
+            showStatus(L10n.t("Профиль с именем «\(name)» уже существует", "A profile named “\(name)” already exists"), .error)
             return
         }
         profiles[index].name = name
         persist()
-        showStatus("Профиль переименован в «\(name)»", .success)
+        showStatus(L10n.t("Профиль переименован в «\(name)»", "Profile renamed to “\(name)”"), .success)
     }
 
     func deleteProfile(_ id: UUID) {
@@ -105,7 +106,7 @@ extension AppModel {
         } else {
             persist()
         }
-        showStatus("Профиль удалён", .success)
+        showStatus(L10n.t("Профиль удалён", "Profile deleted"), .success)
     }
 
     /// Encodes a profile as pretty JSON for export (NSSavePanel). Current live fields are synced.
@@ -123,7 +124,7 @@ extension AppModel {
         do {
             let decoded = try JSONDecoder().decode(ConfigurationProfile.self, from: data)
             let baseName = decoded.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let name = uniqueProfileName(base: baseName.isEmpty ? "Импортированный профиль" : baseName)
+            let name = uniqueProfileName(base: baseName.isEmpty ? L10n.t("Импортированный профиль", "Imported profile") : baseName)
             var imported = decoded
             imported.id = UUID()
             imported.name = name
@@ -147,11 +148,11 @@ extension AppModel {
             activeProfileID = normalized.id
             applyProfileToLive(normalized)
             persist()
-            showStatus("Профиль «\(normalized.name)» импортирован", .success)
+            showStatus(L10n.t("Профиль «\(normalized.name)» импортирован", "Profile “\(normalized.name)” imported"), .success)
             if isReady && !isFlashing { scheduleLightingPush() }
             return true
         } catch {
-            showStatus("Не удалось импортировать профиль: \(error.localizedDescription)", .error, autoClear: false)
+            showStatus(L10n.t("Не удалось импортировать профиль: \(error.localizedDescription)", "Failed to import profile: \(error.localizedDescription)"), .error, autoClear: false)
             return false
         }
     }

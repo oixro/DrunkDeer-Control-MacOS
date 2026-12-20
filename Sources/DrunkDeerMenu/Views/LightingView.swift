@@ -48,7 +48,7 @@ struct LightingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Подсветка", "Эффект, цвет, яркость и скорость. Изменения применяются сразу.")
+            SectionHeader(L10n.t("Подсветка", "Lighting"), L10n.t("Эффект, цвет, яркость и скорость. Изменения применяются сразу.", "Effect, colour, brightness and speed. Changes apply immediately."))
 
             HStack(alignment: .top, spacing: 16) {
                 effectGrid
@@ -67,7 +67,7 @@ struct LightingView: View {
 
     private var effectGrid: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Эффект")
+            Text(L10n.t("Эффект", "Effect"))
                 .font(.headline)
             LazyVGrid(columns: gridColumns, spacing: 8) {
                 ForEach(visibleEffects) { effect in
@@ -83,7 +83,7 @@ struct LightingView: View {
                 set: { model.showHiddenLightingEffects = $0 }
             )) {
                 if hiddenEffects.isEmpty {
-                    Text("Скрытых пресетов нет. Нажмите значок перечёркнутого глаза на пресете, чтобы убрать его сюда.")
+                    Text(L10n.t("Скрытых пресетов нет. Нажмите значок перечёркнутого глаза на пресете, чтобы убрать его сюда.", "No hidden presets. Click the crossed-out eye on a preset to move it here."))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -100,7 +100,7 @@ struct LightingView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "eye.slash")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("Скрытое")
+                    Text(L10n.t("Скрытое", "Hidden"))
                         .font(.callout.weight(.semibold))
                     if !hiddenEffects.isEmpty {
                         Text("\(hiddenEffects.count)")
@@ -126,7 +126,7 @@ struct LightingView: View {
                 model.updateLighting(effect: effect.code)
             } label: {
                 HStack(spacing: 6) {
-                    Text(effect.title)
+                    Text(L10n.catalog(effect.title))
                         .font(.callout.weight(selected ? .semibold : .regular))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -144,7 +144,7 @@ struct LightingView: View {
             }
             .buttonStyle(.plain)
             .disabled(model.isFlashing)
-            .accessibilityLabel(Text(effect.title))
+            .accessibilityLabel(Text(L10n.catalog(effect.title)))
             .accessibilityAddTraits(selected ? .isSelected : [])
 
             if effect.code != 0 {
@@ -158,8 +158,8 @@ struct LightingView: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(selected ? Color.black.opacity(0.65) : Color.secondary.opacity(0.75))
-                .help("Скрыть пресет «\(effect.title)»")
-                .accessibilityLabel(Text("Скрыть пресет \(effect.title)"))
+                .help(L10n.t("Скрыть пресет «\(L10n.catalog(effect.title))»", "Hide preset “\(L10n.catalog(effect.title))”"))
+                .accessibilityLabel(Text(L10n.t("Скрыть пресет \(L10n.catalog(effect.title))", "Hide preset \(L10n.catalog(effect.title))")))
                 .disabled(model.isFlashing)
             } else {
                 Color.clear.frame(width: 8, height: 32)
@@ -179,7 +179,7 @@ struct LightingView: View {
                 model.updateLighting(effect: effect.code)
             } label: {
                 HStack(spacing: 6) {
-                    Text(effect.title)
+                    Text(L10n.catalog(effect.title))
                         .font(.callout.weight(selected ? .semibold : .regular))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -197,7 +197,7 @@ struct LightingView: View {
             }
             .buttonStyle(.plain)
             .disabled(model.isFlashing)
-            .accessibilityLabel(Text(effect.title))
+            .accessibilityLabel(Text(L10n.catalog(effect.title)))
             .accessibilityAddTraits(selected ? .isSelected : [])
 
             Button {
@@ -210,8 +210,8 @@ struct LightingView: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(selected ? Color.black.opacity(0.65) : Color.secondary)
-            .help("Вернуть пресет «\(effect.title)»")
-            .accessibilityLabel(Text("Вернуть пресет \(effect.title)"))
+            .help(L10n.t("Вернуть пресет «\(L10n.catalog(effect.title))»", "Restore preset “\(L10n.catalog(effect.title))”"))
+            .accessibilityLabel(Text(L10n.t("Вернуть пресет \(L10n.catalog(effect.title))", "Restore preset \(L10n.catalog(effect.title))")))
             .disabled(model.isFlashing)
         }
         .background(
@@ -227,16 +227,16 @@ struct LightingView: View {
 
     private var settingsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Настройки")
+            Text(L10n.t("Настройки", "Settings"))
                 .font(.headline)
 
             if isCustomLighting {
-                Text("Цвет каждой клавиши выбирается на схеме ниже. Цвета хранятся в приложении и отправляются на клавиатуру.")
+                Text(L10n.t("Цвет каждой клавиши выбирается на схеме ниже. Цвета хранятся в приложении и отправляются на клавиатуру.", "Each key’s colour is chosen on the map below. Colours are stored in the app and sent to the keyboard."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let effect = currentEffect, effect.supportsColor {
-                Text("Цвет")
+                Text(L10n.t("Цвет", "Colour"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 HStack(spacing: 9) {
@@ -265,19 +265,19 @@ struct LightingView: View {
                     }
                 }
             } else if model.lighting.effect != 0 {
-                Text("Цвет не настраивается")
+                Text(L10n.t("Цвет не настраивается", "Colour is not adjustable"))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
 
             if model.lighting.effect == 0 {
-                Text("Подсветка выключена")
+                Text(L10n.t("Подсветка выключена", "Lighting is off"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
 
             PanelSlider(
-                title: "Яркость",
+                title: L10n.t("Яркость", "Brightness"),
                 valueText: "\(model.lighting.brightness)",
                 range: 0...9,
                 step: 1,
@@ -292,7 +292,7 @@ struct LightingView: View {
             if model.lighting.effect != 0 {
                 if currentEffect?.supportsSpeed == true {
                     PanelSlider(
-                        title: "Скорость",
+                        title: L10n.t("Скорость", "Speed"),
                         valueText: "\(model.lighting.speed)",
                         range: 0...9,
                         step: 1,
@@ -303,13 +303,13 @@ struct LightingView: View {
                         disabled: model.isFlashing
                     )
                 } else {
-                    Text("Скорость не используется")
+                    Text(L10n.t("Скорость не используется", "Speed is not used"))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                 }
             }
 
-            Text("Диапазон яркости и скорости — 0…9, как в официальном драйвере.")
+            Text(L10n.t("Диапазон яркости и скорости — 0…9, как в официальном драйвере.", "Brightness and speed range — 0…9, as in the official driver."))
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -321,23 +321,23 @@ struct LightingView: View {
     private var customLightingCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Своя подсветка")
+                Text(L10n.t("Своя подсветка", "Custom lighting"))
                     .font(.headline)
                 if customSelection.isEmpty {
-                    Text("Кликните клавишу на схеме; ⌥ + клик — выбрать несколько")
+                    Text(L10n.t("Кликните клавишу на схеме; ⌥ + клик — выбрать несколько", "Click a key on the map; ⌥ + click to select several"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    PillLabel(text: "Выбрано клавиш: \(customSelection.count)", color: .deerAccent)
+                    PillLabel(text: L10n.t("Выбрано клавиш: \(customSelection.count)", "Keys selected: \(customSelection.count)"), color: .deerAccent)
                 }
                 Spacer(minLength: 8)
-                Button("Выбрать все") {
+                Button(L10n.t("Выбрать все", "Select all")) {
                     customSelection = Set(KeyboardLayout.flat.map(\.slot))
                 }
                 .buttonStyle(DeerGlassButtonStyle())
                 .controlSize(.small)
                 .disabled(model.isFlashing)
-                Button("Снять выбор") {
+                Button(L10n.t("Снять выбор", "Clear selection")) {
                     customSelection = []
                 }
                 .buttonStyle(DeerGlassButtonStyle())
@@ -365,7 +365,7 @@ struct LightingView: View {
                 .frame(maxWidth: .infinity)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Цвет выбранных клавиш")
+                    Text(L10n.t("Цвет выбранных клавиш", "Colour of selected keys"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -390,25 +390,25 @@ struct LightingView: View {
                             .labelsHidden()
                             .frame(width: 32)
                             .disabled(model.isFlashing || customSelection.isEmpty)
-                            .help("Выбрать произвольный цвет для выбранных клавиш")
+                            .help(L10n.t("Выбрать произвольный цвет для выбранных клавиш", "Pick a custom colour for selected keys"))
                             .onChange(of: editor.customColor) { _, newValue in
                                 guard !customSelection.isEmpty else { return }
                                 if let hex = hexString(from: newValue) {
                                     model.setCustomLightingColor(hex: hex, for: customSelection)
                                 }
                             }
-                        Text("Свой цвет")
+                        Text(L10n.t("Свой цвет", "Custom colour"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Button("Очистить цвет") {
+                    Button(L10n.t("Очистить цвет", "Clear colour")) {
                         model.clearCustomLightingColors(for: customSelection)
                     }
                     .buttonStyle(DeerGlassButtonStyle())
                     .controlSize(.small)
                     .disabled(model.isFlashing || customSelection.isEmpty)
                     Spacer(minLength: 0)
-                    Text("Цвета хранятся в приложении и сразу отправляются на клавиатуру.")
+                    Text(L10n.t("Цвета хранятся в приложении и сразу отправляются на клавиатуру.", "Colours are stored in the app and sent to the keyboard immediately."))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -421,7 +421,7 @@ struct LightingView: View {
 
     private func applyCustomColor(_ hex: String) {
         guard !customSelection.isEmpty else {
-            model.showStatus("Сначала выберите клавишу на схеме", .info)
+            model.showStatus(L10n.t("Сначала выберите клавишу на схеме", "Select a key on the map first"), .info)
             return
         }
         model.setCustomLightingColor(hex: hex, for: customSelection)
@@ -516,9 +516,9 @@ private struct CustomLightingMapView: View {
             .frame(width: width, height: height)
         }
         .buttonStyle(.plain)
-        .help(rgb == nil ? "\(key.label) — цвет не задан" : "\(key.label) — #\(colors[key.slot] ?? "")")
+        .help(rgb == nil ? L10n.t("\(key.label) — цвет не задан", "\(key.label) — no colour") : "\(key.label) — #\(colors[key.slot] ?? "")")
         .accessibilityLabel(Text(key.label))
-        .accessibilityValue(Text(colors[key.slot].map { "Цвет \($0)" } ?? "Цвет не задан"))
+        .accessibilityValue(Text(colors[key.slot].map { L10n.t("Цвет \($0)", "Colour \($0)") } ?? L10n.t("Цвет не задан", "No colour")))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
