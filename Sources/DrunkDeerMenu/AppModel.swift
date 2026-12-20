@@ -128,6 +128,7 @@ final class AppModel: ObservableObject {
     let firmwareService: FirmwareUpdateService
     let knobMonitor = KnobBrightnessMonitor()
     let audioTap = SystemAudioTap()
+    let equalizerPreview = EqualizerPreviewModel()
     private let store: StateStore
     private var statusClearTask: Task<Void, Never>?
     var lastAutoUpdateCheck: Date?

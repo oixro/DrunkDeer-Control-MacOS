@@ -40,6 +40,7 @@ extension AppModel {
             equalizerNonZeroSeen = false
             equalizerStartedAt = Date()
             equalizerLevels = Array(repeating: 0, count: EqualizerLayout.bandCount)
+            equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerLevels)
             cancelAnalogLighting()
             persist()
             scheduleLightingPush()
@@ -50,6 +51,7 @@ extension AppModel {
             equalizerError = nil
             equalizerSilentHint = false
             equalizerStartedAt = nil
+            equalizerPreview.colors = [:]
             persist()
             updateLiveTracking()
             scheduleLightingPush()
@@ -69,6 +71,8 @@ extension AppModel {
     func handleEqualizerLevels(_ levels: [Double]) {
         guard equalizerEnabled else { return }
         equalizerLevels = levels
+        // Drive the in-app keyboard preview from the same levels as the real lighting.
+        equalizerPreview.colors = EqualizerLayout.colors(levels: levels)
         if levels.contains(where: { $0 > 0.01 }) {
             equalizerNonZeroSeen = true
             if equalizerSilentHint { equalizerSilentHint = false }

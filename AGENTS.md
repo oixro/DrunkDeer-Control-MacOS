@@ -185,3 +185,18 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   конец прошивки перезапускают tap (`restartEqualizerTapIfNeeded`); при выходе
   `restoreLightingBeforeTermination` останавливает tap и возвращает сохранённый эффект.
   Аналоговая подсветка неактивна при включённом эквалайзере (`isAnalogPressLightingSelected`).
+
+## Превью эквалайзера в приложении (v1.0.13)
+
+- `EqualizerPreviewView` (`Views/EqualizerPreviewView.swift`) — клавиатурная схема (та же
+  геометрия, что у `CustomLightingMapView`: 6 рядов, ширины в единицах 16, зазор 4), где клавиши
+  закрашены цветами `EqualizerLayout.colors(levels:)`. В карточке «Эквалайзер под музыку» показывается
+  всегда: при `equalizerEnabled` — живое превью (`live: true`, цвета из `EqualizerPreviewModel`),
+  при выключенном — статичный пример `EqualizerLayout.exampleLevels` (12 значений 0…1).
+- `EqualizerPreviewModel` (`ObservableObject`, `@Published var colors: [Int: String]`) — отдельный
+  лёгкий объект в `AppModel.equalizerPreview`, чтобы обновления на ~30 Гц перерисовывали только
+  превью, а не всё окно. `AppModel.handleEqualizerLevels` пишет в него цвета из тех же уровней,
+  что уходят на клавиатуру; при включении сбрасывается в тёмный кадр, при выключении — `[:]`.
+- `EqualizerLayout.exampleLevels` — фиксированный пример [0.85, 0.55, 0.7, 0.35, 0.95, 0.6,
+  0.45, 0.8, 0.5, 0.65, 0.4, 0.75]; тест `exampleLevelsLightEveryBand` проверяет, что светятся все
+  12 полос.

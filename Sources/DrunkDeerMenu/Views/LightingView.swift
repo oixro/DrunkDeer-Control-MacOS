@@ -558,6 +558,20 @@ struct LightingView: View {
                     Spacer(minLength: 0)
                 }
             }
+
+            HStack(spacing: 6) {
+                Text(L10n.t("Превью на клавиатуре", "Keyboard preview"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                PillLabel(
+                    text: model.equalizerEnabled
+                        ? L10n.t("В реальном времени", "Live")
+                        : L10n.t("Пример", "Example"),
+                    color: model.equalizerEnabled ? .deerAccent : .secondary
+                )
+                Spacer(minLength: 0)
+            }
+            EqualizerPreviewView(preview: model.equalizerPreview, live: model.equalizerEnabled, height: 140)
         }
         .deerCard(padding: 14, cornerRadius: 20)
     }

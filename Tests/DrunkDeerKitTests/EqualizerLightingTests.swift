@@ -64,6 +64,15 @@ import Testing
         #expect(nanOnly.values.allSatisfy { $0 == "000000" })
     }
 
+    @Test func exampleLevelsLightEveryBand() {
+        #expect(EqualizerLayout.exampleLevels.count == EqualizerLayout.bandCount)
+        #expect(EqualizerLayout.exampleLevels.allSatisfy { $0 > 0 && $0 < 1 })
+        let colors = EqualizerLayout.colors(levels: EqualizerLayout.exampleLevels)
+        for band in EqualizerLayout.bandSlots {
+            #expect(band.contains { colors[$0] != "000000" })
+        }
+    }
+
     @Test func spectrumMapsFrequenciesToLogBands() {
         let spectrum = EqualizerSpectrum(bandCount: 12, sampleRate: 48000, fftSize: 2048)
         #expect(spectrum.bandIndex(forFrequency: 20) == 0)

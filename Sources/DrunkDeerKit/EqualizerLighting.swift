@@ -7,6 +7,8 @@ import Foundation
 public enum EqualizerLayout {
     public static let bandCount = 12
     public static let unitWidth = 16.0
+    /// Illustrative band levels used by the in-app preview while the equalizer is off.
+    public static let exampleLevels: [Double] = [0.85, 0.55, 0.7, 0.35, 0.95, 0.6, 0.45, 0.8, 0.5, 0.65, 0.4, 0.75]
 
     private static let rowBySlot: [Int: Int] = {
         var map: [Int: Int] = [:]
