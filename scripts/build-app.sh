@@ -20,6 +20,11 @@ cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
     cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
+for icon in StatusBarIcon.png StatusBarIcon@2x.png StatusBarIcon@3x.png StatusBarIconFill.png StatusBarIconFill@2x.png StatusBarIconFill@3x.png; do
+    if [ -f "$ROOT/Resources/$icon" ]; then
+        cp "$ROOT/Resources/$icon" "$APP/Contents/Resources/$icon"
+    fi
+done
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 codesign --force --deep --sign - "$APP" >/dev/null
 plutil -lint "$APP/Contents/Info.plist" >/dev/null

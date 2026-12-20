@@ -81,6 +81,8 @@ enum L10n {
         "Символы": "Symbols",
         "Модификаторы": "Modifiers",
         // Status-bar icon names
+        "Иконка приложения · залитая": "App icon · filled",
+        "Иконка приложения": "App icon",
         "Клавиатура": "Keyboard",
         "Клавиатура · залитая": "Keyboard · filled",
         "Лампочка": "Lightbulb",

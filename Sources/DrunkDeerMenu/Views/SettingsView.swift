@@ -183,9 +183,21 @@ struct SettingsView: View {
                             model.setStatusItemIcon(option.id)
                         } label: {
                             VStack(spacing: 5) {
-                                Image(systemName: option.symbol)
-                                    .font(.system(size: 18, weight: .medium))
-                                    .frame(height: 22)
+                                Group {
+                                    if (option.id == StatusBarIconCatalog.appIconSymbol
+                                        || option.id == StatusBarIconCatalog.appIconFillSymbol),
+                                       let image = StatusBarIconImage.image(for: option.id) {
+                                        Image(nsImage: image)
+                                            .renderingMode(.template)
+                                            .resizable()
+                                            .interpolation(.high)
+                                            .frame(width: 20, height: 20)
+                                    } else {
+                                        Image(systemName: option.symbol)
+                                            .font(.system(size: 18, weight: .medium))
+                                    }
+                                }
+                                .frame(height: 22)
                                 Text(L10n.catalog(option.title))
                                     .font(.system(size: 10, weight: selected ? .semibold : .regular))
                                     .lineLimit(1)

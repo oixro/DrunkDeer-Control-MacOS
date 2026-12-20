@@ -64,3 +64,14 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
 - Тема применяется в `AppDelegate.applyTheme` через `NSApp.appearance` (`nil` для системной,
   `.aqua`/`.darkAqua` для светлой/тёмной); окно/попавер/меню следуют ей сразу.
 - При добавлении новых строк интерфейса сразу добавлять обе локализации (ru/en).
+
+## Иконка в строке меню (v1.0.7)
+
+- В `StatusBarIconCatalog` добавлены template-варианты иконки приложения: `app-icon.fill`
+  («Иконка приложения · залитая», по умолчанию) и `app-icon` («Иконка приложения», контурная).
+  Это монохромные alpha-mask PNG (`Resources/StatusBarIcon*.png` и `StatusBarIconFill*.png`,
+  1x/2x/3x, генерируются `swift scripts/make-status-icon.swift`), которые система перекрашивает
+  как SF Symbols; в `AppDelegate.applyStatusItemIcon` они ставятся с `isTemplate = true`.
+- `scripts/build-app.sh` копирует все шесть PNG в `Contents/Resources`.
+- При добавлении новых иконок строки меню сохранять монохромный template-стиль (залитый или
+  контурный), а не цветную иконку.

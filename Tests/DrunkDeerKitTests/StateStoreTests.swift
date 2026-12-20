@@ -25,7 +25,7 @@ import Testing
         #expect(state.autoCheckFirmware == true)
         #expect(state.showDockIcon == true)
         #expect(state.showStatusItem == true)
-        #expect(state.statusItemIcon == "keyboard")
+        #expect(state.statusItemIcon == "app-icon.fill")
         #expect(state.needsReapply == false)
         #expect(state.language == .ru)
         #expect(state.theme == .system)
@@ -97,7 +97,7 @@ import Testing
             #expect(result.state.autoCheckFirmware == true)
             #expect(result.state.showDockIcon == true)
             #expect(result.state.showStatusItem == true)
-            #expect(result.state.statusItemIcon == "keyboard")
+            #expect(result.state.statusItemIcon == "app-icon.fill")
         }
     }
 
@@ -151,7 +151,7 @@ import Testing
         let appearance = state.normalized()
         #expect(appearance.showDockIcon == false)
         #expect(appearance.showStatusItem == true)
-        #expect(appearance.statusItemIcon == "keyboard")
+        #expect(appearance.statusItemIcon == "app-icon.fill")
     }
 
     @Test func statusBarIconCatalogIsUniqueAndDefaultsToKeyboard() {
@@ -159,10 +159,15 @@ import Testing
         #expect(options.count >= 6)
         #expect(Set(options.map(\.id)).count == options.count)
         #expect(Set(options.map(\.title)).count == options.count)
+        #expect(StatusBarIconCatalog.isValid("app-icon"))
+        #expect(StatusBarIconCatalog.isValid("app-icon.fill"))
+        #expect(StatusBarIconCatalog.options.first?.id == "app-icon.fill")
+        #expect(StatusBarIconCatalog.options[1].id == "app-icon")
+        #expect(StatusBarIconCatalog.defaultSymbol == "app-icon.fill")
         #expect(StatusBarIconCatalog.isValid("keyboard"))
         #expect(StatusBarIconCatalog.isValid("sparkles"))
         #expect(!StatusBarIconCatalog.isValid("keyboard.badge.ellipsis"))
-        #expect(StatusBarIconCatalog.normalized("bogus") == "keyboard")
+        #expect(StatusBarIconCatalog.normalized("bogus") == "app-icon.fill")
         #expect(StatusBarIconCatalog.normalized("bolt.fill") == "bolt.fill")
     }
 

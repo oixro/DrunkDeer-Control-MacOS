@@ -239,9 +239,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
 
     private func applyStatusItemIcon() {
         guard let button = statusItem?.button else { return }
-        let image = NSImage(systemSymbolName: model.statusItemIcon, accessibilityDescription: "DrunkDeer Menu")
-        image?.isTemplate = true
-        button.image = image
+        if let image = StatusBarIconImage.image(for: model.statusItemIcon) {
+            button.image = image
+        } else {
+            let fallback = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "DrunkDeer Menu")
+            fallback?.isTemplate = true
+            button.image = fallback
+        }
     }
 
     private func applyStatusItemVisibility(_ show: Bool) {
