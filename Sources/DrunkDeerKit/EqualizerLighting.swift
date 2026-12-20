@@ -7,8 +7,6 @@ import Foundation
 public enum EqualizerLayout {
     public static let bandCount = 12
     public static let unitWidth = 16.0
-    /// Illustrative band levels used by the in-app preview while the equalizer is off.
-    public static let exampleLevels: [Double] = [0.85, 0.55, 0.7, 0.35, 0.95, 0.6, 0.45, 0.8, 0.5, 0.65, 0.4, 0.75]
 
     private static let rowBySlot: [Int: Int] = {
         var map: [Int: Int] = [:]
@@ -49,6 +47,21 @@ public enum EqualizerLayout {
                 .map(\.slot)
         }
     }()
+
+    /// Animated demo levels (0…1) for the in-app preview while the equalizer is off and no music
+    /// is playing: smooth travelling waves with a periodic pulse, deterministic for `time` (s).
+    public static func demoLevels(at time: Double) -> [Double] {
+        (0..<bandCount).map { band in
+            let b = Double(band)
+            let wave = sin(time * 1.7 - b * 0.55)
+            let fast = sin(time * 4.3 + b * 1.3)
+            let slow = sin(time * 0.9 + b * 0.35)
+            let pulse = pow(max(0, sin(time * 2.6 + b * 0.12)), 3) * 0.18
+            let tilt = 1.0 - (b / Double(max(1, bandCount - 1))) * 0.3
+            let raw = (0.42 + 0.26 * wave + 0.16 * fast + 0.12 * slow + pulse) * tilt
+            return min(0.95, max(0.05, raw))
+        }
+    }
 
     /// Per-key colours (slot → RRGGBB) for the given band levels (0…1). A bar lights complete
     /// keys from the bottom with the green→red vertical gradient; the next key above the fill

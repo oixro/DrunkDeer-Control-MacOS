@@ -211,3 +211,27 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
 - В развёрнутом виде превью показывается независимо от тумблера эквалайзера: при включённом —
   живое (`live: true`), при выключенном — статичный пример (`exampleLevels`), чтобы пользователь
   видел, как это будет выглядеть, до включения.
+
+## Живое превью при выключенном эквалайзере и демо-анимация (v1.0.15)
+
+- Превью больше не статично при выключенном эквалайзере: аудио-анализ (`SystemAudioTap`)
+  запускается, когда `equalizerEnabled || equalizerPreviewExpanded` (`syncEqualizerPreviewAudio`),
+  и при выключенном эквалайзере работает в режиме «только превью» — уровни обновляют
+  `EqualizerPreviewModel.colors`, но кадры на клавиатуру не отправляются.
+- `handleEqualizerLevels`: при `equalizerEnabled` — как раньше (live-уровни → превью и клавиатура);
+  при выключенном и развёрнутом превью — при наличии сигнала (`levels > 0.01`) обновляет превью
+  и продлевает `equalizerPreviewLiveUntil` (+0.6 с), в тишине colours не трогает.
+- Демо-анимация: `updateEqualizerPreviewAnimation` запускает `Task` (~30 Гц, поколение
+  `equalizerPreviewGeneration`) при `equalizerPreviewExpanded && !equalizerEnabled`; пока live-сигнала
+  нет, цвета берутся из `EqualizerLayout.demoLevels(at:)` (детерминированные бегущие волны с
+  пульсом, 0.05…0.95, все 12 полос). При появлении музыки live-цвета из `handleEqualizerLevels`
+  перекрывают демо; после 0.6 с тишины демо возобновляется.
+- Tap больше не привязан к подключению клавиатуры: `deviceClosed`/старт прошивки его не
+  останавливают (останавливается только при сворачивании превью и выключенном эквалайзере или
+  при выходе из приложения). `setEqualizerPreviewExpanded` вызывает `syncEqualizerPreviewAudio`.
+- UI: биндинг раскрытия вызывает `setEqualizerPreviewExpanded`; `EqualizerPreviewView` всегда
+  рисует `preview.colors`. Метка превью: «В реальном времени» / «Live», пока эквалайзер включён
+  или идёт живой звук (`equalizerPreviewLive`), и «Демо» / «Demo» в тишине при выключенном
+  эквалайзере. `equalizerPreviewLive` (`@Published`) выставляется в `handleEqualizerLevels`
+  (сигнал → true) и в цикле демо-анимации (по `equalizerPreviewLiveUntil`), сбрасывается при
+  выключении/сворачивании.

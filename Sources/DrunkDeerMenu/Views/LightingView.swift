@@ -561,9 +561,13 @@ struct LightingView: View {
 
             DisclosureGroup(isExpanded: Binding(
                 get: { model.equalizerPreviewExpanded },
-                set: { model.equalizerPreviewExpanded = $0 }
+                set: { model.setEqualizerPreviewExpanded($0) }
             )) {
-                EqualizerPreviewView(preview: model.equalizerPreview, live: model.equalizerEnabled, height: 140)
+                EqualizerPreviewView(
+                    preview: model.equalizerPreview,
+                    live: model.equalizerEnabled || model.equalizerPreviewLive,
+                    height: 140
+                )
                     .padding(.top, 6)
             } label: {
                 HStack(spacing: 6) {
@@ -572,10 +576,10 @@ struct LightingView: View {
                     Text(L10n.t("Превью на клавиатуре", "Keyboard preview"))
                         .font(.callout.weight(.semibold))
                     PillLabel(
-                        text: model.equalizerEnabled
+                        text: (model.equalizerEnabled || model.equalizerPreviewLive)
                             ? L10n.t("В реальном времени", "Live")
-                            : L10n.t("Пример", "Example"),
-                        color: model.equalizerEnabled ? .deerAccent : .secondary
+                            : L10n.t("Демо", "Demo"),
+                        color: (model.equalizerEnabled || model.equalizerPreviewLive) ? .deerAccent : .secondary
                     )
                     Spacer(minLength: 0)
                 }

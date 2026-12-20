@@ -64,10 +64,16 @@ import Testing
         #expect(nanOnly.values.allSatisfy { $0 == "000000" })
     }
 
-    @Test func exampleLevelsLightEveryBand() {
-        #expect(EqualizerLayout.exampleLevels.count == EqualizerLayout.bandCount)
-        #expect(EqualizerLayout.exampleLevels.allSatisfy { $0 > 0 && $0 < 1 })
-        let colors = EqualizerLayout.colors(levels: EqualizerLayout.exampleLevels)
+    @Test func demoLevelsAreAnimatedAndInRange() {
+        let start = EqualizerLayout.demoLevels(at: 0)
+        let later = EqualizerLayout.demoLevels(at: 0.7)
+        #expect(start.count == EqualizerLayout.bandCount)
+        #expect(start.allSatisfy { $0 >= 0.05 && $0 <= 0.95 })
+        #expect(later.allSatisfy { $0 >= 0.05 && $0 <= 0.95 })
+        // The demo actually moves over time.
+        #expect(zip(start, later).contains { abs($0 - $1) > 0.05 })
+        // Every band lights at least one key in the demo pattern.
+        let colors = EqualizerLayout.colors(levels: start)
         for band in EqualizerLayout.bandSlots {
             #expect(band.contains { colors[$0] != "000000" })
         }

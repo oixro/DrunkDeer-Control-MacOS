@@ -9,8 +9,9 @@ final class EqualizerPreviewModel: ObservableObject {
 }
 
 /// Read-only keyboard map showing how the music equalizer lights the keys: the same 12 band
-/// columns, green→red gradient and fractional top keys as the real keyboard. With `live` it
-/// mirrors the current band levels; otherwise it shows the fixed example pattern.
+/// columns, green→red gradient and fractional top keys as the real keyboard. The colours come
+/// from `EqualizerPreviewModel`: live band levels while the equalizer is on (or while music is
+/// playing with the preview-only analysis) and an animated demo pattern otherwise.
 struct EqualizerPreviewView: View {
     @ObservedObject var preview: EqualizerPreviewModel
     let live: Bool
@@ -19,7 +20,7 @@ struct EqualizerPreviewView: View {
     private let gap: CGFloat = 4
 
     private var displayedColors: [Int: String] {
-        live ? preview.colors : EqualizerLayout.colors(levels: EqualizerLayout.exampleLevels)
+        preview.colors
     }
 
     var body: some View {
@@ -42,7 +43,7 @@ struct EqualizerPreviewView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(live
             ? L10n.t("Превью эквалайзера на клавиатуре, в реальном времени", "Equalizer keyboard preview, live")
-            : L10n.t("Превью эквалайзера на клавиатуре, пример", "Equalizer keyboard preview, example")))
+            : L10n.t("Превью эквалайзера на клавиатуре, демо", "Equalizer keyboard preview, demo")))
     }
 
     private func rgb(for hex: String?) -> (r: Double, g: Double, b: Double)? {

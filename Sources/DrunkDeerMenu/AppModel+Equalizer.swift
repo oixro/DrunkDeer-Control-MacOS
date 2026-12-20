@@ -27,10 +27,7 @@ extension AppModel {
             do {
                 try audioTap.start()
             } catch {
-                equalizerError = L10n.t(
-                    "Не удалось включить эквалайзер: нет доступа к системному звуку. Разрешите приложению «Запись экрана и системного аудио» в Настройках → Конфиденциальность и безопасность.",
-                    "Could not start the equalizer: no access to system audio. Allow “Screen & System Audio Recording” for the app in System Settings → Privacy & Security."
-                )
+                equalizerError = Self.audioAccessError
                 showStatus(equalizerError ?? "", .error, autoClear: false)
                 return
             }
@@ -40,21 +37,88 @@ extension AppModel {
             equalizerNonZeroSeen = false
             equalizerStartedAt = Date()
             equalizerLevels = Array(repeating: 0, count: EqualizerLayout.bandCount)
-            equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerLevels)
+            equalizerPreviewLiveUntil = nil
+            equalizerPreviewLive = false
             cancelAnalogLighting()
             persist()
+            updateEqualizerPreviewAnimation()
+            equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerLevels)
             scheduleLightingPush()
         } else {
             equalizerEnabled = false
-            audioTap.stop()
             cancelEqualizerLighting()
             equalizerError = nil
             equalizerSilentHint = false
             equalizerStartedAt = nil
-            equalizerPreview.colors = [:]
+            equalizerPreviewLive = false
             persist()
             updateLiveTracking()
+            syncEqualizerPreviewAudio()
             scheduleLightingPush()
+        }
+    }
+
+    /// Expands/collapses the in-app keyboard preview. Expanding also starts the preview-only
+    /// audio analysis (when the equalizer is off) and the demo animation, so the preview always
+    /// shows what the equalizer will look like — with the current music or as an animated demo.
+    func setEqualizerPreviewExpanded(_ expanded: Bool) {
+        guard equalizerPreviewExpanded != expanded else { return }
+        equalizerPreviewExpanded = expanded
+        syncEqualizerPreviewAudio()
+    }
+
+    /// Keeps the audio tap and the preview demo animation in sync with the equalizer toggle and
+    /// the preview expansion: audio is captured while the equalizer is on or the preview is
+    /// expanded; the demo animation runs while the preview is expanded and the equalizer is off.
+    func syncEqualizerPreviewAudio() {
+        let needsAudio = equalizerEnabled || equalizerPreviewExpanded
+        if needsAudio {
+            if !audioTap.isRunning {
+                do {
+                    try audioTap.start()
+                    if equalizerEnabled { equalizerError = nil }
+                } catch {
+                    // Preview-only: the demo animation covers the lack of audio access.
+                    if equalizerEnabled { equalizerError = Self.audioAccessError }
+                }
+            }
+        } else {
+            audioTap.stop()
+            equalizerPreviewLiveUntil = nil
+            equalizerPreviewLive = false
+        }
+        updateEqualizerPreviewAnimation()
+    }
+
+    private func updateEqualizerPreviewAnimation() {
+        let shouldRun = equalizerPreviewExpanded && !equalizerEnabled
+        equalizerPreviewGeneration &+= 1
+        let generation = equalizerPreviewGeneration
+        equalizerPreviewTask?.cancel()
+        equalizerPreviewTask = nil
+        guard shouldRun else {
+            equalizerPreviewLive = false
+            return
+        }
+        let started = Date()
+        if !(equalizerPreviewLiveUntil.map { $0 > Date() } ?? false) {
+            equalizerPreview.colors = EqualizerLayout.colors(levels: EqualizerLayout.demoLevels(at: 0))
+        }
+        equalizerPreviewTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 33_000_000)
+                guard let self, !Task.isCancelled, self.equalizerPreviewGeneration == generation,
+                      self.equalizerPreviewExpanded, !self.equalizerEnabled else { break }
+                let live = self.equalizerPreviewLiveUntil.map { $0 > Date() } ?? false
+                if self.equalizerPreviewLive != live { self.equalizerPreviewLive = live }
+                if !live {
+                    let t = Date().timeIntervalSince(started)
+                    self.equalizerPreview.colors = EqualizerLayout.colors(levels: EqualizerLayout.demoLevels(at: t))
+                }
+            }
+            if let self, self.equalizerPreviewGeneration == generation {
+                self.equalizerPreviewTask = nil
+            }
         }
     }
 
@@ -69,19 +133,28 @@ extension AppModel {
 
     /// Called by the audio tap (~30 Hz) with the latest smoothed band levels.
     func handleEqualizerLevels(_ levels: [Double]) {
-        guard equalizerEnabled else { return }
+        guard equalizerEnabled || equalizerPreviewExpanded else { return }
+        let hasSignal = levels.contains { $0 > 0.01 }
         equalizerLevels = levels
-        // Drive the in-app keyboard preview from the same levels as the real lighting.
-        equalizerPreview.colors = EqualizerLayout.colors(levels: levels)
-        if levels.contains(where: { $0 > 0.01 }) {
-            equalizerNonZeroSeen = true
-            if equalizerSilentHint { equalizerSilentHint = false }
-        } else if !equalizerNonZeroSeen, !equalizerSilentHint, let started = equalizerStartedAt,
-                  Date().timeIntervalSince(started) > 5 {
-            // A tap without system-audio permission delivers exact zeros; show the hint once.
-            equalizerSilentHint = true
+        if equalizerEnabled {
+            // Drive the in-app keyboard preview from the same levels as the real lighting.
+            equalizerPreview.colors = EqualizerLayout.colors(levels: levels)
+            if hasSignal {
+                equalizerNonZeroSeen = true
+                if equalizerSilentHint { equalizerSilentHint = false }
+            } else if !equalizerNonZeroSeen, !equalizerSilentHint, let started = equalizerStartedAt,
+                      Date().timeIntervalSince(started) > 5 {
+                // A tap without system-audio permission delivers exact zeros; show the hint once.
+                equalizerSilentHint = true
+            }
+            scheduleEqualizerUpdate()
+        } else if hasSignal {
+            // Preview-only (equalizer off): follow real music while it plays; the demo animation
+            // takes over in silence.
+            equalizerPreviewLiveUntil = Date().addingTimeInterval(0.6)
+            if !equalizerPreviewLive { equalizerPreviewLive = true }
+            equalizerPreview.colors = EqualizerLayout.colors(levels: levels)
         }
-        scheduleEqualizerUpdate()
     }
 
     /// Called after every audio frame. Only marks the state dirty; the coalescing loop renders
@@ -120,18 +193,11 @@ extension AppModel {
         if equalizerDirty { scheduleEqualizerUpdate() }
     }
 
-    /// Restarts the audio tap after a reconnect or firmware flash when the equalizer is on.
-    func restartEqualizerTapIfNeeded() {
-        guard equalizerEnabled, isReady, !isFlashing, !audioTap.isRunning else { return }
-        do {
-            try audioTap.start()
-            equalizerError = nil
-        } catch {
-            equalizerError = L10n.t(
-                "Не удалось включить эквалайзер: нет доступа к системному звуку. Разрешите приложению «Запись экрана и системного аудио» в Настройках → Конфиденциальность и безопасность.",
-                "Could not start the equalizer: no access to system audio. Allow “Screen & System Audio Recording” for the app in System Settings → Privacy & Security."
-            )
-        }
+    private static var audioAccessError: String {
+        L10n.t(
+            "Не удалось включить эквалайзер: нет доступа к системному звуку. Разрешите приложению «Запись экрана и системного аудио» в Настройках → Конфиденциальность и безопасность.",
+            "Could not start the equalizer: no access to system audio. Allow “Screen & System Audio Recording” for the app in System Settings → Privacy & Security."
+        )
     }
 
     func openAudioCaptureSettings() {

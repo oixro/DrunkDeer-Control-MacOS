@@ -101,6 +101,9 @@ final class AppModel: ObservableObject {
     @Published var equalizerEnabled: Bool
     @Published var equalizerError: String?
     @Published var equalizerSilentHint = false
+    /// True while the preview (with the equalizer off) is following real audio; false when the
+    /// animated demo pattern is shown in silence. Drives the preview's Live/Demo label.
+    @Published var equalizerPreviewLive = false
     /// Whether the equalizer keyboard preview is expanded in the Lighting tab. Starts collapsed
     /// on every launch; the preview itself is available whether the equalizer is on or off.
     @Published var equalizerPreviewExpanded = false
@@ -159,6 +162,11 @@ final class AppModel: ObservableObject {
     var equalizerLevels: [Double] = Array(repeating: 0, count: EqualizerLayout.bandCount)
     var equalizerNonZeroSeen = false
     var equalizerStartedAt: Date?
+    /// While the equalizer is off and the preview is expanded, real audio keeps the preview live
+    /// until this moment; after that the demo animation takes over.
+    var equalizerPreviewLiveUntil: Date?
+    var equalizerPreviewTask: Task<Void, Never>?
+    var equalizerPreviewGeneration = 0
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
     var remapRevision = 0
@@ -485,7 +493,7 @@ final class AppModel: ObservableObject {
                 // does not report its current lighting in the identity response, so after a
                 // restart/reconnect the saved effect must be pushed explicitly).
                 scheduleLightingPush()
-                restartEqualizerTapIfNeeded()
+                syncEqualizerPreviewAudio()
                 if selectedTab == .firmware, firmware.phase != .checking {
                     Task { await self.checkFirmware() }
                 } else if autoCheckFirmware {
@@ -509,7 +517,7 @@ final class AppModel: ObservableObject {
         cancelLightingOSD(restore: false)
         cancelAnalogLighting()
         cancelEqualizerLighting()
-        audioTap.stop()
+        // Audio capture is tied to the equalizer / preview intent, not to the keyboard connection.
         let wasPermissionDenied: Bool
         if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }
         device = nil
