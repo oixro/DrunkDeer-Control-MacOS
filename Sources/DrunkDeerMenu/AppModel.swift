@@ -64,11 +64,15 @@ final class AppModel: ObservableObject {
     @Published var keySettings: [KeySetting]
     @Published var keyPointsDirty = false
     @Published var selectedTriggerSlot = 44
-    @Published var remapOverrides: [Int: UInt8]
+    @Published var remapOverrides: [Int: RemapBinding]
+    @Published var fn1Overrides: [Int: RemapBinding]
+    @Published var fn2Overrides: [Int: RemapBinding]
+    @Published var selectedRemapLayer: RemapLayer = .base
     @Published var selectedRemapSlot = 63
     @Published var remapDirty = false
     @Published var lighting: LightingState
     @Published var needsReapply: Bool
+    @Published var liveDepthPercent: [Double] = Array(repeating: 0, count: PersistedState.keyCount)
     @Published var firmware = FirmwareViewState()
     @Published var isFlashing = false
     @Published var flashProgress: Double = 0
@@ -85,6 +89,9 @@ final class AppModel: ObservableObject {
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
     var remapRevision = 0
+    private var windowActive = false
+    private var trackingWanted = false
+    private var trackingRaw = [UInt8](repeating: 0, count: PersistedState.keyCount)
 
     init(store: StateStore = StateStore()) {
         self.store = store
@@ -92,6 +99,8 @@ final class AppModel: ObservableObject {
         let loaded = loadResult.state
         self.keySettings = loaded.keySettings
         self.remapOverrides = loaded.remapOverrides
+        self.fn1Overrides = loaded.fn1Overrides
+        self.fn2Overrides = loaded.fn2Overrides
         self.lighting = loaded.lighting
         self.needsReapply = loaded.needsReapply
 
@@ -115,6 +124,10 @@ final class AppModel: ObservableObject {
             self.device = nil
             self.rtEnabled = false
             self.connection = .permissionDenied
+            self.updateLiveTracking()
+        }
+        hid.onKeyTrackingChunk = { [weak self] chunk in
+            self?.handleKeyTrackingChunk(chunk)
         }
         if loadResult.recoveredFromCorruption {
             self.status = StatusMessage(
@@ -193,8 +206,44 @@ final class AppModel: ObservableObject {
 
     func selectTab(_ tab: PanelTab) {
         selectedTab = tab
+        updateLiveTracking()
         if tab == .firmware, isReady, !isFlashing {
             Task { await self.checkFirmware() }
+        }
+    }
+
+    func setWindowActive(_ active: Bool) {
+        guard windowActive != active else { return }
+        windowActive = active
+        updateLiveTracking()
+    }
+
+    // MARK: Live key depths
+
+    func updateLiveTracking() {
+        let shouldTrack = isReady && selectedTab == .trigger && !isFlashing && windowActive
+        guard shouldTrack != trackingWanted else { return }
+        trackingWanted = shouldTrack
+        session.setKeyTrackingEnabled(shouldTrack)
+        if !shouldTrack { clearLiveDepths() }
+    }
+
+    private func handleKeyTrackingChunk(_ chunk: KeyTrackingChunk) {
+        guard isReady, let device, device.specs.isSupported else { return }
+        for (offset, raw) in chunk.rawDepths.enumerated() {
+            let slot = chunk.startSlot + offset
+            guard slot >= 0, slot < PersistedState.keyCount else { break }
+            trackingRaw[slot] = raw
+        }
+        guard chunk.chunkIndex == KeyTracking.lastChunkIndex else { return }
+        let next = trackingRaw.map { KeyTracking.fraction(raw: $0) * 100 }
+        if next != liveDepthPercent { liveDepthPercent = next }
+    }
+
+    private func clearLiveDepths() {
+        for index in trackingRaw.indices { trackingRaw[index] = 0 }
+        if liveDepthPercent.contains(where: { $0 != 0 }) {
+            liveDepthPercent = Array(repeating: 0, count: PersistedState.keyCount)
         }
     }
 
@@ -211,17 +260,20 @@ final class AppModel: ObservableObject {
             if specs.isSupported {
                 connection = .ready
                 showStatus("Клавиатура подключена", .success)
+                updateLiveTracking()
                 if selectedTab == .firmware, firmware.phase != .checking {
                     Task { await self.checkFirmware() }
                 }
             } else {
                 connection = .unsupported(specs.modelName)
+                updateLiveTracking()
                 showStatus("Модель \(specs.modelName) не поддерживается", .error, autoClear: false)
             }
         } catch {
             hid.closeCurrentDevice()
             connection = .searching
             device = nil
+            updateLiveTracking()
             showStatus("Клавиатура не ответила. Повторяю…", .error)
         }
     }
@@ -232,6 +284,7 @@ final class AppModel: ObservableObject {
         device = nil
         rtEnabled = false
         if !wasPermissionDenied { connection = .searching }
+        updateLiveTracking()
     }
 
     // MARK: Status
@@ -260,6 +313,8 @@ final class AppModel: ObservableObject {
         let state = PersistedState(
             keySettings: keySettings,
             remapOverrides: remapOverrides,
+            fn1Overrides: fn1Overrides,
+            fn2Overrides: fn2Overrides,
             lighting: lighting,
             needsReapply: needsReapply
         )

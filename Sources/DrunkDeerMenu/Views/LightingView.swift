@@ -4,15 +4,7 @@ import DrunkDeerKit
 struct LightingView: View {
     @EnvironmentObject var model: AppModel
 
-    private let palette: [Color] = [
-        Color(red: 1.0, green: 0.0, blue: 0.0),
-        Color(red: 0.0, green: 0.85, blue: 0.0),
-        Color(red: 0.0, green: 0.25, blue: 1.0),
-        Color(red: 1.0, green: 0.85, blue: 0.0),
-        Color(red: 1.0, green: 0.0, blue: 1.0),
-        Color(red: 0.0, green: 0.85, blue: 1.0),
-        Color.white,
-    ]
+    private var palette: [Color] { LightingPalette.colors }
 
     private var currentEffect: LightingEffect? {
         LightingCatalog.effect(code: model.lighting.effect)
@@ -168,6 +160,6 @@ struct LightingView: View {
     }
 
     private func colorName(_ index: Int) -> String {
-        ["Красный", "Зелёный", "Синий", "Жёлтый", "Пурпурный", "Голубой", "Белый"][index]
+        LightingPalette.name(index)
     }
 }

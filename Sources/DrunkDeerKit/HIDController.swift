@@ -83,6 +83,7 @@ public final class HIDController {
     public var onOpened: (@MainActor (HIDDeviceDescriptor) -> Void)?
     public var onClosed: (@MainActor () -> Void)?
     public var onPermissionDenied: (@MainActor () -> Void)?
+    public var onKeyTrackingChunk: (@MainActor (KeyTrackingChunk) -> Void)?
 
     public private(set) var isConnected = false
     public private(set) var isFlashing = false
@@ -97,6 +98,11 @@ public final class HIDController {
     private var pending: HIDPending?
     private var didRequestPermission = false
     private var permissionDeniedNotified = false
+    private var trackingWanted = false
+    private var trackingRunning = false
+    private var trackingOperationDepth = 0
+    private var trackingRearmTask: Task<Void, Never>?
+    private var trackingGeneration = 0
 
     public init(pollInterval: TimeInterval = 1.0) {
         self.pollInterval = pollInterval
@@ -233,6 +239,11 @@ public final class HIDController {
             self.pending = nil
             pending.continuation.resume(throwing: HIDError.disconnected)
         }
+        trackingGeneration &+= 1
+        trackingRearmTask?.cancel()
+        trackingRearmTask = nil
+        trackingRunning = false
+        trackingWanted = false
         let hadDevice = device != nil
         if let device {
             IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
@@ -254,9 +265,87 @@ public final class HIDController {
     fileprivate func handleInputReport(_ raw: [UInt8]) {
         var bytes = raw
         if bytes.first == Packets.reportID { bytes.removeFirst() }
+        if let chunk = KeyTracking.parse(bytes) {
+            handleKeyTrackingChunk(chunk)
+            return
+        }
         guard let pending, bytes.first == pending.expect else { return }
         self.pending = nil
         pending.continuation.resume(returning: bytes)
+    }
+
+    // MARK: Live key tracking
+
+    /// Starts/stops the live key-depth stream (`0xB6 03 01` / `0xB6 03 00`). The firmware emits
+    /// one 3-report cycle per enable, so each finished cycle re-arms the stream after ~20 ms.
+    public func setKeyTrackingEnabled(_ enabled: Bool) {
+        if enabled {
+            guard device != nil else { return }
+            trackingWanted = true
+            if trackingOperationDepth == 0 { startTrackingStream() }
+        } else {
+            guard trackingWanted || trackingRunning || trackingRearmTask != nil else { return }
+            trackingWanted = false
+            stopTrackingStream(sendStop: true)
+        }
+    }
+
+    /// Called by `DeviceSession` around every request so tracking re-arm packets or inbound
+    /// reports can never be mistaken for an ACK of an active configuration request.
+    func suspendKeyTracking() {
+        trackingOperationDepth += 1
+        if trackingOperationDepth == 1 { stopTrackingStream(sendStop: true) }
+    }
+
+    func resumeKeyTracking() {
+        trackingOperationDepth = max(0, trackingOperationDepth - 1)
+        if trackingOperationDepth == 0, trackingWanted, device != nil, !isFlashing {
+            startTrackingStream()
+        }
+    }
+
+    private func startTrackingStream() {
+        guard device != nil, !isFlashing, !trackingRunning else { return }
+        trackingGeneration &+= 1
+        do {
+            try rawSend(Packets.trackingStart())
+            trackingRunning = true
+        } catch {
+            trackingRunning = false
+        }
+    }
+
+    private func stopTrackingStream(sendStop: Bool) {
+        trackingGeneration &+= 1
+        trackingRearmTask?.cancel()
+        trackingRearmTask = nil
+        let wasRunning = trackingRunning
+        trackingRunning = false
+        if sendStop, wasRunning, device != nil {
+            try? rawSend(Packets.trackingStop())
+        }
+    }
+
+    private func handleKeyTrackingChunk(_ chunk: KeyTrackingChunk) {
+        guard trackingRunning else { return }
+        onKeyTrackingChunk?(chunk)
+        if chunk.chunkIndex == KeyTracking.lastChunkIndex {
+            scheduleTrackingRearm()
+        }
+    }
+
+    private func scheduleTrackingRearm() {
+        trackingRearmTask?.cancel()
+        let generation = trackingGeneration
+        trackingRearmTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            guard !Task.isCancelled, let self,
+                  self.trackingWanted, self.trackingRunning,
+                  self.trackingOperationDepth == 0,
+                  self.trackingGeneration == generation,
+                  self.device != nil, !self.isFlashing else { return }
+            try? self.rawSend(Packets.trackingStart())
+        }
     }
 
     // MARK: Requests

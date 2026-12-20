@@ -17,12 +17,21 @@ public struct LightingState: Codable, Equatable, Sendable {
     public var colorIndex: UInt8
     public var brightness: UInt8
     public var speed: UInt8
+    /// Effect restored by the popover's on/off switch; nil until the first non-zero effect is set.
+    public var lastActiveEffect: UInt8?
 
-    public init(effect: UInt8 = 0, colorIndex: UInt8 = 0, brightness: UInt8 = 5, speed: UInt8 = 5) {
+    public init(
+        effect: UInt8 = 0,
+        colorIndex: UInt8 = 0,
+        brightness: UInt8 = 5,
+        speed: UInt8 = 5,
+        lastActiveEffect: UInt8? = nil
+    ) {
         self.effect = effect
         self.colorIndex = colorIndex
         self.brightness = brightness
         self.speed = speed
+        self.lastActiveEffect = lastActiveEffect
     }
 }
 
@@ -32,20 +41,48 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public static let maxLevel: UInt8 = 9
 
     public var keySettings: [KeySetting]
-    public var remapOverrides: [Int: UInt8]
+    public var remapOverrides: [Int: RemapBinding]
+    public var fn1Overrides: [Int: RemapBinding]
+    public var fn2Overrides: [Int: RemapBinding]
     public var lighting: LightingState
     public var needsReapply: Bool
 
     public init(
         keySettings: [KeySetting],
-        remapOverrides: [Int: UInt8] = [:],
+        remapOverrides: [Int: RemapBinding] = [:],
+        fn1Overrides: [Int: RemapBinding] = [:],
+        fn2Overrides: [Int: RemapBinding] = [:],
         lighting: LightingState = LightingState(),
         needsReapply: Bool = false
     ) {
         self.keySettings = keySettings
         self.remapOverrides = remapOverrides
+        self.fn1Overrides = fn1Overrides
+        self.fn2Overrides = fn2Overrides
         self.lighting = lighting
         self.needsReapply = needsReapply
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case keySettings
+        case remapOverrides
+        case fn1Overrides
+        case fn2Overrides
+        case lighting
+        case needsReapply
+    }
+
+    /// Tolerant decoder: pre-Fn state files only have `remapOverrides` (plain HID usages) and
+    /// lighting without `lastActiveEffect`; those still load cleanly without triggering the
+    /// corruption fallback.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.keySettings = try container.decode([KeySetting].self, forKey: .keySettings)
+        self.remapOverrides = try container.decodeIfPresent([Int: RemapBinding].self, forKey: .remapOverrides) ?? [:]
+        self.fn1Overrides = try container.decodeIfPresent([Int: RemapBinding].self, forKey: .fn1Overrides) ?? [:]
+        self.fn2Overrides = try container.decodeIfPresent([Int: RemapBinding].self, forKey: .fn2Overrides) ?? [:]
+        self.lighting = try container.decode(LightingState.self, forKey: .lighting)
+        self.needsReapply = try container.decodeIfPresent(Bool.self, forKey: .needsReapply) ?? false
     }
 
     public static func `default`() -> PersistedState {
@@ -59,13 +96,28 @@ public struct PersistedState: Codable, Equatable, Sendable {
         }
         var copy = self
         copy.keySettings = keys
-        copy.remapOverrides = remapOverrides.filter { $0.key >= 0 && $0.key < Self.keyCount && $0.value != 0 }
-        copy.lighting = LightingState(
-            effect: lighting.effect,
-            colorIndex: min(lighting.colorIndex, Self.maxColorIndex),
-            brightness: min(lighting.brightness, Self.maxLevel),
-            speed: min(lighting.speed, Self.maxLevel)
-        )
+        copy.remapOverrides = Self.cleaned(remapOverrides, layer: .base)
+        copy.fn1Overrides = Self.cleaned(fn1Overrides, layer: .fn1)
+        copy.fn2Overrides = Self.cleaned(fn2Overrides, layer: .fn2)
+        var light = lighting
+        light.colorIndex = min(light.colorIndex, Self.maxColorIndex)
+        light.brightness = min(light.brightness, Self.maxLevel)
+        light.speed = min(light.speed, Self.maxLevel)
+        if let last = light.lastActiveEffect, last == 0 || !LightingCatalog.isValid(code: last) {
+            light.lastActiveEffect = nil
+        }
+        copy.lighting = light
         return copy
+    }
+
+    private static func cleaned(_ overrides: [Int: RemapBinding], layer: RemapLayer) -> [Int: RemapBinding] {
+        let defaults = RemapDefaults.bindings(for: layer)
+        var result: [Int: RemapBinding] = [:]
+        for (slot, binding) in overrides where slot >= 0 && slot < keyCount && defaults.indices.contains(slot) {
+            guard RemapDefaults.isEditable(layer: layer, slot: slot), !binding.isEmpty else { continue }
+            guard defaults[slot] != binding else { continue }
+            result[slot] = binding
+        }
+        return result
     }
 }

@@ -17,6 +17,8 @@ import Testing
         #expect(state.keySettings.first == KeySetting(actuationPoint: 2.0, downstroke: 0.2, upstroke: 0.2))
         #expect(state.lighting == LightingState(effect: 0, colorIndex: 0, brightness: 5, speed: 5))
         #expect(state.remapOverrides.isEmpty)
+        #expect(state.fn1Overrides.isEmpty)
+        #expect(state.fn2Overrides.isEmpty)
         #expect(state.needsReapply == false)
     }
 
@@ -25,14 +27,41 @@ import Testing
             let store = StateStore(directory: dir)
             var state = PersistedState.default()
             state.keySettings[44] = KeySetting(actuationPoint: 0.4, downstroke: 0.1, upstroke: 0.2)
-            state.remapOverrides = [63: 0x29]
-            state.lighting = LightingState(effect: 4, colorIndex: 2, brightness: 7, speed: 3)
-                state.needsReapply = true
+            state.remapOverrides = [63: .hid(0x29)]
+            state.fn1Overrides = [64: .hid(0x1E), 65: .media(0x93)]
+            state.fn2Overrides = [98: .lighting(7), 100: .mouse(0xB0)]
+            state.lighting = LightingState(effect: 4, colorIndex: 2, brightness: 7, speed: 3, lastActiveEffect: 4)
+            state.needsReapply = true
 
             try store.save(state)
             let loaded = StateStore(directory: dir).load()
             #expect(loaded == state)
             #expect(StateStore(directory: dir).loadResult().recoveredFromCorruption == false)
+        }
+    }
+
+    @Test func legacyStateWithoutFnLayersLoadsWithoutCorruptionFallback() throws {
+        try withTempDirectory { dir in
+            let store = StateStore(directory: dir)
+            var object = try #require(
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
+            )
+            object["remapOverrides"] = ["63": 0x29, "106": 226, "107": 227]
+            object.removeValue(forKey: "fn1Overrides")
+            object.removeValue(forKey: "fn2Overrides")
+            if var lighting = object["lighting"] as? [String: Any] {
+                lighting.removeValue(forKey: "lastActiveEffect")
+                object["lighting"] = lighting
+            }
+            try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: object).write(to: store.fileURL)
+
+            let result = store.loadResult()
+            #expect(result.recoveredFromCorruption == false)
+            #expect(result.state.remapOverrides == [63: .hid(0x29), 106: .hid(226), 107: .hid(227)])
+            #expect(result.state.fn1Overrides.isEmpty)
+            #expect(result.state.fn2Overrides.isEmpty)
+            #expect(result.state.lighting.lastActiveEffect == nil)
         }
     }
 
@@ -55,15 +84,21 @@ import Testing
     @Test func normalizedFixesKeyArrayAndDropsInvalidOverrides() {
         var state = PersistedState.default()
         state.keySettings = Array(state.keySettings.prefix(10))
-        state.remapOverrides = [200: 4, 300: 9, 63: 0x29]
-        state.lighting = LightingState(effect: 1, colorIndex: 9, brightness: 99, speed: 99)
+        state.remapOverrides = [200: .hid(4), 300: .hid(9), 63: .hid(0x29)]
+        state.fn1Overrides = [64: .hid(0x1E), 116: .hid(0x29)]
+        // 0 = Esc is protected on Fn2; 42's lighting(9) equals the Fn2 factory binding; 98 differs.
+        state.fn2Overrides = [0: .hid(0x29), 42: .lighting(9), 98: .media(0x90)]
+        state.lighting = LightingState(effect: 1, colorIndex: 9, brightness: 99, speed: 99, lastActiveEffect: 250)
 
         let normalized = state.normalized()
         #expect(normalized.keySettings.count == 126)
-        #expect(normalized.remapOverrides == [63: 0x29])
+        #expect(normalized.remapOverrides == [63: .hid(0x29)])
+        #expect(normalized.fn1Overrides == [64: .hid(0x1E)])
+        #expect(normalized.fn2Overrides == [98: .media(0x90)])
         #expect(normalized.lighting.colorIndex == 6)
         #expect(normalized.lighting.brightness == 9)
         #expect(normalized.lighting.speed == 9)
+        #expect(normalized.lighting.lastActiveEffect == nil)
     }
 
     @Test func saveCreatesParentDirectory() throws {

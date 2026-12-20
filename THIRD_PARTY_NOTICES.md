@@ -36,9 +36,10 @@ SOFTWARE.
 
 - DrunkDeer web driver at `https://drunkdeer-antler.com/` (Keyboard 2.0) and its official Keyboard
   1.0 driver at `https://drunkdeer-antler.com/drunk/index.html` with bundle
-  `drunk/js/index.QC8Mvgui.js`: packet builders, model identification, user-facing lighting
-  order/translations, the `0xF9` updater flow and the current updater archive URL were matched
-  against the publicly served site.
+  `drunk/js/index.QC8Mvgui.js`: packet builders, model identification, the A75 factory remap tables
+  (`ddeerA75KeyProfile`: Default / Fn / Fn2 layers, Fn2 lighting shortcuts), modifier-mask entry
+  encoding, user-facing lighting order/translations, the `0xF9` updater flow and the current
+  updater archive URL were matched against the publicly served site.
 - DrunkDeer firmware updater archive: resolved at runtime from the official `drunkdeer-antler.com`
   driver bundle (currently `DrunkdeerUpdaterV2.3.4.7z` on Shopify CDN) and downloaded fresh for each
   firmware check. Local firmware archives are not used and firmware binaries are not redistributed
@@ -52,6 +53,10 @@ SOFTWARE.
 
 ## Other community references
 
+- [3-141593/A75-Control-Lab](https://github.com/3-141593/A75-Control-Lab) (MIT): original-A75 live
+  key-tracking research (0–255 sensor byte range and 20-count display dead-band), captured remap
+  baseline cross-check and the protected Fn2 recovery shortcuts (Esc / W / M). No code or assets
+  were copied.
 - [mojobojo/drunkdeer-daemon](https://github.com/mojobojo/drunkdeer-daemon)
 - [2xxn/cli-drunkdeer](https://github.com/2xxn/cli-drunkdeer)
 - [l2-/DrunkDeerDriver](https://github.com/l2-/DrunkDeerDriver)

@@ -5,6 +5,29 @@ extension Color {
     static let deerAccent = Color(red: 0.949, green: 0.639, blue: 0.227)
 }
 
+/// The seven palette colours of the A75 lighting settings, shared by the Lighting tab and the
+/// status-bar popover quick controls.
+enum LightingPalette {
+    static let colors: [Color] = [
+        Color(red: 1.0, green: 0.0, blue: 0.0),
+        Color(red: 0.0, green: 0.85, blue: 0.0),
+        Color(red: 0.0, green: 0.25, blue: 1.0),
+        Color(red: 1.0, green: 0.85, blue: 0.0),
+        Color(red: 1.0, green: 0.0, blue: 1.0),
+        Color(red: 0.0, green: 0.85, blue: 1.0),
+        Color.white,
+    ]
+    static let names = ["Красный", "Зелёный", "Синий", "Жёлтый", "Пурпурный", "Голубой", "Белый"]
+
+    static func color(_ index: Int) -> Color {
+        colors.indices.contains(index) ? colors[index] : .clear
+    }
+
+    static func name(_ index: Int) -> String {
+        names.indices.contains(index) ? names[index] : "—"
+    }
+}
+
 extension View {
     /// macOS 26/27 Liquid Glass card used for every settings surface.
     func deerCard(padding: CGFloat = 16, cornerRadius: CGFloat = 22) -> some View {

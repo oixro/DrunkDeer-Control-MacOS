@@ -7,6 +7,8 @@ struct StatusPopoverView: View {
     let onRefresh: () -> Void
     let onOpenSettings: () -> Void
 
+    static let size = NSSize(width: 320, height: 424)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
@@ -29,7 +31,7 @@ struct StatusPopoverView: View {
             }
         }
         .padding(16)
-        .frame(width: 320, height: 336, alignment: .topLeading)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
         .background(Color.clear)
     }
 
@@ -75,19 +77,135 @@ struct StatusPopoverView: View {
         }
     }
 
+    @ViewBuilder
     private var dashboard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Сейчас на клавиатуре")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            DashboardRow(label: "Rapid Trigger", value: model.rtEnabled ? "Включён" : "Выключен", valueColor: model.rtEnabled ? .deerAccent : .secondary)
-            DashboardRow(label: "Точка срабатывания", value: triggerSummary)
-            DashboardRow(label: "Чувствительность", value: sensitivitySummary, valueColor: model.rtEnabled ? .primary : .secondary)
-            DashboardRow(label: "Подсветка", value: effectTitle)
-            DashboardRow(label: "Раскладка", value: remapSummary)
-            DashboardRow(label: "Прошивка", value: firmwareSummary)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Сейчас на клавиатуре")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                DashboardRow(label: "Rapid Trigger", value: model.rtEnabled ? "Включён" : "Выключен", valueColor: model.rtEnabled ? .deerAccent : .secondary)
+                DashboardRow(label: "Точка срабатывания", value: triggerSummary)
+                DashboardRow(label: "Чувствительность", value: sensitivitySummary, valueColor: model.rtEnabled ? .primary : .secondary)
+                DashboardRow(label: "Раскладка", value: remapSummary)
+                DashboardRow(label: "Прошивка", value: firmwareSummary)
+            }
+            .deerCard(padding: 12, cornerRadius: 18)
+
+            lightingControls
         }
-        .deerCard(padding: 12, cornerRadius: 18)
+    }
+
+    private var lightingControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Подсветка")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Toggle("", isOn: Binding(
+                    get: { model.lighting.effect != 0 },
+                    set: { model.setLightingEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(.deerAccent)
+                .accessibilityLabel("Подсветка")
+                .disabled(model.isFlashing)
+            }
+
+            HStack(spacing: 8) {
+                Text("Эффект")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Menu {
+                    ForEach(LightingCatalog.effects) { effect in
+                        Button {
+                            model.updateLighting(effect: effect.code)
+                        } label: {
+                            if effect.code == model.lighting.effect {
+                                Label(effect.title, systemImage: "checkmark")
+                            } else {
+                                Text(effect.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(currentEffectTitle)
+                            .font(.system(size: 11, weight: .medium))
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 8)
+                    .frame(height: 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.primary.opacity(0.07))
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(model.isFlashing)
+                .accessibilityLabel("Эффект подсветки")
+                .accessibilityValue(currentEffectTitle)
+            }
+
+            if let effect = currentEffect, effect.supportsColor {
+                HStack(spacing: 7) {
+                    Text("Цвет")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    ForEach(0..<7, id: \.self) { index in
+                        let selected = Int(model.lighting.colorIndex) == index
+                        Button {
+                            model.updateLighting(colorIndex: UInt8(index))
+                        } label: {
+                            Circle()
+                                .fill(LightingPalette.color(index))
+                                .frame(width: 16, height: 16)
+                                .overlay(
+                                    Circle()
+                                        .stroke(
+                                            Color.primary.opacity(selected ? 0.9 : 0.16),
+                                            lineWidth: selected ? 2 : 0.8
+                                        )
+                                        .padding(selected ? -2.5 : 0)
+                                )
+                                .shadow(color: selected ? Color.black.opacity(0.25) : .clear, radius: 3, y: 1)
+                                .frame(width: 22, height: 22)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(LightingPalette.name(index))
+                        .accessibilityLabel(LightingPalette.name(index))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .disabled(model.isFlashing)
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Text("Цвет")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(model.lighting.effect == 0
+                         ? "Подсветка выключена"
+                         : "Недоступен для эффекта «\(currentEffectTitle)»")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        .deerCard(padding: 11, cornerRadius: 16)
     }
 
     private var flashing: some View {
@@ -164,12 +282,17 @@ struct StatusPopoverView: View {
         return "↓ \(mm(setting.downstroke)) · ↑ \(mm(setting.upstroke))"
     }
 
-    private var effectTitle: String {
-        LightingCatalog.effect(code: model.lighting.effect)?.title ?? "—"
+    private var currentEffect: LightingEffect? {
+        LightingCatalog.effect(code: model.lighting.effect)
+    }
+
+    private var currentEffectTitle: String {
+        currentEffect?.title ?? "Выкл."
     }
 
     private var remapSummary: String {
-        model.remapOverrides.isEmpty ? "По умолчанию" : "Изменено клавиш: \(model.remapOverrides.count)"
+        let count = model.remapOverrideCount
+        return count == 0 ? "По умолчанию" : "Изменено клавиш: \(count)"
     }
 
     private var firmwareSummary: String {

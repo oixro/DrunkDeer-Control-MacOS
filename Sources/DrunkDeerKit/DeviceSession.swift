@@ -48,7 +48,14 @@ public final class DeviceSession {
     private func withDevice<T>(_ body: () async throws -> T) async throws -> T {
         await acquire()
         defer { release() }
+        hid.suspendKeyTracking()
+        defer { hid.resumeKeyTracking() }
         return try await body()
+    }
+
+    /// Live depth display is input-only; configuration writes temporarily suspend it.
+    public func setKeyTrackingEnabled(_ enabled: Bool) {
+        hid.setKeyTrackingEnabled(enabled)
     }
 
     private func freshSupported() async throws -> DeviceSpecs {
@@ -93,11 +100,20 @@ public final class DeviceSession {
         }
     }
 
-    public func applyRemap(baseMap: [UInt8], overrides: [Int: UInt8], rtEnabled: Bool) async throws {
+    public func applyRemap(
+        overrides: [Int: RemapBinding],
+        fn1Overrides: [Int: RemapBinding] = [:],
+        fn2Overrides: [Int: RemapBinding] = [:],
+        rtEnabled: Bool
+    ) async throws {
         try await withDevice {
             let fresh = try await freshSupported()
             let sequence = Packets.remapSequence(
-                baseMap: baseMap, overrides: overrides, rt: rtEnabled, device: fresh
+                baseOverrides: overrides,
+                fn1Overrides: fn1Overrides,
+                fn2Overrides: fn2Overrides,
+                rt: rtEnabled,
+                device: fresh
             )
             try hid.sendNoAck(sequence.preQuiesce)
             try? await Task.sleep(nanoseconds: 15_000_000)

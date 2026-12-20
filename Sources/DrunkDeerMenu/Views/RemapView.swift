@@ -4,17 +4,20 @@ import DrunkDeerKit
 struct RemapView: View {
     @EnvironmentObject var model: AppModel
 
+    private var layer: RemapLayer { model.selectedRemapLayer }
     private var slot: Int { model.selectedRemapSlot }
-    private var hasOverride: Bool { model.remapOverrides[model.selectedRemapSlot] != nil }
+    private var hasOverride: Bool { model.hasRemapOverride(for: slot) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Клавиши", "Переназначение базового слоя. Fn и Fn2 не переназначаются.")
+            SectionHeader("Клавиши", "Переназначение клавиш на слоях Основной, Fn и Fn2.")
+
+            layerPicker
 
             KeyboardMapView(
                 selectedSlot: model.selectedRemapSlot,
-                highlightedSlots: Set(model.remapOverrides.keys),
-                disabledSlots: [116, 117],
+                highlightedSlots: model.remapHighlightedSlots(for: layer),
+                disabledSlots: model.disabledRemapSlots(for: layer),
                 height: 164,
                 onSelect: { model.selectRemapSlot($0) }
             )
@@ -24,26 +27,39 @@ struct RemapView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(model.remapKeyLabel(for: slot)) → \(model.remapTitle(for: slot))")
                         .font(.title3.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     if hasOverride {
                         PillLabel(text: "изменено", color: .deerAccent)
                     }
                     Spacer()
                 }
 
+                Text(layerExplanation)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 HStack(spacing: 10) {
                     Text("Новая клавиша")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Menu {
-                        Button("По умолчанию") {
-                            model.setRemapUsage(nil)
+                        Button(model.remapDefaultOptionTitle(for: slot)) {
+                            model.setRemapBinding(nil)
                         }
                         Divider()
-                        ForEach(HIDKeyCatalog.sections) { section in
+                        ForEach(RemapKeyCatalog.sections) { section in
                             Section(section.title) {
-                                ForEach(section.keys) { option in
-                                    Button(option.title) {
-                                        model.setRemapUsage(option.usage)
+                                ForEach(section.options) { option in
+                                    Button {
+                                        model.setRemapBinding(option.binding)
+                                    } label: {
+                                        if option.binding == model.effectiveRemapBinding(for: slot) {
+                                            Label(option.title, systemImage: "checkmark")
+                                        } else {
+                                            Text(option.title)
+                                        }
                                     }
                                 }
                             }
@@ -70,16 +86,16 @@ struct RemapView: View {
                 }
 
                 HStack(alignment: .center, spacing: 10) {
-                    Text("При применении перезаписывается базовый слой; пользовательские назначения Fn-слоёв не сохраняются.")
+                    Text("При применении записываются все три слоя; заводские сочетания Fn2 сохраняются.")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button("Сбросить переназначения") {
-                        model.resetRemaps()
+                    Button("Сбросить слой") {
+                        model.resetRemapLayer()
                     }
                     .buttonStyle(DeerGlassButtonStyle())
-                    .disabled(model.remapOverrides.isEmpty || model.isFlashing)
+                    .disabled(model.overrides(for: layer).isEmpty || model.isFlashing)
                     Button("Применить") {
                         model.applyRemap()
                     }
@@ -93,5 +109,75 @@ struct RemapView: View {
         .padding(.top, 16)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private var layerExplanation: String {
+        switch layer {
+        case .base:
+            return "Основной слой: обычные действия клавиш. Клавиши Fn и Fn2 — служебные и не переназначаются."
+        case .fn1:
+            return "Слой Fn: назначение срабатывает при удержании Fn + выбранная клавиша. «Не назначено» — на этом слое клавиша ничего не делает."
+        case .fn2:
+            return "Слой Fn2: назначение срабатывает при удержании Fn2 + выбранная клавиша. Сочетания Fn2 + Esc / W / M зарезервированы прошивкой (сброс и смена режима ОС) и защищены."
+        }
+    }
+
+    private var layerPicker: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(RemapLayer.allCases) { candidate in
+                    let selected = layer == candidate
+                    let count = model.overrides(for: candidate).count
+                    Button {
+                        model.selectRemapLayer(candidate)
+                    } label: {
+                        HStack(spacing: 7) {
+                            Text(candidate.title)
+                                .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                            if candidate == .fn2 {
+                                Image(systemName: "light.max")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .opacity(0.75)
+                            }
+                            if count > 0 {
+                                Text("\(count)")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(
+                                        Capsule().fill(selected ? Color.black.opacity(0.16) : Color.deerAccent.opacity(0.24))
+                                    )
+                            }
+                        }
+                        .foregroundStyle(selected ? Color.black : Color.primary)
+                        .padding(.horizontal, 14)
+                        .frame(height: 32)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(
+                        (selected ? Glass.regular.tint(Color.deerAccent) : Glass.regular).interactive(),
+                        in: Capsule()
+                    )
+                    .disabled(model.isFlashing)
+                    .accessibilityLabel("Слой \(candidate.title)")
+                    .accessibilityValue(count > 0 ? "Изменено клавиш: \(count)" : "Без изменений")
+                }
+                Spacer(minLength: 0)
+                Text(layerSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.trailing, 4)
+            }
+        }
+    }
+
+    private var layerSummary: String {
+        switch layer {
+        case .base: return "Базовые действия клавиш"
+        case .fn1: return "Удержание Fn"
+        case .fn2: return "Удержание Fn2"
+        }
     }
 }

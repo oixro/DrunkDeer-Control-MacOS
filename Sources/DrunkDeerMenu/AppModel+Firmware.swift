@@ -60,6 +60,7 @@ extension AppModel {
         flashProgress = 0
         flashPhase = "Подготовка…"
         lightingDebounceTask?.cancel()
+        updateLiveTracking()
         Task { @MainActor [weak self] in
             await self?.runFirmwareFlash(evaluation: evaluation)
         }
@@ -86,7 +87,7 @@ extension AppModel {
             }
             needsReapply = true
             keyPointsDirty = true
-            if !remapOverrides.isEmpty { remapDirty = true }
+            if remapOverrideCount > 0 { remapDirty = true }
             rtEnabled = current.specs.rapidTrigger
             persist()
             flashProgress = 1.0
@@ -106,6 +107,7 @@ extension AppModel {
             firmware.errorMessage = "Прошивка не завершена. Переподключите клавиатуру и проверьте обновление снова."
         }
         isFlashing = false
+        updateLiveTracking()
         if succeeded, isReady {
             Task { await self.checkFirmware() }
         }

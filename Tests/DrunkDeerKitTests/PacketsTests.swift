@@ -14,6 +14,12 @@ private func allKeys(_ setting: KeySetting) -> [KeySetting] {
     Array(repeating: setting, count: 126)
 }
 
+private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
+    let packet = packets[slot / 9]
+    let offset = 6 + (slot % 9) * 6
+    return Array(packet[offset..<(offset + 6)])
+}
+
 @Suite struct PacketsTests {
     @Test func identityRequest() {
         let packet = Packets.identityRequest()
@@ -33,6 +39,14 @@ private func allKeys(_ setting: KeySetting) -> [KeySetting] {
         #expect(Packets.commonSwitch(SwitchState(lastWin: true))[10] == 0x01)
         #expect(Packets.commonSwitch(SwitchState(rdt: true))[10] == 0x02)
         #expect(Packets.commonSwitch(SwitchState())[10] == 0x00)
+    }
+
+    @Test func keyTrackingRequests() {
+        #expect(Array(Packets.trackingStart().prefix(4)) == [0xB6, 0x03, 0x01, 0x00])
+        #expect(Array(Packets.trackingStop().prefix(4)) == [0xB6, 0x03, 0x00, 0x00])
+        #expect(Packets.trackingStart().count == 63)
+        #expect(Packets.trackingStart().dropFirst(3).allSatisfy { $0 == 0 })
+        #expect(Packets.trackingStop().dropFirst(3).allSatisfy { $0 == 0 })
     }
 
     @Test func legacyKeyPoints() {
@@ -101,54 +115,96 @@ private func allKeys(_ setting: KeySetting) -> [KeySetting] {
         #expect(cs[11] == 1)  // RTMatch preserved
     }
 
-    @Test func remapPacketsStructure() {
-        let base = KeyboardLayout.defaultHidMap()
-        let packets = Packets.remapPackets(baseMap: base, overrides: [63: 0x29, 64: 0x05], group: 1)
+    @Test func baseRemapPacketsMatchOfficialFactoryTable() {
+        let packets = Packets.layerRemapPackets(layer: .base, overrides: [63: .hid(0x29), 64: .hid(0x05)])
         #expect(packets.count == 14)
         let p0 = packets[0]
         #expect(p0.count == 63)
         #expect(Array(p0.prefix(6)) == [0xA0, 0x02, 0x04, 0x01, 0x0E, 0x01])
-        for w in 0..<9 {
-            let r = 6 + w * 6
-            #expect(p0[r] == UInt8(w))
-            #expect(p0[r + 1] == 0xFC)
-            #expect(p0[r + 2] == 0)
-            #expect(p0[r + 3] == base[w])
-            #expect(p0[r + 4] == 0)
-            #expect(p0[r + 5] == 0)
-        }
         #expect(p0[60] == 0xA5)
         #expect(p0[61] == 0 && p0[62] == 0)
+        #expect(entry(packets, slot: 0) == [0, 0xFC, 0, 0x29, 0, 0])   // Esc
+        #expect(entry(packets, slot: 1) == [0, 0, 0, 0, 0, 0])        // hidden slot stays empty
+        #expect(entry(packets, slot: 2) == [2, 0xFC, 0, 0x3A, 0, 0])   // F1
+        #expect(entry(packets, slot: 14) == [14, 0xFC, 0, 0x4C, 0, 0]) // Del
+        #expect(entry(packets, slot: 15) == [0, 0, 0, 0, 0, 0])
+        #expect(entry(packets, slot: 36) == [36, 0xFC, 0, 0x4A, 0, 0]) // Home
+        #expect(entry(packets, slot: 56) == [56, 0xFC, 0, 0, 0, 0])    // official explicit FC-00 slot
+        #expect(entry(packets, slot: 57) == [57, 0xFC, 0, 0x4B, 0, 0]) // PgUp
+        #expect(entry(packets, slot: 63) == [63, 0xFC, 0, 0x29, 0, 0]) // Caps -> Esc
+        #expect(entry(packets, slot: 64) == [64, 0xFC, 0, 0x05, 0, 0]) // A -> B
+        #expect(entry(packets, slot: 65) == [65, 0xFC, 0, 0x16, 0, 0]) // S default
+        #expect(entry(packets, slot: 84) == [84, 0xFC, 0x02, 0, 0, 0]) // LShift mask
+        #expect(entry(packets, slot: 97) == [97, 0xFC, 0x20, 0, 0, 0]) // RShift mask
+        #expect(entry(packets, slot: 105) == [105, 0xFC, 0x01, 0, 0, 0]) // LCtrl mask
+        #expect(entry(packets, slot: 106) == [106, 0xFC, 0, 0xE3, 0, 0]) // LWin plain usage
+        #expect(entry(packets, slot: 107) == [107, 0xFC, 0x04, 0, 0, 0]) // LAlt mask
+        #expect(entry(packets, slot: 115) == [115, 0xFC, 0x40, 0, 0, 0]) // RAlt mask
+        #expect(entry(packets, slot: 116) == [116, 0xFF, 0, 0, 0, 0])   // Fn special entry
+        #expect(entry(packets, slot: 117) == [117, 0xFE, 0, 0, 0, 0])   // Fn2 special entry
+    }
 
-        let p7 = packets[7] // slots 63...71
-        #expect(p7[3] == 8)
-        #expect(Array(p7[6..<12]) == [63, 0xFC, 0, 0x29, 0, 0])
-        #expect(Array(p7[12..<18]) == [64, 0xFC, 0, 0x05, 0, 0])
-        #expect(Array(p7[18..<24]) == [65, 0xFC, 0, base[65], 0, 0])
+    @Test func fnLayersKeepFactoryDefaultsAndEncodeFunctionKinds() {
+        let fn1 = Packets.layerRemapPackets(layer: .fn1, overrides: [
+            64: .media(0x90),   // Volume +
+            65: .lighting(7),   // Speed +
+            66: .hid(0x29),     // Esc
+        ])
+        #expect(fn1.count == 14)
+        #expect(fn1.allSatisfy { $0[5] == 2 && $0[60] == 0xA5 })
+        #expect(entry(fn1, slot: 63) == [0, 0, 0, 0, 0, 0])
+        #expect(entry(fn1, slot: 64) == [64, 0x90, 0, 0, 0, 0])       // media: command-only
+        #expect(entry(fn1, slot: 65) == [65, 0xFB, 0x07, 0, 0, 0])    // lighting: FB + code
+        #expect(entry(fn1, slot: 66) == [66, 0xFC, 0, 0x29, 0, 0])    // plain HID
+        #expect(entry(fn1, slot: 67) == [0, 0, 0, 0, 0, 0])
 
-        let packet8 = packets[8]
-        #expect(packet8[3] == 9)
-        #expect(Array(packet8[6..<12]) == [72, 0xFC, 0, base[72], 0, 0])
-        #expect(Array(packet8[42..<48]) == [78, 0xFC, 0, base[78], 0, 0])
+        // Default Fn2 layer carries the five factory lighting shortcuts.
+        let fn2Defaults = Packets.layerRemapPackets(layer: .fn2, overrides: [:])
+        #expect(fn2Defaults.allSatisfy { $0[5] == 3 })
+        #expect(entry(fn2Defaults, slot: 42) == [42, 0xFB, 0x09, 0, 0, 0])
+        #expect(entry(fn2Defaults, slot: 98) == [98, 0xFB, 0x04, 0, 0, 0])
+        #expect(entry(fn2Defaults, slot: 119) == [119, 0xFB, 0x02, 0, 0, 0])
+        #expect(entry(fn2Defaults, slot: 120) == [120, 0xFB, 0x05, 0, 0, 0])
+        #expect(entry(fn2Defaults, slot: 121) == [121, 0xFB, 0x01, 0, 0, 0])
+        #expect(entry(fn2Defaults, slot: 64) == [0, 0, 0, 0, 0, 0])
+
+        let fn2Edited = Packets.layerRemapPackets(layer: .fn2, overrides: [
+            42: .lighting(12),   // override factory shortcut
+            64: .mouse(0xB0),    // left click
+            0: .hid(0x29),       // protected Fn2+Esc slot: ignored
+            44: .hid(0x04),      // protected Fn2+W slot: ignored
+            92: .hid(0x10),      // protected Fn2+M slot: ignored
+            116: .hid(0x29),     // Fn key: ignored on every layer
+        ])
+        #expect(entry(fn2Edited, slot: 42) == [42, 0xFB, 0x0C, 0, 0, 0])
+        #expect(entry(fn2Edited, slot: 64) == [64, 0xB0, 0, 0, 0, 0])
+        #expect(entry(fn2Edited, slot: 0) == [0, 0, 0, 0, 0, 0])
+        #expect(entry(fn2Edited, slot: 44) == [0, 0, 0, 0, 0, 0])
+        #expect(entry(fn2Edited, slot: 92) == [0, 0, 0, 0, 0, 0])
+        #expect(entry(fn2Edited, slot: 116) == [0, 0, 0, 0, 0, 0])
+        #expect(entry(fn2Edited, slot: 98) == [98, 0xFB, 0x04, 0, 0, 0]) // untouched factory binding
     }
 
     @Test func fullRemapSequence() {
-        let base = KeyboardLayout.defaultHidMap()
-        let seq = Packets.fullRemapSequence(baseMap: base, overrides: [63: 0x29])
+        let seq = Packets.fullRemapSequence(baseOverrides: [63: .hid(0x29)], fn1Overrides: [64: .hid(0x1E)], fn2Overrides: [:])
         #expect(seq.count == 42)
         #expect(seq.filter { $0[5] == 1 }.count == 14)
         #expect(seq.filter { $0[5] == 2 }.count == 14)
         #expect(seq.filter { $0[5] == 3 }.count == 14)
-        #expect(seq.filter { $0[5] != 1 }.allSatisfy { $0[5] != 1 && $0[6..<60].allSatisfy { $0 == 0 } })
-        #expect(seq.filter { $0[5] != 1 }.allSatisfy { $0[60] == 0xA5 })
-        #expect(seq[0][6..<60].contains(0x29) == true)
+        #expect(seq.allSatisfy { $0[60] == 0xA5 && $0[61] == 0 && $0[62] == 0 })
+        let base = Array(seq[0..<14])
+        let fn1 = Array(seq[14..<28])
+        let fn2 = Array(seq[28..<42])
+        #expect(entry(base, slot: 63) == [63, 0xFC, 0, 0x29, 0, 0])
+        #expect(entry(fn1, slot: 64) == [64, 0xFC, 0, 0x1E, 0, 0])
+        #expect(entry(fn1, slot: 63) == [0, 0, 0, 0, 0, 0])
+        #expect(entry(fn2, slot: 42) == [42, 0xFB, 0x09, 0, 0, 0])
     }
 
     @Test func remapSequenceWithOverrides() {
         let specs = makeSpecs(patch: [(15, 1), (18, 0), (19, 1), (30, 1), (31, 0x2A), (32, 1)])
-        let base = KeyboardLayout.defaultHidMap()
-        let overrides: [Int: UInt8] = [63: 0x29, 64: 0x05, 65: 0x16] // slot 65 equals default S -> not effective
-        let seq = Packets.remapSequence(baseMap: base, overrides: overrides, rt: true, device: specs)
+        let overrides: [Int: RemapBinding] = [63: .hid(0x29), 64: .hid(0x05), 65: .hid(0x16)] // 65 equals default S -> ineffective
+        let seq = Packets.remapSequence(baseOverrides: overrides, fn1Overrides: [64: .hid(0x1E)], rt: true, device: specs)
 
         #expect(seq.preQuiesce[0] == 0xB5)
         #expect(seq.preQuiesce[7] == 1)
@@ -158,7 +214,7 @@ private func allKeys(_ setting: KeySetting) -> [KeySetting] {
         #expect(seq.remap.count == 42)
         #expect(seq.clearRtpUpper == Packets.clearRtpUpper())
         #expect(seq.clearRtpUpper.map { Array($0.prefix(3)) } == [0xAA, 0x00, 0x01])
-        #expect(seq.authority.count == 4)
+        #expect(seq.authority.count == 6)
 
         let a0 = seq.authority[0]
         #expect(Array(a0.prefix(5)) == [0xA7, 0x01, 0x00, 0x2B, 0x01])
@@ -171,6 +227,9 @@ private func allKeys(_ setting: KeySetting) -> [KeySetting] {
         #expect(seq.authority[2][0] == 0xA7 && seq.authority[2][1] == 2)
         #expect(Array(seq.authority[3].prefix(2)) == [0xA8, 2])
         #expect(seq.authority[3][38] == 0x05 && seq.authority[3][43] == 0x05)
+        // Fn1 override is committed after the base-layer overrides.
+        #expect(seq.authority[4][0] == 0xA7 && seq.authority[4][1] == 3)
+        #expect(seq.authority[5][38] == 0x1E && seq.authority[5][43] == 0x1E)
 
         #expect(seq.commonSwitch[0] == 0xB5)
         #expect(seq.commonSwitch[8] == 1)
@@ -180,9 +239,26 @@ private func allKeys(_ setting: KeySetting) -> [KeySetting] {
         #expect(Array(seq.fireAndForget[1].prefix(3)) == [0xFD, 0x0C, 0x2A])
     }
 
+    @Test func remapSequenceIgnoresProtectedLayerOverrides() {
+        let specs = makeSpecs()
+        let seq = Packets.remapSequence(
+            baseOverrides: [116: .hid(0x29)],
+            fn2Overrides: [0: .hid(0x29), 98: .media(0x90)],
+            rt: false,
+            device: specs
+        )
+        // Only the editable Fn2 slot 98 override is effective and gets an authority pair.
+        #expect(seq.authority.count == 2)
+        #expect(seq.authority[0][0] == 0xA7 && seq.authority[0][1] == 1)
+        #expect(seq.authority[1][38] == 0x90 && seq.authority[1][43] == 0x90)
+        let fn2 = Array(seq.remap[28..<42])
+        #expect(entry(fn2, slot: 98) == [98, 0x90, 0, 0, 0, 0])
+        #expect(entry(fn2, slot: 0) == [0, 0, 0, 0, 0, 0])
+    }
+
     @Test func remapSequenceWithoutOverrides() {
         let specs = makeSpecs()
-        let seq = Packets.remapSequence(baseMap: KeyboardLayout.defaultHidMap(), overrides: [:], rt: false, device: specs)
+        let seq = Packets.remapSequence(baseOverrides: [:], rt: false, device: specs)
         #expect(seq.clearRtpUpper == nil)
         #expect(seq.authority.isEmpty)
         #expect(seq.remap.count == 42)

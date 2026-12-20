@@ -102,14 +102,47 @@ public enum Packets {
         return packet
     }
 
-    public static func remapPackets(baseMap: [UInt8], overrides: [Int: UInt8], group: UInt8) -> [[UInt8]] {
-        precondition(baseMap.count == PersistedState.keyCount, "baseMap must contain 126 slots")
-        var full = baseMap
-        for (slot, usage) in overrides where slot >= 0 && slot < PersistedState.keyCount {
-            full[slot] = usage
+    // MARK: Live key tracking
+
+    public static func trackingStart() -> [UInt8] { pad([0xB6, 0x03, 0x01]) }
+    public static func trackingStop() -> [UInt8] { pad([0xB6, 0x03, 0x00]) }
+
+    // MARK: Remap tables
+
+    /// Official modifier entries use a modifier mask in byte 2 (`keyType = 1`) rather than the
+    /// HID usage in byte 3; this matches the captured A75 baseline and the official driver.
+    private static let modifierMasks: [UInt8: UInt8] = [
+        0xE0: 0x01, // Left Ctrl
+        0xE1: 0x02, // Left Shift
+        0xE2: 0x04, // Left Alt
+        0xE4: 0x08, // Right Ctrl
+        0xE5: 0x20, // Right Shift
+        0xE6: 0x40, // Right Alt
+    ]
+
+    private static func writeEntry(_ binding: RemapBinding?, slot: Int, at offset: Int, into packet: inout [UInt8]) {
+        guard let binding, !binding.isEmpty else { return }
+        packet[offset] = UInt8(slot)
+        if binding.isPlainHID, let mask = modifierMasks[binding.keyCode] {
+            packet[offset + 1] = binding.keyCmd
+            packet[offset + 2] = mask
+            return
         }
-        var packets: [[UInt8]] = []
-        for packetNumber in 1...14 {
+        switch binding.keyType {
+        case 0:
+            packet[offset + 1] = binding.keyCmd
+            packet[offset + 3] = binding.keyCode
+        case 1, 2:
+            packet[offset + 1] = binding.keyCmd
+            packet[offset + 2] = binding.keyCode
+        default:
+            packet[offset + 1] = binding.keyCmd
+        }
+    }
+
+    private static func remapPackets(entries: [RemapBinding?], group: UInt8) -> [[UInt8]] {
+        precondition(entries.count == PersistedState.keyCount, "remap table must contain 126 slots")
+        return (1...14).map { packetNumber in
             var packet = [UInt8](repeating: 0, count: packetSize)
             packet[0] = 0xA0
             packet[1] = 0x02
@@ -119,40 +152,40 @@ public enum Packets {
             packet[5] = group
             for entry in 0..<9 {
                 let slot = (packetNumber - 1) * 9 + entry
-                let offset = 6 + entry * 6
-                packet[offset] = UInt8(slot)
-                packet[offset + 1] = 0xFC
-                packet[offset + 2] = 0x00
-                packet[offset + 3] = full[slot]
-                packet[offset + 4] = 0x00
-                packet[offset + 5] = 0x00
+                writeEntry(entries[slot], slot: slot, at: 6 + entry * 6, into: &packet)
             }
-            packet[60] = 0xA5
-            packets.append(packet)
-        }
-        return packets
-    }
-
-    /// Empty Fn-layer packets: standard header/tail, entry region left as KeyCmd=0 (no entries).
-    private static func emptyLayerPackets(group: UInt8) -> [[UInt8]] {
-        (1...14).map { packetNumber in
-            var packet = [UInt8](repeating: 0, count: packetSize)
-            packet[0] = 0xA0
-            packet[1] = 0x02
-            packet[2] = 0x04
-            packet[3] = UInt8(packetNumber)
-            packet[4] = 0x0E
-            packet[5] = group
             packet[60] = 0xA5
             return packet
         }
     }
 
-    public static func fullRemapSequence(baseMap: [UInt8], overrides: [Int: UInt8]) -> [[UInt8]] {
-        var packets = remapPackets(baseMap: baseMap, overrides: overrides, group: 1)
-        packets.append(contentsOf: emptyLayerPackets(group: 2))
-        packets.append(contentsOf: emptyLayerPackets(group: 3))
-        return packets
+    private static func effectiveOverrides(_ overrides: [Int: RemapBinding], layer: RemapLayer) -> [Int: RemapBinding] {
+        let defaults = RemapDefaults.bindings(for: layer)
+        var result: [Int: RemapBinding] = [:]
+        for (slot, binding) in overrides where defaults.indices.contains(slot) {
+            guard !binding.isEmpty, RemapDefaults.isEditable(layer: layer, slot: slot) else { continue }
+            if defaults[slot] != binding { result[slot] = binding }
+        }
+        return result
+    }
+
+    /// Fourteen remap packets for one layer: the layer's factory table with user overrides applied.
+    public static func layerRemapPackets(layer: RemapLayer, overrides: [Int: RemapBinding]) -> [[UInt8]] {
+        var entries = RemapDefaults.bindings(for: layer)
+        for (slot, binding) in effectiveOverrides(overrides, layer: layer) {
+            entries[slot] = binding
+        }
+        return remapPackets(entries: entries, group: layer.group)
+    }
+
+    public static func fullRemapSequence(
+        baseOverrides: [Int: RemapBinding],
+        fn1Overrides: [Int: RemapBinding] = [:],
+        fn2Overrides: [Int: RemapBinding] = [:]
+    ) -> [[UInt8]] {
+        layerRemapPackets(layer: .base, overrides: baseOverrides)
+            + layerRemapPackets(layer: .fn1, overrides: fn1Overrides)
+            + layerRemapPackets(layer: .fn2, overrides: fn2Overrides)
     }
 
     public static func clearRtpUpper() -> [UInt8] {
@@ -194,24 +227,38 @@ public enum Packets {
         pad([0xFD, 0x0C, mode])
     }
 
-    /// Builds the no-pairs remap stream: PreQuiesce → 42 remap packets → optional sentinel +
-    /// per-override RTPAuthority pairs → final common switch → outlier toggles.
-    public static func remapSequence(baseMap: [UInt8], overrides: [Int: UInt8], rt: Bool, device: DeviceSpecs) -> RemapSequence {
-        let effective = overrides.filter { slot, usage in
-            slot >= 0 && slot < PersistedState.keyCount && usage != 0 && baseMap[slot] != usage
-        }
-        let sortedSlots = effective.keys.sorted()
+    /// Builds the no-pairs remap stream: PreQuiesce → 42 remap packets (Default/Fn/Fn2) →
+    /// optional sentinel + per-override RTPAuthority pairs → final common switch → outlier toggles.
+    public static func remapSequence(
+        baseOverrides: [Int: RemapBinding],
+        fn1Overrides: [Int: RemapBinding] = [:],
+        fn2Overrides: [Int: RemapBinding] = [:],
+        rt: Bool,
+        device: DeviceSpecs
+    ) -> RemapSequence {
+        let layers: [(RemapLayer, [Int: RemapBinding])] = [
+            (.base, effectiveOverrides(baseOverrides, layer: .base)),
+            (.fn1, effectiveOverrides(fn1Overrides, layer: .fn1)),
+            (.fn2, effectiveOverrides(fn2Overrides, layer: .fn2)),
+        ]
         var authority: [[UInt8]] = []
-        for (index, slot) in sortedSlots.enumerated() {
-            let number = UInt8(index + 1)
-            authority.append(rtpAuthority(number))
-            authority.append(rtpAuthorityDownload(number, usage: effective[slot]!))
+        var number: UInt8 = 1
+        for (_, map) in layers {
+            for slot in map.keys.sorted() {
+                guard let binding = map[slot] else { continue }
+                authority.append(rtpAuthority(number))
+                authority.append(rtpAuthorityDownload(number, usage: binding.keyCode))
+                number = number &+ 1
+            }
         }
+        let hasOverrides = layers.contains { !$0.1.isEmpty }
         let quiet = SwitchState(rapidTrigger: rt, turbo: device.turbo, lastWin: false, rdt: false, rtMatch: device.rtMatch)
         return RemapSequence(
             preQuiesce: commonSwitch(quiet),
-            remap: fullRemapSequence(baseMap: baseMap, overrides: effective),
-            clearRtpUpper: effective.isEmpty ? nil : clearRtpUpper(),
+            remap: fullRemapSequence(
+                baseOverrides: baseOverrides, fn1Overrides: fn1Overrides, fn2Overrides: fn2Overrides
+            ),
+            clearRtpUpper: hasOverrides ? clearRtpUpper() : nil,
             authority: authority,
             commonSwitch: commonSwitch(device.switchState(rapidTrigger: rt)),
             fireAndForget: [lastWinReplace(device.lwReplace), autoMatchMode(device.autoMatch)]

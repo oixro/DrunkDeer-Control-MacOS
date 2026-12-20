@@ -37,9 +37,34 @@ struct TriggerView: View {
         String(format: precision == .legacy ? "%.1f мм" : "%.2f мм", value)
     }
 
+    private var liveStateBadge: some View {
+        let depth = model.livePercent(for: slot)
+        let pressed = depth > 0
+        let percent = Int(depth.rounded())
+        return HStack(spacing: 6) {
+            Circle()
+                .fill(pressed ? Color.green : Color.secondary.opacity(0.45))
+                .frame(width: 6, height: 6)
+            Text(pressed ? "Нажата · \(percent)%" : "Не нажата")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(pressed ? Color.primary : Color.secondary)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(pressed ? Color.green.opacity(0.14) : Color.primary.opacity(0.055)))
+        .overlay(
+            Capsule().stroke(pressed ? Color.green.opacity(0.35) : Color.primary.opacity(0.08), lineWidth: 0.7)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Состояние клавиши \(model.selectedTriggerKey.label)")
+        .accessibilityValue(pressed ? "Нажата, \(percent) процентов" : "Не нажата")
+        .help("Датчик нажатия: \(pressed ? "\(percent)% диапазона 0–255" : "не нажата")")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Rapid Trigger", "Точка срабатывания и чувствительность для каждой клавиши.")
+            SectionHeader("Rapid Trigger", "Точка срабатывания и чувствительность. Схема показывает нажатие клавиш в реальном времени.")
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -64,6 +89,7 @@ struct TriggerView: View {
 
             KeyboardMapView(
                 selectedSlot: model.selectedTriggerSlot,
+                liveDepths: model.liveDepthPercent,
                 height: 164,
                 onSelect: { model.selectTriggerSlot($0) }
             )
@@ -75,7 +101,8 @@ struct TriggerView: View {
                 if model.keyPointsDirty {
                     PillLabel(text: "Есть изменения", color: .deerAccent)
                 }
-                Spacer()
+                liveStateBadge
+                Spacer(minLength: 8)
                 Button("Скопировать на все") {
                     model.copyTriggerToAllKeys()
                 }

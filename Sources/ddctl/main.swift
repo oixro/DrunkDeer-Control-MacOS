@@ -22,6 +22,8 @@ func runCLI(_ args: [String]) async -> Int32 {
         return await runFirmwareCheck(Array(args.dropFirst()))
     case "live-selftest":
         return await runLiveSelfTest()
+    case "tracking":
+        return await runTracking(Array(args.dropFirst()))
     case "help", "--help", "-h":
         printUsage()
         return 0
@@ -38,6 +40,7 @@ func printUsage() {
       ddctl info [--timeout seconds]
       ddctl firmware-check
       ddctl live-selftest
+      ddctl tracking [--seconds seconds]
     """)
 }
 
@@ -105,7 +108,6 @@ func runLiveSelfTest() async -> Int32 {
     let hid = HIDController(pollInterval: 0.25)
     hid.start()
     let session = DeviceSession(hid: hid)
-    let base = KeyboardLayout.defaultHidMap()
     let defaults = Array(repeating: KeySetting(), count: 126)
     let restoredKeys = Array(repeating: KeySetting(actuationPoint: 2.0, downstroke: 0.0, upstroke: 0.0), count: 126)
     var initialSpecs: DeviceSpecs?
@@ -136,10 +138,10 @@ func runLiveSelfTest() async -> Int32 {
         print("  RT after OFF: \(current.rapidTrigger)")
 
         print("[3/5] remap Caps -> Escape, then restore defaults")
-        try await session.applyRemap(baseMap: base, overrides: [63: 0x29], rtEnabled: false)
+        try await session.applyRemap(overrides: [63: .hid(0x29)], rtEnabled: false)
         current = try await session.identify()
         print("  after remap: fw=\(current.firmware.display) rt=\(current.rapidTrigger)")
-        try await session.applyRemap(baseMap: base, overrides: [:], rtEnabled: false)
+        try await session.applyRemap(overrides: [:], rtEnabled: false)
         current = try await session.identify()
         print("  after restore: fw=\(current.firmware.display)")
 
@@ -165,11 +167,52 @@ func runLiveSelfTest() async -> Int32 {
         // Best-effort restore of the original keyboard state.
         if let initialSpecs {
             if didChangeRT { try? await session.setRapidTrigger(enabled: initialSpecs.rapidTrigger, keySettings: defaults) }
-            try? await session.applyRemap(baseMap: base, overrides: [:], rtEnabled: initialSpecs.rapidTrigger)
+            try? await session.applyRemap(overrides: [:], rtEnabled: initialSpecs.rapidTrigger)
             try? await session.applyLighting(LightingState(effect: 0, colorIndex: 0, brightness: 0, speed: 0))
             try? await session.applyKeyPoints(settings: restoredKeys, rtEnabled: initialSpecs.rapidTrigger)
         }
         hid.stop()
         return 1
     }
+}
+
+@MainActor
+func runTracking(_ args: [String]) async -> Int32 {
+    var seconds: TimeInterval = 2.5
+    if let index = args.firstIndex(of: "--seconds"), index + 1 < args.count, let value = TimeInterval(args[index + 1]) {
+        seconds = max(0.2, value)
+    }
+    let hid = HIDController(pollInterval: 0.25)
+    hid.start()
+    let session = DeviceSession(hid: hid)
+    var chunks = 0
+    var cycles = 0
+    var maxRaw: UInt8 = 0
+    var activeSlots = Set<Int>()
+    hid.onKeyTrackingChunk = { chunk in
+        chunks += 1
+        for (offset, raw) in chunk.rawDepths.enumerated() {
+            if raw > maxRaw { maxRaw = raw }
+            if raw >= KeyTracking.deadband { activeSlots.insert(chunk.startSlot + offset) }
+        }
+        if chunk.chunkIndex == KeyTracking.lastChunkIndex { cycles += 1 }
+    }
+    guard let specs = await waitForSpecs(hid: hid, timeout: 5) else {
+        print("tracking: device not found (Input Monitoring permission: \(HIDController.hasListenPermission))")
+        hid.stop()
+        return 1
+    }
+    guard specs.isSupported else {
+        print("tracking: unsupported model \(specs.modelName)")
+        hid.stop()
+        return 1
+    }
+    print("tracking: \(specs.modelName) fw=\(specs.firmware.display) — нажмите клавиши во время замера")
+    session.setKeyTrackingEnabled(true)
+    try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    session.setKeyTrackingEnabled(false)
+    try? await Task.sleep(nanoseconds: 80_000_000)
+    hid.stop()
+    print("tracking: chunks=\(chunks) cycles=\(cycles) max_raw=\(maxRaw) active_slots=\(activeSlots.sorted())")
+    return cycles > 0 ? 0 : 1
 }

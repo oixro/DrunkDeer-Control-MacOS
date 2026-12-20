@@ -114,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         NSApp.activate(ignoringOtherApps: true)
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
+        model.setWindowActive(true)
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -122,6 +123,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             return false
         }
         return true
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        model.setWindowActive(false)
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        model.setWindowActive(false)
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        if window.isVisible { model.setWindowActive(true) }
+    }
+
+    func applicationDidHide(_ notification: Notification) {
+        model.setWindowActive(false)
+    }
+
+    func applicationDidUnhide(_ notification: Notification) {
+        if window.isVisible && !window.isMiniaturized { model.setWindowActive(true) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -177,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         popover.behavior = .transient
         popover.delegate = self
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.contentSize = NSSize(width: 320, height: 336)
+        popover.contentSize = StatusPopoverView.size
         let root = StatusPopoverView(
             model: model,
             onOpenWindow: { [weak self] in
