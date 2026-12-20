@@ -274,7 +274,10 @@ public enum Packets {
         }
         let brightness = min(lighting.brightness, PersistedState.maxLevel)
         let speed = min(lighting.speed, PersistedState.maxLevel)
-        let color = effect?.supportsColor == true ? min(lighting.colorIndex, PersistedState.maxColorIndex) : 0
+        // UI/state store palette slots 0…6 (Red…White); the firmware expects wire values 1…7
+        // (A75 palette 0 is the unknown/unused slot). Sending the raw 0…6 shifted every colour
+        // one step, so the previous palette entry was displayed on the keyboard.
+        let color = effect?.supportsColor == true ? min(lighting.colorIndex, PersistedState.maxColorIndex) + 1 : 0
         return pad([0xAE, 0x01, 0x00, 0x00, mode, speed, brightness, color])
     }
 }

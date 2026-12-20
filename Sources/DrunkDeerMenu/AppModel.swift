@@ -64,6 +64,7 @@ final class AppModel: ObservableObject {
     @Published var keySettings: [KeySetting]
     @Published var keyPointsDirty = false
     @Published var selectedTriggerSlot = 44
+    @Published var selectedTriggerSlots: Set<Int> = [44]
     @Published var remapOverrides: [Int: RemapBinding]
     @Published var fn1Overrides: [Int: RemapBinding]
     @Published var fn2Overrides: [Int: RemapBinding]
@@ -236,7 +237,8 @@ final class AppModel: ObservableObject {
             trackingRaw[slot] = raw
         }
         guard chunk.chunkIndex == KeyTracking.lastChunkIndex else { return }
-        let next = trackingRaw.map { KeyTracking.fraction(raw: $0) * 100 }
+        let currentPrecision = precision
+        let next = trackingRaw.map { KeyTracking.fraction(raw: $0, precision: currentPrecision) * 100 }
         if next != liveDepthPercent { liveDepthPercent = next }
     }
 

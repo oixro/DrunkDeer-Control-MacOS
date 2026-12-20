@@ -30,10 +30,29 @@ extension AppModel {
     func selectTriggerSlot(_ slot: Int) {
         guard keySettings.indices.contains(slot) else { return }
         selectedTriggerSlot = slot
+        selectedTriggerSlots = [slot]
+    }
+
+    /// ⌥-click adds/removes a key from the Rapid Trigger multi-selection. The last clicked key is
+    /// the primary key (sliders show its values, live badge follows it, edits apply to all selected).
+    func toggleTriggerSlotSelection(_ slot: Int) {
+        guard keySettings.indices.contains(slot) else { return }
+        var selection = selectedTriggerSlots
+        if selection.contains(slot) {
+            guard selection.count > 1 else { return }
+            selection.remove(slot)
+            if selectedTriggerSlot == slot {
+                selectedTriggerSlot = selection.sorted().first ?? slot
+            }
+        } else {
+            selection.insert(slot)
+            selectedTriggerSlot = slot
+        }
+        selectedTriggerSlots = selection
     }
 
     private func updateTrigger(_ value: Double, kind: KeyPointKind) {
-        guard keySettings.indices.contains(selectedTriggerSlot) else { return }
+        let slots = selectedTriggerSlots.isEmpty ? [selectedTriggerSlot] : Array(selectedTriggerSlots)
         let step = triggerStep
         let clamped: Double
         switch kind {
@@ -43,13 +62,15 @@ extension AppModel {
             clamped = min(max(value, 0.0), triggerMaxDSUS)
         }
         let rounded = (clamped / step).rounded() * step
-        var setting = keySettings[selectedTriggerSlot]
-        switch kind {
-        case .actuation: setting.actuationPoint = rounded
-        case .downstroke: setting.downstroke = rounded
-        case .upstroke: setting.upstroke = rounded
+        for slot in slots where keySettings.indices.contains(slot) {
+            var setting = keySettings[slot]
+            switch kind {
+            case .actuation: setting.actuationPoint = rounded
+            case .downstroke: setting.downstroke = rounded
+            case .upstroke: setting.upstroke = rounded
+            }
+            keySettings[slot] = setting
         }
-        keySettings[selectedTriggerSlot] = setting
         keySettingsRevision += 1
         keyPointsDirty = true
         persist()

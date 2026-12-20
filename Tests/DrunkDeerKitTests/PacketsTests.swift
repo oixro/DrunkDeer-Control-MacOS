@@ -268,16 +268,22 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
     }
 
     @Test func ledMode() {
+        // UI/state palette indices 0…6 map to wire values 1…7 (A75 palette 0 is unused).
         let packet = Packets.ledMode(LightingState(effect: 4, colorIndex: 5, brightness: 9, speed: 7))
         #expect(packet.count == 63)
-        #expect(Array(packet.prefix(8)) == [0xAE, 0x01, 0x00, 0x00, 0x04, 0x07, 0x09, 0x05])
+        #expect(Array(packet.prefix(8)) == [0xAE, 0x01, 0x00, 0x00, 0x04, 0x07, 0x09, 0x06])
         #expect(packet.dropFirst(8).allSatisfy { $0 == 0 })
+
+        // Red (UI 0) → wire 1; White (UI 6) → wire 7; clamps stay in 1…7.
+        #expect(Packets.ledMode(LightingState(effect: 2, colorIndex: 0, brightness: 5, speed: 5))[7] == 1)
+        #expect(Packets.ledMode(LightingState(effect: 2, colorIndex: 6, brightness: 5, speed: 5))[7] == 7)
+        #expect(Packets.ledMode(LightingState(effect: 2, colorIndex: 99, brightness: 5, speed: 5))[7] == 7)
+        // Non-colour effects always send palette 0.
+        #expect(Packets.ledMode(LightingState(effect: 1, colorIndex: 5, brightness: 5, speed: 5))[7] == 0)
+        #expect(Packets.ledMode(LightingState(effect: 3, colorIndex: 6, brightness: 5, speed: 5))[7] == 0)
 
         #expect(Packets.ledMode(LightingState(effect: 99, colorIndex: 0, brightness: 5, speed: 5))[4] == 0)
         let always = Packets.ledMode(LightingState(effect: 2, colorIndex: 99, brightness: 99, speed: 99))
-        #expect(Array(always[4..<8]) == [2, 9, 9, 6])
-        #expect(Packets.ledMode(LightingState(effect: 4, colorIndex: 0, brightness: 5, speed: 5))[7] == 0)
-        #expect(Packets.ledMode(LightingState(effect: 1, colorIndex: 5, brightness: 5, speed: 5))[4] == 1)
-        #expect(Packets.ledMode(LightingState(effect: 1, colorIndex: 5, brightness: 5, speed: 5))[7] == 0)
+        #expect(Array(always[4..<8]) == [2, 9, 9, 7])
     }
 }

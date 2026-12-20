@@ -3,6 +3,8 @@ import DrunkDeerKit
 
 struct KeyboardMapView: View {
     let selectedSlot: Int?
+    /// Additional keys selected via ⌥-click (primary `selectedSlot` is rendered stronger).
+    var multiSelectedSlots: Set<Int> = []
     var highlightedSlots: Set<Int> = []
     var disabledSlots: Set<Int> = []
     /// Live key-travel percentages (0…100 per slot); nil disables the live overlay.
@@ -37,7 +39,9 @@ struct KeyboardMapView: View {
     }
 
     private func keyButton(_ key: KeyboardLayout.LayoutKey, width: CGFloat, height: CGFloat) -> some View {
-        let selected = selectedSlot == key.slot
+        let primary = selectedSlot == key.slot
+        let secondary = !primary && multiSelectedSlots.contains(key.slot)
+        let selected = primary || secondary
         let disabled = disabledSlots.contains(key.slot)
         let marked = highlightedSlots.contains(key.slot)
         let depth = liveDepth(for: key.slot)
@@ -45,34 +49,36 @@ struct KeyboardMapView: View {
         let overHalf = depth > 35
         let longLabel = key.isModifier || key.label.count > 2
         let fontSize: CGFloat = key.label.count > 4 ? 7.0 : (longLabel ? 7.5 : 9.0)
-        let textColor: Color = selected ? .black : (overHalf ? Color.black.opacity(0.88) : Color.primary.opacity(0.86))
-        let subColor: Color = selected ? Color.black.opacity(0.55) : (overHalf ? Color.black.opacity(0.62) : Color.secondary)
+        let textColor: Color = primary ? .black : (secondary ? Color.primary : (overHalf ? Color.black.opacity(0.88) : Color.primary.opacity(0.86)))
+        let subColor: Color = primary ? Color.black.opacity(0.55) : (secondary ? Color.secondary : (overHalf ? Color.black.opacity(0.62) : Color.secondary))
         return Button {
             onSelect(key.slot)
         } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(
-                        selected
+                        primary
                             ? AnyShapeStyle(LinearGradient(
                                 colors: [Color(red: 0.98, green: 0.69, blue: 0.29), Color.deerAccent],
                                 startPoint: .top,
                                 endPoint: .bottom
                             ))
-                            : AnyShapeStyle(Color.primary.opacity(0.06))
+                            : AnyShapeStyle(secondary ? Color.deerAccent.opacity(0.30) : Color.primary.opacity(0.06))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .stroke(
-                                selected
+                                primary
                                     ? Color.white.opacity(pressed ? 0.55 : 0.28)
-                                    : (pressed ? Color.deerAccent.opacity(0.95) : Color.primary.opacity(0.07)),
-                                lineWidth: pressed ? 1.1 : 0.6
+                                    : (secondary || pressed ? Color.deerAccent.opacity(0.95) : Color.primary.opacity(0.07)),
+                                lineWidth: (primary || secondary || pressed) ? (pressed ? 1.2 : 1.0) : 0.6
                             )
                     )
                     .shadow(
-                        color: selected ? Color.deerAccent.opacity(0.35) : (pressed ? Color.deerAccent.opacity(0.35) : .clear),
-                        radius: pressed ? 5 : 6,
+                        color: primary
+                            ? Color.deerAccent.opacity(0.35)
+                            : (secondary ? Color.deerAccent.opacity(0.22) : (pressed ? Color.deerAccent.opacity(0.35) : .clear)),
+                        radius: pressed ? 5 : (secondary ? 4 : 6),
                         y: 1
                     )
                 if pressed {
@@ -80,8 +86,9 @@ struct KeyboardMapView: View {
                         VStack(spacing: 0) {
                             Spacer(minLength: 0)
                             LinearGradient(
-                                colors: selected
-                                    ? [Color.white.opacity(0.10), Color.white.opacity(0.52)]
+                                colors: primary || secondary
+                                    ? (primary ? [Color.white.opacity(0.10), Color.white.opacity(0.52)]
+                                               : [Color.white.opacity(0.08), Color.white.opacity(0.36)])
                                     : [Color.deerAccent.opacity(0.34), Color.deerAccent.opacity(0.80)],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -123,6 +130,7 @@ struct KeyboardMapView: View {
         .help(pressed ? "\(key.label) · \(Int(depth.rounded()))%" : key.label)
         .accessibilityLabel(Text(key.label))
         .accessibilityValue(Text(pressed ? "\(Int(depth.rounded()))%" : ""))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func displayLabel(_ key: KeyboardLayout.LayoutKey) -> String {

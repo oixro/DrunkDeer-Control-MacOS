@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import DrunkDeerKit
 
@@ -9,6 +10,7 @@ struct TriggerView: View {
     private var step: Double { model.triggerStep }
     private var apMax: Double { model.triggerMaxAP }
     private var dsusMax: Double { model.triggerMaxDSUS }
+    private var selectedCount: Int { model.selectedTriggerSlots.count }
 
     private func setting(for kind: KeyPointKind) -> Double {
         guard model.keySettings.indices.contains(slot) else { return 0 }
@@ -59,12 +61,12 @@ struct TriggerView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Состояние клавиши \(model.selectedTriggerKey.label)")
         .accessibilityValue(pressed ? "Нажата, \(percent) процентов" : "Не нажата")
-        .help("Датчик нажатия: \(pressed ? "\(percent)% диапазона 0–255" : "не нажата")")
+        .help("Основная клавиша \(model.selectedTriggerKey.label). Датчик нажатия: \(pressed ? "\(percent)%" : "не нажата")")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Rapid Trigger", "Точка срабатывания и чувствительность. Схема показывает нажатие клавиш в реальном времени.")
+            SectionHeader("Rapid Trigger", "Точка срабатывания и чувствительность. Нажатие — в реальном времени; ⌥ + клик — выбрать несколько клавиш.")
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -89,15 +91,27 @@ struct TriggerView: View {
 
             KeyboardMapView(
                 selectedSlot: model.selectedTriggerSlot,
+                multiSelectedSlots: model.selectedTriggerSlots.subtracting([model.selectedTriggerSlot]),
                 liveDepths: model.liveDepthPercent,
                 height: 164,
-                onSelect: { model.selectTriggerSlot($0) }
+                onSelect: { clicked in
+                    if NSEvent.modifierFlags.contains(.option) {
+                        model.toggleTriggerSlotSelection(clicked)
+                    } else {
+                        model.selectTriggerSlot(clicked)
+                    }
+                }
             )
             .deerCard(padding: 10, cornerRadius: 18)
 
             HStack(spacing: 10) {
-                Text("Клавиша \(model.selectedTriggerKey.label)")
+                Text(selectedCount > 1 ? "Выбрано клавиш: \(selectedCount)" : "Клавиша \(model.selectedTriggerKey.label)")
                     .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                if selectedCount > 1 {
+                    PillLabel(text: "основная — \(model.selectedTriggerKey.label)", color: .deerAccent)
+                }
                 if model.keyPointsDirty {
                     PillLabel(text: "Есть изменения", color: .deerAccent)
                 }
@@ -113,6 +127,12 @@ struct TriggerView: View {
             .padding(.horizontal, 2)
 
             VStack(alignment: .leading, spacing: 8) {
+                if selectedCount > 1 {
+                    Text("Ползунки применяются ко всем выбранным клавишам (\(selectedCount)). «Скопировать на все» перенесёт значения основной клавиши \(model.selectedTriggerKey.label) на все 126 слотов.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 PanelSlider(
                     title: "Точка срабатывания",
                     valueText: mm(setting(for: .actuation)),

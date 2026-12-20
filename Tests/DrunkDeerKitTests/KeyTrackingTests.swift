@@ -51,16 +51,31 @@ import Testing
         #expect(parsed.rawDepths == [20, 21, 22])
     }
 
-    @Test func deadbandAndSensorPercentUseReportedRange() {
-        #expect(KeyTracking.fraction(raw: 0) == 0)
-        #expect(KeyTracking.fraction(raw: 19) == 0)
-        #expect(KeyTracking.percent(raw: 19) == 0)
-        #expect(KeyTracking.fraction(raw: 20) == 20.0 / 255.0)
-        #expect(KeyTracking.percent(raw: 20) == 8)
-        #expect(KeyTracking.percent(raw: 128) == 50)
-        #expect(KeyTracking.percent(raw: 255) == 100)
-        #expect(KeyTracking.fraction(raw: 255) == 1.0)
-        #expect(KeyTracking.sensorMax == 255.0)
-        #expect(KeyTracking.deadband == 20)
+    @Test func legacyAndHighPrecisionScalingMatchOfficialUpdateKeyHeight() {
+        // Legacy A75 (e.g. 0.033): full travel = 33 raw counts (3.3 mm), display dead-band raw < 2.
+        #expect(KeyTracking.fraction(raw: 0, precision: .legacy) == 0)
+        #expect(KeyTracking.fraction(raw: 1, precision: .legacy) == 0)
+        #expect(KeyTracking.percent(raw: 1, precision: .legacy) == 0)
+        #expect(abs(KeyTracking.fraction(raw: 20, precision: .legacy) - 20.0 / 33.0) < 0.0001)
+        #expect(KeyTracking.percent(raw: 20, precision: .legacy) == 61)
+        #expect(KeyTracking.percent(raw: 33, precision: .legacy) == 100)
+        // Full bottom-out on the user's 0.033 board reads ~38 raw counts: must clamp to 100 %,
+        // not 15 % (38 / 255).
+        #expect(KeyTracking.percent(raw: 38, precision: .legacy) == 100)
+        #expect(KeyTracking.percent(raw: 255, precision: .legacy) == 100)
+        #expect(KeyTracking.fraction(raw: 33, precision: .legacy) == 1.0)
+
+        // OldHighPrec (fw >= 0x23): full travel = 200 raw counts (2.00 mm), noise floor raw < 20.
+        #expect(KeyTracking.fraction(raw: 19, precision: .oldHighPrec) == 0)
+        #expect(KeyTracking.percent(raw: 19, precision: .oldHighPrec) == 0)
+        #expect(KeyTracking.percent(raw: 20, precision: .oldHighPrec) == 10)
+        #expect(KeyTracking.percent(raw: 100, precision: .oldHighPrec) == 50)
+        #expect(KeyTracking.percent(raw: 200, precision: .oldHighPrec) == 100)
+        #expect(KeyTracking.percent(raw: 255, precision: .oldHighPrec) == 100)
+        #expect(KeyTracking.fraction(raw: 200, precision: .oldHighPrec) == 1.0)
+        #expect(KeyTracking.legacyDeadband == 2)
+        #expect(KeyTracking.highPrecisionDeadband == 20)
+        #expect(KeyTracking.legacyFullScaleRaw == 33.0)
+        #expect(KeyTracking.highPrecisionFullScaleRaw == 200.0)
     }
 }

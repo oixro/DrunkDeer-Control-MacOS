@@ -189,11 +189,12 @@ func runTracking(_ args: [String]) async -> Int32 {
     var cycles = 0
     var maxRaw: UInt8 = 0
     var activeSlots = Set<Int>()
+    var deadband: UInt8 = 0
     hid.onKeyTrackingChunk = { chunk in
         chunks += 1
         for (offset, raw) in chunk.rawDepths.enumerated() {
             if raw > maxRaw { maxRaw = raw }
-            if raw >= KeyTracking.deadband { activeSlots.insert(chunk.startSlot + offset) }
+            if raw >= deadband { activeSlots.insert(chunk.startSlot + offset) }
         }
         if chunk.chunkIndex == KeyTracking.lastChunkIndex { cycles += 1 }
     }
@@ -207,6 +208,7 @@ func runTracking(_ args: [String]) async -> Int32 {
         hid.stop()
         return 1
     }
+    deadband = KeyTracking.deadband(for: specs.precision)
     print("tracking: \(specs.modelName) fw=\(specs.firmware.display) — нажмите клавиши во время замера")
     session.setKeyTrackingEnabled(true)
     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))

@@ -16,9 +16,14 @@ public struct KeyTrackingChunk: Equatable, Sendable {
 /// inbound `0xB7`). Each cycle is three reports: chunk 0 → slots 0..<59, chunk 1 → 59..<118,
 /// chunk 2 → 118..<126. The official Keyboard 1.0 driver re-arms the stream ~20 ms after chunk 2.
 ///
-/// The byte is the reported sensor range (0…255), not a calibrated physical distance:
-/// A75 Control Lab's tracking research measured raw values up to 254 and uses a display-only
-/// dead-band below 20 counts. We show the same 0…255 percentage rather than claiming millimetres.
+/// Units match the official Keyboard 1.0 driver's `updateKeyHeight` scaling:
+/// - Legacy firmware (< 0x23): raw byte is 0.1 mm-ish sensor units with full travel at 33 counts
+///   (`bg = 3.3`, `raw / 33`); display dead-band is 0.2 mm → raw < 2.
+/// - OldHighPrec firmware (≥ 0x23): raw is 0.01 mm units with 2.00 mm at 200 counts
+///   (`raw / 200`); display noise floor is 0.2 mm → raw < 20 (matching A75 Control Lab's display).
+///
+/// The on-screen fill uses that 0…100 % travel fraction, not `raw / 255` (which made a full
+/// bottom-out press on a 0.033 Legacy board read only ~15 %).
 public enum KeyTracking {
     public static let reportHeader: UInt8 = 0xB7
     public static let chunkLayout: [(start: Int, count: Int)] = [
@@ -27,8 +32,13 @@ public enum KeyTracking {
         (118, 8),
     ]
     public static let lastChunkIndex = 2
-    public static let deadband: UInt8 = 20
-    public static let sensorMax: Double = 255.0
+    public static let legacyDeadband: UInt8 = 2
+    public static let highPrecisionDeadband: UInt8 = 20
+    public static let legacyFullScaleRaw = 33.0
+    public static let highPrecisionFullScaleRaw = 200.0
+
+    /// Backwards-compatible name for the legacy full-scale count.
+    public static let sensorMax: Double = legacyFullScaleRaw
 
     /// Parses an inbound input report (either raw with the leading `0x04` report ID or stripped).
     public static func parse(_ report: [UInt8]) -> KeyTrackingChunk? {
@@ -51,13 +61,18 @@ public enum KeyTracking {
         chunk.chunkIndex == lastChunkIndex
     }
 
-    /// Fraction of the reported 0…255 sensor range, with counts below `deadband` treated as 0.
-    public static func fraction(raw: UInt8) -> Double {
-        guard raw >= deadband else { return 0 }
-        return min(1, Double(raw) / sensorMax)
+    public static func deadband(for precision: WirePrecision) -> UInt8 {
+        precision == .legacy ? legacyDeadband : highPrecisionDeadband
     }
 
-    public static func percent(raw: UInt8) -> Int {
-        Int((fraction(raw: raw) * 100).rounded())
+    /// Fraction of configured travel (0…1), clamped at full press.
+    public static func fraction(raw: UInt8, precision: WirePrecision) -> Double {
+        guard raw >= deadband(for: precision) else { return 0 }
+        let fullScale = precision == .legacy ? legacyFullScaleRaw : highPrecisionFullScaleRaw
+        return min(1, Double(raw) / fullScale)
+    }
+
+    public static func percent(raw: UInt8, precision: WirePrecision) -> Int {
+        Int((fraction(raw: raw, precision: precision) * 100).rounded())
     }
 }
