@@ -503,6 +503,20 @@ public enum Packets {
         return packet
     }
 
+    /// Mode-select packet that makes «Своя подсветка» (wire code 19) the keyboard's current
+    /// lighting mode: `AE 01 00 00 13 00 <brightness> 00` (speed 0, colour 0). Sent once before
+    /// the 7 colour packets: without it the keyboard keeps its previously saved preset mode
+    /// (for example a cycling effect) and briefly falls back to it over the host-driven frames —
+    /// the whole-keyboard orange/red flash seen while the equalizer was running.
+    public static func customLightingModeSelect(brightness: UInt8) -> [UInt8] {
+        ledMode(LightingState(
+            effect: LightingCatalog.customLightingCode,
+            colorIndex: 0,
+            brightness: brightness,
+            speed: 0
+        ))
+    }
+
     /// «Своя подсветка» (custom light, wire code 19): 7 packets of 13 keys × `[128+slot, R, G, B]`
     /// in visual keyboard order, each packet terminated by 0xFF. Mirrors the official
     /// `buildPkt_custom_led_mode_select` + `sendTurboLedModeData` path for A75.

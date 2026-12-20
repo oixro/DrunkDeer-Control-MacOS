@@ -122,13 +122,16 @@ browser, and adds capabilities the web driver does not have.
   recorded or saved), splits it into 12 logarithmic bands from 50 Hz to 12 kHz (FFT 2048, Hann
   window, AGC and smoothing, ~30 fps), and draws 12 columns across the keys with a green→red
   gradient and a fractional top key. The analyser levels are targets only: a ~60 Hz display loop
-  interpolates the bars toward them with a time-based smoother, and sends only the keys that changed
-  to the keyboard at the proven ~30 Hz cadence (writing packets much faster, e.g. 57 per second,
-  made the keyboard flicker even on keys that were not in the packet — the always-lit bottom row
-  blinked). The in-app preview follows every ~60 Hz tick. The fractional top key is gamma-corrected
+  interpolates the bars toward them with a time-based smoother, and a dedicated 28 ms timer sends
+  only the keys that changed to the keyboard (a steady ~36 Hz cadence; writing packets much faster,
+  e.g. 57 per second, made the keyboard flicker even on keys that were not in the packet). The
+  in-app preview follows every ~60 Hz tick. The fractional top key is gamma-corrected
   (`fraction^(1/2.2)`), so its perceived brightness grows evenly from 0 to full across the key
-  instead of popping on as soon as the bar enters it. While the equalizer is on, other effects are
-  hidden and add-ons
+  instead of popping on as soon as the bar enters it. Before the first colour frame the app sends
+  the custom-lighting mode-select packet (`AE 01 00 00 13 00 <brightness> 00`): without it the
+  keyboard kept its previously saved preset mode (for example the cycling “Spectrum” effect) and
+  briefly fell back to it about once a second — a whole-keyboard orange/red flash for a few
+  milliseconds. While the equalizer is on, other effects are hidden and add-ons
   (knob brightness, volume & brightness indicator, analog press lighting, live key travel) are
   disabled — the equalizer gets the keyboard’s HID channel to itself and runs smoothly. The card
   has a collapsible **“Keyboard preview”** (collapsed by default): with the equalizer on it mirrors
@@ -164,7 +167,7 @@ browser, and adds capabilities the web driver does not have.
 git clone https://github.com/oixro/DrunkDeer-Control-MacOS.git
 cd DrunkDeer-Control-MacOS
 
-swift test                   # 99 unit tests (Swift Testing)
+swift test                   # 100 unit tests (Swift Testing)
 scripts/build-app.sh         # release build -> dist/DrunkDeer Control.app (ad-hoc signed)
 scripts/package-release.sh   # dist/DrunkDeerControl-forMacOS-v<version>.dmg and .zip for release
 open "dist/DrunkDeer Control.app"
@@ -386,7 +389,7 @@ Sources/DrunkDeerKit/      protocol, IOHID, archives/firmware, DeviceSession; no
   StateStore.swift         atomic state storage + legacy folder migration
 Sources/DrunkDeerControl/  AppKit shell (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
 Sources/ddctl/             dev CLI: info, firmware-check, live-selftest, tracking
-Tests/DrunkDeerKitTests/   99 tests (Swift Testing): packets, layers, live-tracking, archives, state, bootloader
+Tests/DrunkDeerKitTests/   100 tests (Swift Testing): packets, layers, live-tracking, archives, state, bootloader
 Resources/                 Info.plist, AppIcon.icns
 scripts/                   build-app.sh, package-release.sh, make-icon.swift
 docs/                      design spec, plan, screenshots
@@ -412,6 +415,17 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
 
 ### Verification log (2026-12-21)
+
+- **Equalizer flash fix (v1.0.23):** a 120 fps slow-motion recording showed the whole keyboard
+  turning a solid red/orange/yellow for 8–33 ms about once a second — the keyboard briefly
+  displaying its previously saved “Spectrum” preset over the host-driven custom-lighting frames.
+  The app now sends `Packets.customLightingModeSelect(brightness:)`
+  (`AE 01 00 00 13 00 <brightness> 00`) before the 7 colour packets of every full custom-lighting
+  frame, and the keyboard frames are paced by a dedicated 28 ms timer instead of the 16 ms display
+  ticks. Verified with the built-in camera watching the keyboard: before the fix the slow-motion
+  recording showed 13 flashes in 6.5 s; after the fix 0 red flashes in six captures totalling
+  about 2.9 minutes (25 + 45 + 20 + 20 + 30 + 35 s, ~2300 frames) with the equalizer visibly
+  running, and the fix survived an app restart. `swift test`: **100 tests in 16 suites**.
 
 - `swift test`: **99 tests in 16 suites**, all passing (added `EqualizerDisplaySmoother` tests:
   monotonic approach without overshoot, time-based (not tick-based) smoothing, invalid ticks
@@ -470,7 +484,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.0.21** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.0.23** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -483,7 +497,8 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   live-tracking fix during lighting updates (Fn + knob) — 1.0.18; add-ons disabled while the
   equalizer is on — 1.0.19; app renamed to DrunkDeer Control and settings migration — 1.0.20;
   smoother equalizer animation (60 Hz display interpolation, gamma-corrected top key) — 1.0.21;
-  “Music equalizer” switch in the menu bar popover — 1.0.22).
+  “Music equalizer” switch in the menu bar popover — 1.0.22; custom-lighting mode-select packet and
+  steady 28 ms keyboard timer fixing the periodic orange/red flash over the equalizer — 1.0.23).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

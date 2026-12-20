@@ -486,4 +486,21 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
         let always = Packets.ledMode(LightingState(effect: 2, colorIndex: 99, brightness: 99, speed: 99))
         #expect(Array(always[4..<8]) == [2, 9, 9, 7])
     }
+
+    @Test func customLightingModeSelectPacket() {
+        // Mode-select packet for «Своя подсветка»: mode 19, speed 0, brightness, colour 0.
+        let packet = Packets.customLightingModeSelect(brightness: 9)
+        #expect(packet.count == 63)
+        #expect(Array(packet.prefix(8)) == [0xAE, 0x01, 0x00, 0x00, 0x13, 0x00, 0x09, 0x00])
+        #expect(packet.dropFirst(8).allSatisfy { $0 == 0 })
+        // Brightness is clamped to the 0…9 range like every other lighting packet.
+        #expect(Packets.customLightingModeSelect(brightness: 99)[6] == 9)
+        #expect(Packets.customLightingModeSelect(brightness: 5)[6] == 5)
+        // It differs from the colour-packet header (byte 5 is 0x06 there) and from the saved
+        // preset mode-select packet (mode 3).
+        let colorPacket = Packets.customLightingPackets(colors: [:], brightness: 9)[0]
+        #expect(Array(colorPacket.prefix(8)) == [0xAE, 0x01, 0x00, 0x00, 0x13, 0x06, 0x09, 0xFF])
+        let preset = Packets.ledMode(LightingState(effect: 3, colorIndex: 0, brightness: 9, speed: 0))
+        #expect(Array(preset.prefix(8)) == [0xAE, 0x01, 0x00, 0x00, 0x03, 0x00, 0x09, 0x00])
+    }
 }

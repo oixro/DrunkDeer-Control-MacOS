@@ -169,20 +169,19 @@ extension AppModel {
     /// Tick of the display-interpolation loop: ~60 Hz, well above the ~30 Hz analyser. The
     /// in-app preview follows every tick.
     static let equalizerDisplayInterval: UInt64 = 16_000_000
-    /// Minimum spacing between keyboard frames (30 ms ≈ 31 Hz at the 16 ms display tick). Writing
-    /// «Своя подсветка» packets much faster than the ~30 Hz analyser rate makes the keyboard
-    /// flicker even on keys that are not in the packet (observed at ~57 frames/s: the always-lit
-    /// bottom row visibly blinked), so the keyboard keeps the proven ~30 Hz cadence while the
-    /// smoother evens out the steps between frames.
-    static let equalizerKeyboardInterval: TimeInterval = 0.030
+    /// Keyboard frame cadence: a steady 28 ms (~36 Hz) on its own timer, between the ~30 Hz
+    /// analyser rate and the ~57 frames/s that made the keyboard flicker on keys that were not
+    /// in the packet. Driving it from a dedicated timer instead of the 16 ms display ticks keeps
+    /// the spacing even (no 40+ ms gaps), so the keyboard never waits long for the next frame.
+    static let equalizerKeyboardInterval: UInt64 = 28_000_000
 
-    /// Starts or stops the display-interpolation loop. While the equalizer is on, the loop
-    /// advances `equalizerDisplayLevels` toward the latest analyser levels every ~16 ms. The
-    /// preview follows every tick; the keyboard is updated at most every
-    /// `equalizerKeyboardInterval` (~30 Hz) with the latest interpolated levels, so the bars
-    /// move in smaller, smoother steps without over-driving the keyboard's LED refresh. The
-    /// exponential smoother is time-based, so a late or coalesced tick does not change the
-    /// motion.
+    /// Starts or stops the equalizer's two timers. While the equalizer is on:
+    /// - the display loop advances `equalizerDisplayLevels` toward the latest analyser levels
+    ///   every ~16 ms and updates the in-app preview (time-based smoother, so a late tick does
+    ///   not change the motion);
+    /// - the keyboard loop asks the coalescing sender for a frame every 28 ms; the sender diffs
+    ///   the interpolated levels against the last frame shown and writes only the changed keys.
+    /// Both stop and reset the levels when the equalizer is turned off.
     func syncEqualizerDisplayLoop() {
         // Idempotent while running: expanding the preview or re-attaching the keyboard calls
         // this again and must not reset the bars mid-animation.
@@ -191,13 +190,13 @@ extension AppModel {
         let generation = equalizerDisplayGeneration
         equalizerDisplayTask?.cancel()
         equalizerDisplayTask = nil
+        equalizerKeyboardTask?.cancel()
+        equalizerKeyboardTask = nil
         equalizerDisplaySmoother.reset()
         equalizerDisplayLevels = Array(repeating: 0, count: EqualizerLayout.bandCount)
         guard equalizerEnabled else { return }
         equalizerDisplayTask = Task { [weak self] in
             var last = Date()
-            var lastKeyboardFrame = Date.distantPast
-            var keyboardFramePending = false
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: Self.equalizerDisplayInterval)
                 guard let self, !Task.isCancelled, self.equalizerDisplayGeneration == generation,
@@ -207,19 +206,23 @@ extension AppModel {
                 last = now
                 let previous = self.equalizerDisplayLevels
                 let updated = self.equalizerDisplaySmoother.step(toward: self.equalizerLevels, deltaTime: deltaTime)
-                if updated != previous {
-                    self.equalizerDisplayLevels = updated
-                    self.equalizerPreview.colors = EqualizerLayout.colors(levels: updated)
-                    keyboardFramePending = true
-                }
-                if keyboardFramePending, now.timeIntervalSince(lastKeyboardFrame) >= Self.equalizerKeyboardInterval {
-                    lastKeyboardFrame = now
-                    keyboardFramePending = false
-                    self.scheduleEqualizerUpdate()
-                }
+                guard updated != previous else { continue }
+                self.equalizerDisplayLevels = updated
+                self.equalizerPreview.colors = EqualizerLayout.colors(levels: updated)
             }
             if let self, self.equalizerDisplayGeneration == generation {
                 self.equalizerDisplayTask = nil
+            }
+        }
+        equalizerKeyboardTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: Self.equalizerKeyboardInterval)
+                guard let self, !Task.isCancelled, self.equalizerDisplayGeneration == generation,
+                      self.equalizerEnabled else { break }
+                self.scheduleEqualizerUpdate()
+            }
+            if let self, self.equalizerDisplayGeneration == generation {
+                self.equalizerKeyboardTask = nil
             }
         }
     }

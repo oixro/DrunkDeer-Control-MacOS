@@ -234,7 +234,12 @@ public final class DeviceSession {
             guard hid.isConnected else { throw DeviceSessionError.notConnected }
             let packets: [[UInt8]]
             if lighting.effect == LightingCatalog.customLightingCode {
-                packets = Packets.customLightingPackets(colors: customColors, brightness: lighting.brightness)
+                // Select custom lighting as the keyboard's mode first, then send the 82 key
+                // colours. Without the mode-select packet the keyboard keeps its previously
+                // saved preset mode and briefly shows it over the custom frames (the
+                // orange/red whole-keyboard flash while the equalizer is running).
+                packets = [Packets.customLightingModeSelect(brightness: lighting.brightness)]
+                    + Packets.customLightingPackets(colors: customColors, brightness: lighting.brightness)
             } else {
                 packets = [Packets.ledMode(lighting)]
             }

@@ -167,6 +167,7 @@ final class AppModel: ObservableObject {
     var equalizerDisplayLevels: [Double] = Array(repeating: 0, count: EqualizerLayout.bandCount)
     var equalizerDisplaySmoother = EqualizerDisplaySmoother()
     var equalizerDisplayTask: Task<Void, Never>?
+    var equalizerKeyboardTask: Task<Void, Never>?
     var equalizerDisplayGeneration = 0
     var equalizerNonZeroSeen = false
     var equalizerStartedAt: Date?
