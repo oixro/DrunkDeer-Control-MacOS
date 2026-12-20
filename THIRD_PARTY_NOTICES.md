@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-DrunkDeer Menu is an independent, unofficial local tool. It is not affiliated with DrunkDeer.
+DrunkDeer Control is an independent, unofficial local tool. It is not affiliated with DrunkDeer.
 
 ## Protocol reference — svumo/DrunkDeer-Control (MIT)
 

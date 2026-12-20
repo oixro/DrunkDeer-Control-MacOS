@@ -92,7 +92,7 @@ struct SettingsView: View {
 
             settingToggle(
                 title: L10n.t("Автозапуск приложения", "Launch at login"),
-                subtitle: L10n.t("Запускать DrunkDeer Menu автоматически при входе в систему.", "Start DrunkDeer Menu automatically when you log in."),
+                subtitle: L10n.t("Запускать DrunkDeer Control автоматически при входе в систему.", "Start DrunkDeer Control automatically when you log in."),
                 isOn: Binding(
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }

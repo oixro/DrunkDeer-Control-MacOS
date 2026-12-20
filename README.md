@@ -1,7 +1,7 @@
-# DrunkDeer Menu
+# DrunkDeer Control
 
 <p align="center">
-  <img src="docs/screenshots/trigger-dark.png" alt="DrunkDeer Menu — Rapid Trigger в окне macOS 27" width="900">
+  <img src="docs/screenshots/trigger-dark.png" alt="DrunkDeer Control — Rapid Trigger в окне macOS 27" width="900">
 </p>
 
 <p align="center">
@@ -43,15 +43,21 @@
 [**Releases**](https://github.com/oixro/DrunkDeer-Control-MacOS/releases/latest) при каждом обновлении
 версии в `main`:
 
-- **`DrunkDeer-Menu-<версия>.dmg`** — откройте образ и перетащите «DrunkDeer Menu» в «Программы»;
-- **`DrunkDeer-Menu-<версия>.zip`** — распакуйте и переместите приложение в «Программы».
+- **`DrunkDeerControl-forMacOS-v<версия>.dmg`** — откройте образ и перетащите «DrunkDeer Control» в «Программы»;
+- **`DrunkDeerControl-forMacOS-v<версия>.zip`** — распакуйте и переместите приложение в «Программы».
 
 > Приложение подписано **ad-hoc** (без Developer ID и нотаризации). При первом запуске macOS
 > может сообщить, что разработчик не подтверждён: нажмите по приложению правой кнопкой →
 > **«Открыть» → «Открыть»** либо выполните в Терминале:
 > ```bash
-> xattr -dr com.apple.quarantine "/Applications/DrunkDeer Menu.app"
+> xattr -dr com.apple.quarantine "/Applications/DrunkDeer Control.app"
 > ```
+
+> **После переименования приложения (v1.0.20):** оно использует новый
+> идентификатор `local.oixro.drunkdeer-control`, поэтому macOS попросит заново выдать
+> разрешения «Мониторинг ввода», «Универсальный доступ» и «Запись экрана и системного аудио».
+> Сохранённые настройки, профили и раскладка автоматически переносятся из старой папки
+> `~/Library/Application Support/DrunkDeerMenu` в `~/Library/Application Support/DrunkDeerControl`.
 
 ## Скриншоты
 
@@ -78,12 +84,12 @@
 
 ## Возможности
 
-DrunkDeer Menu — нативная macOS-альтернатива официальному веб-драйверу DrunkDeer для клавиатуры
+DrunkDeer Control — нативная macOS-альтернатива официальному веб-драйверу DrunkDeer для клавиатуры
 A75 ANSI. Приложение работает с той же клавиатурой напрямую через USB HID, повторяет основные
 функции веб-версии (Rapid Trigger, RDT/Last Win, переназначение слоёв, подсветка, профили), но не
 требует браузера и добавляет возможности, которых в веб-драйвере нет.
 
-### Только в DrunkDeer Menu
+### Только в DrunkDeer Control
 
 - **Живое нажатие.** На вкладке Rapid Trigger клавиши на схеме A75 заполняются снизу вверх
   пропорционально глубине хода (`0xB7`, ре-арм через 20 мс). Шкала как в официальном драйвере:
@@ -147,12 +153,12 @@ git clone https://github.com/oixro/DrunkDeer-Control-MacOS.git
 cd DrunkDeer-Control-MacOS
 
 swift test                   # 94 модульных теста (Swift Testing)
-scripts/build-app.sh         # release-сборка -> dist/DrunkDeer Menu.app (ad-hoc подпись)
-scripts/package-release.sh   # dist/DrunkDeer-Menu-<версия>.dmg и .zip для релиза
-open "dist/DrunkDeer Menu.app"
+scripts/build-app.sh         # release-сборка -> dist/DrunkDeer Control.app (ad-hoc подпись)
+scripts/package-release.sh   # dist/DrunkDeerControl-forMacOS-v<версия>.dmg и .zip для релиза
+open "dist/DrunkDeer Control.app"
 ```
 
-Готовое приложение лежит в `dist/DrunkDeer Menu.app`. Оно собрано ad-hoc для локального
+Готовое приложение лежит в `dist/DrunkDeer Control.app`. Оно собрано ad-hoc для локального
 использования; установщик и драйверы не нужны. При каждом пуше в `main`, меняющем код,
 ресурсы или скрипты, workflow **AutoDeploy** (`.github/workflows/release.yml`) прогоняет тесты,
 собирает приложение, упаковывает DMG/ZIP и создаёт или обновляет GitHub Release с тегом
@@ -162,10 +168,10 @@ open "dist/DrunkDeer Menu.app"
 ## Разрешение «Мониторинг ввода»
 
 При первом обычном запуске macOS может запросить **«Мониторинг ввода»** (Input Monitoring) для
-`DrunkDeer Menu`. Если в окне показан баннер «Нужен доступ к клавиатуре»:
+`DrunkDeer Control`. Если в окне показан баннер «Нужен доступ к клавиатуре»:
 
 1. Нажмите «Открыть настройки».
-2. Включите `DrunkDeer Menu` в разделе «Конфиденциальность и безопасность → Мониторинг ввода».
+2. Включите `DrunkDeer Control` в разделе «Конфиденциальность и безопасность → Мониторинг ввода».
 3. Вернитесь в приложение и нажмите «Проверить снова».
 
 Приложение не sandbox-ится и не обращается к сети, кроме проверки/загрузки официального
@@ -344,7 +350,7 @@ open "dist/DrunkDeer Menu.app"
 
 ## Хранение данных
 
-`~/Library/Application Support/DrunkDeerMenu/state.json` — атомарная запись JSON: 126 настроек
+`~/Library/Application Support/DrunkDeerControl/state.json` — атомарная запись JSON: 126 настроек
 точек, переназначения трёх слоёв (`remapOverrides`, `fn1Overrides`, `fn2Overrides`),
 скрытые пресеты подсветки (`hiddenLightingEffects`), тумблер «Яркость нобом»
 (`fnKnobBrightnessEnabled`), порог сканирования (`scanThresholdPercent`), авто-проверка прошивки
@@ -372,7 +378,7 @@ Sources/DrunkDeerKit/      протокол, IOHID, архивы/прошивк�
   FlashPlan.swift          старый план 0xF9 (оставлен для истории/тестов)
   BootloaderProtocol.swift RYMicro-загрузчик: A5→1101→getv→0x31/0x32/0x33, стабы, ACK
   StateStore.swift         атомарное хранение состояния
-Sources/DrunkDeerMenu/     AppKit-оболочка (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
+Sources/DrunkDeerControl/     AppKit-оболочка (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
 Sources/ddctl/             dev CLI: info, firmware-check, live-selftest, tracking
 Tests/DrunkDeerKitTests/   68 тестов (Swift Testing): пакеты, слои, live-tracking, архивы, state, bootloader
 Resources/                 Info.plist, AppIcon.icns
@@ -445,7 +451,7 @@ RT off. **Запускайте только если согласны на вр�
 - Каждая новая фича увеличивает **patch-версию**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) — только по прямому указанию пользователя.
 - Версия хранится в `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) и
-  показывается в сайдбаре из бандла. Текущая версия — **1.0.19** (порог сканирования — 1.0.1,
+  показывается в сайдбаре из бандла. Текущая версия — **1.0.20** (порог сканирования — 1.0.1,
   настройки приложения — 1.0.2, путь прошивки — 1.0.3, рабочая перепрошивка из приложения,
   подсказка о смене режима Mac/Windows и кнопка «Перепрошить» — 1.0.4; функции официального
   веб-драйвера: RDT/Last Win, пресеты и сброс клавиш, «Своя подсветка», профили, подсказка по
@@ -458,7 +464,8 @@ RT off. **Запускайте только если согласны на вр�
   превью при выключенном эквалайзере и анимированное демо — 1.0.15; исправление сохранения
   раскладки и баннера после прошивки — 1.0.16; авто-публикация релиза AutoDeploy — 1.0.17;
   исправление live-tracking при обновлениях подсветки (Fn + ноб) — 1.0.18; отключение
-  доп. функций на время эквалайзера — 1.0.19). Правила также зафиксированы
+  доп. функций на время эквалайзера — 1.0.19; переименование приложения в DrunkDeer Control
+  и миграция настроек — 1.0.20). Правила также зафиксированы
   в
   [`AGENTS.md`](AGENTS.md).
 

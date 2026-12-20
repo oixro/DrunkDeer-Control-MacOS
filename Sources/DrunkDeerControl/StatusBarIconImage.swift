@@ -12,7 +12,7 @@ enum StatusBarIconImage {
         case StatusBarIconCatalog.appIconSymbol:
             return appIcon(resourcePrefix: "StatusBarIcon")
         default:
-            let image = NSImage(systemSymbolName: id, accessibilityDescription: "DrunkDeer Menu")
+            let image = NSImage(systemSymbolName: id, accessibilityDescription: "DrunkDeer Control")
             image?.isTemplate = true
             return image
         }
@@ -35,7 +35,7 @@ enum StatusBarIconImage {
         }
         guard added else { return nil }
         image.isTemplate = true
-        image.accessibilityDescription = "DrunkDeer Menu"
+        image.accessibilityDescription = "DrunkDeer Control"
         cache[resourcePrefix] = image
         return image
     }

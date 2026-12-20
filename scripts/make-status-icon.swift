@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-// Renders monochrome template menu-bar versions of the DrunkDeer Menu Dock icon (rounded tile,
+// Renders monochrome template menu-bar versions of the DrunkDeer Control Dock icon (rounded tile,
 // two small keycaps, amber-style "D" keycap and status dot). Both are alpha masks used as
 // template images, so macOS tints them like SF Symbols in light/dark menu bars.
 //   - StatusBarIcon*.png      — outline style ("app-icon")

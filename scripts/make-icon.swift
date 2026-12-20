@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-// Renders the DrunkDeer Menu Dock icon: a dark rounded tile with two keycaps and an amber "D" key.
+// Renders the DrunkDeer Control Dock icon: a dark rounded tile with two keycaps and an amber "D" key.
 // Run from the repository root: `swift scripts/make-icon.swift`
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)

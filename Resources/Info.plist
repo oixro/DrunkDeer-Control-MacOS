@@ -5,23 +5,23 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>ru</string>
     <key>CFBundleExecutable</key>
-    <string>DrunkDeerMenu</string>
+    <string>DrunkDeerControl</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>local.oixro.drunkdeer-menu</string>
+    <string>local.oixro.drunkdeer-control</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>DrunkDeer Menu</string>
+    <string>DrunkDeer Control</string>
     <key>CFBundleDisplayName</key>
-    <string>DrunkDeer Menu</string>
+    <string>DrunkDeer Control</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.19</string>
+    <string>1.0.20</string>
     <key>CFBundleVersion</key>
-    <string>20</string>
+    <string>21</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
@@ -31,7 +31,7 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>DrunkDeer Menu анализирует системный звук, чтобы показывать эквалайзер на подсветке клавиатуры. Звук обрабатывается в реальном времени и не записывается.</string>
+    <string>DrunkDeer Control анализирует системный звук, чтобы показывать эквалайзер на подсветке клавиатуры. Звук обрабатывается в реальном времени и не записывается.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Local build for personal use</string>
 </dict>

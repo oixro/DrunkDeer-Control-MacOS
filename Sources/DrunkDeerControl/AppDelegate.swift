@@ -53,24 +53,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         let mainMenu = NSMenu()
         let appItem = NSMenuItem()
         mainMenu.addItem(appItem)
-        let appMenu = NSMenu(title: "DrunkDeer Menu")
+        let appMenu = NSMenu(title: "DrunkDeer Control")
         appItem.submenu = appMenu
 
-        let openItem = NSMenuItem(title: L10n.t("Открыть DrunkDeer Menu", "Open DrunkDeer Menu"), action: #selector(openFromMenu), keyEquivalent: "0")
+        let openItem = NSMenuItem(title: L10n.t("Открыть DrunkDeer Control", "Open DrunkDeer Control"), action: #selector(openFromMenu), keyEquivalent: "0")
         openItem.target = self
         appMenu.addItem(openItem)
         appMenu.addItem(.separator())
 
-        let aboutItem = NSMenuItem(title: L10n.t("О DrunkDeer Menu", "About DrunkDeer Menu"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: L10n.t("О DrunkDeer Control", "About DrunkDeer Control"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         aboutItem.target = NSApp
         appMenu.addItem(aboutItem)
         appMenu.addItem(.separator())
 
-        let hideItem = NSMenuItem(title: L10n.t("Скрыть DrunkDeer Menu", "Hide DrunkDeer Menu"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideItem = NSMenuItem(title: L10n.t("Скрыть DrunkDeer Control", "Hide DrunkDeer Control"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         hideItem.target = NSApp
         appMenu.addItem(hideItem)
 
-        let quitItem = NSMenuItem(title: L10n.t("Завершить DrunkDeer Menu", "Quit DrunkDeer Menu"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L10n.t("Завершить DrunkDeer Control", "Quit DrunkDeer Control"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.target = NSApp
         appMenu.addItem(quitItem)
 
@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         )
         window.contentViewController = hosting
         window.setContentSize(NSSize(width: 940, height: 700))
-        window.title = "DrunkDeer Menu"
+        window.title = "DrunkDeer Control"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
@@ -231,8 +231,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            button.toolTip = "DrunkDeer Menu"
-            button.setAccessibilityLabel("DrunkDeer Menu")
+            button.toolTip = "DrunkDeer Control"
+            button.setAccessibilityLabel("DrunkDeer Control")
             button.target = self
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -246,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         if let image = StatusBarIconImage.image(for: model.statusItemIcon) {
             button.image = image
         } else {
-            let fallback = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "DrunkDeer Menu")
+            let fallback = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "DrunkDeer Control")
             fallback?.isTemplate = true
             button.image = fallback
         }

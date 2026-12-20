@@ -274,4 +274,42 @@ import Testing
         #expect(normalized.profiles[1].id != normalized.profiles[0].id)
         #expect(normalized.activeProfileID == normalized.profiles[0].id)
     }
+
+    @Test func migratesLegacyStateDirectoryOnFirstLaunch() throws {
+        try withTempDirectory { root in
+            let legacy = root.appendingPathComponent("DrunkDeerMenu", isDirectory: true)
+            let current = root.appendingPathComponent("DrunkDeerControl", isDirectory: true)
+            try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+            var state = PersistedState.default()
+            state.lighting = LightingState(effect: 4, colorIndex: 6, brightness: 9, speed: 0)
+            state.remapOverrides = [115: .hid(70)]
+            let legacyStore = StateStore(directory: legacy)
+            try legacyStore.save(state)
+
+            StateStore.migrateLegacyStateIfNeeded(to: current, legacyDirectory: legacy)
+            let loaded = StateStore(directory: current).load()
+            #expect(loaded.lighting == state.lighting)
+            #expect(loaded.remapOverrides == state.remapOverrides)
+            // The legacy file stays in place as a backup.
+            #expect(FileManager.default.fileExists(atPath: legacy.appendingPathComponent("state.json").path))
+        }
+    }
+
+    @Test func migrationDoesNotOverwriteExistingNewState() throws {
+        try withTempDirectory { root in
+            let legacy = root.appendingPathComponent("DrunkDeerMenu", isDirectory: true)
+            let current = root.appendingPathComponent("DrunkDeerControl", isDirectory: true)
+            try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: current, withIntermediateDirectories: true)
+            var oldState = PersistedState.default()
+            oldState.scanThresholdPercent = 33
+            try StateStore(directory: legacy).save(oldState)
+            var newState = PersistedState.default()
+            newState.scanThresholdPercent = 5
+            try StateStore(directory: current).save(newState)
+
+            StateStore.migrateLegacyStateIfNeeded(to: current, legacyDirectory: legacy)
+            #expect(StateStore(directory: current).load().scanThresholdPercent == 5)
+        }
+    }
 }

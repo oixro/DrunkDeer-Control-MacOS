@@ -29,7 +29,7 @@ final class SystemAudioTap: @unchecked Sendable {
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
     private var timer: DispatchSourceTimer?
-    private let queue = DispatchQueue(label: "local.oixro.drunkdeer-menu.equalizer", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "local.oixro.drunkdeer-control.equalizer", qos: .userInteractive)
     private let lock = NSLock()
     private var samples: [Float] = []
     private var spectrum: EqualizerSpectrum?
@@ -40,7 +40,7 @@ final class SystemAudioTap: @unchecked Sendable {
         if isRunning { return }
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
         description.uuid = UUID()
-        description.name = "DrunkDeer Menu Equalizer"
+        description.name = "DrunkDeer Control Equalizer"
         description.isPrivate = true
         description.muteBehavior = .unmuted
 
@@ -62,7 +62,7 @@ final class SystemAudioTap: @unchecked Sendable {
         }
 
         let aggregateDescription: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "DrunkDeer Menu Equalizer",
+            kAudioAggregateDeviceNameKey: "DrunkDeer Control Equalizer",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,

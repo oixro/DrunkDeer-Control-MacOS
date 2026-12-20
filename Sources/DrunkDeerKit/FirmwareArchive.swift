@@ -146,7 +146,7 @@ public enum FirmwareArchive {
             return try evaluateFolder(root: root, match: match, sourceName: sourceName, sourcePath: sourceURL.path, sourceIsOnline: false, packageVersion: pkg)
         }
 
-        let temp = fm.temporaryDirectory.appendingPathComponent("DrunkDeerMenu-extract-\(UUID().uuidString)", isDirectory: true)
+        let temp = fm.temporaryDirectory.appendingPathComponent("DrunkDeerControl-extract-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: temp, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: temp) }
         try extract(archive: sourceURL, to: temp)
@@ -162,7 +162,7 @@ public enum FirmwareArchive {
         guard fm.fileExists(atPath: archiveURL.path) else {
             throw FirmwareError.extractionFailed(KitL10n.t("архив не найден: \(archiveURL.path)", "archive not found: \(archiveURL.path)"))
         }
-        let temp = fm.temporaryDirectory.appendingPathComponent("DrunkDeerMenu-extract-\(UUID().uuidString)", isDirectory: true)
+        let temp = fm.temporaryDirectory.appendingPathComponent("DrunkDeerControl-extract-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: temp, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: temp) }
         try extract(archive: archiveURL, to: temp)

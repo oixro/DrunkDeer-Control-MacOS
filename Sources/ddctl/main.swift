@@ -38,7 +38,7 @@ func runCLI(_ args: [String]) async -> Int32 {
 
 func printUsage() {
     print("""
-    ddctl — DrunkDeer Menu developer CLI
+    ddctl — DrunkDeer Control developer CLI
       ddctl info [--timeout seconds]
       ddctl firmware-check
       ddctl live-selftest

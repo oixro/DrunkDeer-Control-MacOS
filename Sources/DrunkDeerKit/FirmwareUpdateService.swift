@@ -151,7 +151,7 @@ public final class FirmwareUpdateService {
             throw FirmwareError.extractionFailed(KitL10n.t("официальный сервер вернул пустой архив", "official server returned an empty archive"))
         }
         let fm = FileManager.default
-        let folder = fm.temporaryDirectory.appendingPathComponent("DrunkDeerMenu-download-\(UUID().uuidString)", isDirectory: true)
+        let folder = fm.temporaryDirectory.appendingPathComponent("DrunkDeerControl-download-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let name = remoteURL.lastPathComponent.isEmpty ? "DrunkdeerUpdater.zip" : remoteURL.lastPathComponent
         let file = folder.appendingPathComponent(name)

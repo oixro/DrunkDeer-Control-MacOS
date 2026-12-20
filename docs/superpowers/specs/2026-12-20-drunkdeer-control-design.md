@@ -1,4 +1,4 @@
-# DrunkDeer Menu — дизайн нативного macOS-приложения
+# DrunkDeer Control — дизайн нативного macOS-приложения
 
 Дата: 2026-12-20
 Статус: одобрено пользователем; UI пересмотрен 2026-12-20 — полноценное окно настроек + информационный popover в строке меню (нативное приложение; иконка в Dock; прошивка внутри приложения)
@@ -101,8 +101,8 @@ USB-устройством, без браузера, фоновых демоно
 ## 5. Архитектура
 
 ```
-drunkdeer-menu/
-  Package.swift                  SwiftPM, macOS 26+, продукты: DrunkDeerKit, DrunkDeerMenu, ddctl
+drunkdeer-control/
+  Package.swift                  SwiftPM, macOS 26+, продукты: DrunkDeerKit, DrunkDeerControl, ddctl
   Sources/DrunkDeerKit/          протокол, HID, архивы прошивки, локальное хранилище; без SwiftUI
     Protocol.swift               пакеты, парсеры, раскладка A75, каталог подсветки, HID-коды
     HIDController.swift          IOHIDManager, жизненный цикл устройства, request/reply, события
@@ -110,7 +110,7 @@ drunkdeer-menu/
     FirmwareArchive.swift        поиск/распаковка архива, разбор ini, выбор совместимого образа
     FirmwareFlasher.swift        план прошивки и HID-поток 0xF9
     SettingsStore.swift          UserDefaults: remap overrides, калибровки, выбранный архив
-  Sources/DrunkDeerMenu/         AppKit-оболочка + SwiftUI-окно и status-popover
+  Sources/DrunkDeerControl/         AppKit-оболочка + SwiftUI-окно и status-popover
     AppDelegate.swift            NSStatusItem, NSPopover, NSWindow (окно настроек), Dock-иконка, меню
     AppModel.swift               @MainActor-состояние UI, связывает HIDController, DeviceSession и сервисы
     Views/MainWindowView.swift   окно: сайдбар (модель/статус + 4 раздела) + контент + статус-строка
@@ -119,7 +119,7 @@ drunkdeer-menu/
   Sources/ddctl/main.swift       dev CLI: info / live-проверки / firmware-eval / firmware-check
   Tests/DrunkDeerKitTests/       XCTest: golden-пакеты, парсеры, архив, прошивка, раскладка
   Resources/AppIcon.icns         иконка Dock (генерируется скриптом)
-  scripts/build-app.sh           release-сборка → dist/DrunkDeer Menu.app, ad-hoc codesign
+  scripts/build-app.sh           release-сборка → dist/DrunkDeer Control.app, ad-hoc codesign
   docs/…                         этот дизайн, план, README
 ```
 
@@ -182,7 +182,7 @@ drunkdeer-menu/
 - При первом запуске/подключении RT-тумблер берётся из identity; если на клавиатуре RT уже был
   включён, UI показывает «вкл», а локальные значения слайдеров (2.0/0.2/0.2) применятся только по
   кнопке «Применить».
-- `SettingsStore` (JSON в `~/Library/Application Support/DrunkDeerMenu/state.json`, атомарная
+- `SettingsStore` (JSON в `~/Library/Application Support/DrunkDeerControl/state.json`, атомарная
   запись): `keySettings` (126), `remapOverrides`, `lighting`, `selectedArchive`, `needsReapply`.
 
 ### 5.4 Протокол записи
@@ -293,10 +293,10 @@ drunkdeer-menu/
 
 - `NSApplication` с политикой `.regular` (иконка в Dock). При запуске открывается главное окно
   `NSWindow` (SwiftUI `MainWindowView`), стартовый размер **940×680 pt**, минимум 820×600 pt;
-  стиль `.titled, .closable, .miniaturizable, .resizable`, заголовок «DrunkDeer Menu», окно
+  стиль `.titled, .closable, .miniaturizable, .resizable`, заголовок «DrunkDeer Control», окно
   центрируется. Закрытие окна не завершает приложение: оно остаётся в Dock и строке меню;
   повторное открытие — клик по иконке в Dock, кнопка «Открыть приложение» в status-popover,
-  пункт меню приложения ⌘0 или левая кнопка мыши по пункту «Открыть DrunkDeer Menu» в Dock.
+  пункт меню приложения ⌘0 или левая кнопка мыши по пункту «Открыть DrunkDeer Control» в Dock.
 - Внешний вид: системные светлая/тёмная темы; фон окна — системный `windowBackgroundColor`,
   сайдбар — `.regularMaterial` или `controlBackgroundColor`; акцент — янтарный `#F2A33A`
   (системный синий не используем). Типографика системная (SF), заголовки разделов 20 pt semibold,
@@ -419,7 +419,7 @@ drunkdeer-menu/
   «D» и янтарной точкой; генерируется скриптом в `Resources/AppIcon.icns`.
 - Клик по иконке Dock при скрытом/закрытом окне показывает главное окно (`applicationShouldHandleReopen`
   → `showMainWindow()`); при видимом окне — выводит его вперёд.
-- Меню приложения: «Открыть DrunkDeer Menu» (⌘0), «О DrunkDeer Menu», «Скрыть» (⌘H), «Завершить»
+- Меню приложения: «Открыть DrunkDeer Control» (⌘0), «О DrunkDeer Control», «Скрыть» (⌘H), «Завершить»
   (⌘Q). Закрытие окна и popover не завершает приложение.
 - Локализация: русский UI; названия эффектов — русские переводы из официального бандла («Выкл.»,
   «Вращение», «Спектральный свет» и т.д. — точные подписи в каталоге из плана).
@@ -1207,8 +1207,8 @@ drunkdeer-menu/
   «Releases» GitHub без ручной сборки.
 - **Решение.**
   - `scripts/package-release.sh`: читает версию из `Resources/Info.plist`, собирает
-    `dist/DrunkDeer-Menu-<версия>.dmg` (staging с `DrunkDeer Menu.app` и симлинком на
-    `/Applications`, `hdiutil ... UDZO`) и `dist/DrunkDeer-Menu-<версия>.zip`
+    `dist/DrunkDeerControl-forMacOS-v<версия>.dmg` (staging с `DrunkDeer Control.app` и симлинком на
+    `/Applications`, `hdiutil ... UDZO`) и `dist/DrunkDeerControl-forMacOS-v<версия>.zip`
     (`ditto -c -k --keepParent`).
   - `.github/workflows/release.yml` (AutoDeploy): `macos-26`, `contents: write`, триггеры
     `push` в `main` по путям кода/ресурсов/тестов/скриптов и `workflow_dispatch`; шаги
@@ -1264,3 +1264,24 @@ drunkdeer-menu/
   музыкой `trackcap` не видит `B7`-чанков (live-tracking выключен), event tap остановлен,
   эквалайзер работает без пауз; при выключении эквалайзера трекинг и Fn + ноб возвращаются.
   Версия **1.0.19** (`CFBundleVersion 20`).
+
+
+### 13.24 Переименование в DrunkDeer Control (версия 1.0.20)
+
+- **Задача.** Заменить старое название `DrunkDeer Menu` / `DrunkDeerMenu` / `drunkdeer-menu`
+  на `DrunkDeer Control` во всех пользовательских и репозиторных местах.
+- **Решение.** Переименованы SwiftPM-цель и продукт (`DrunkDeerControl`), каталог
+  `Sources/DrunkDeerControl`, `CFBundleName`/`CFBundleDisplayName`/`CFBundleExecutable`,
+  `CFBundleIdentifier` (`local.oixro.drunkdeer-control`), строки UI и accessibility,
+  меню приложения, окно, popover, `SystemAudioTap`, `scripts/build-app.sh`,
+  `scripts/package-release.sh`, `.github/workflows/release.yml`, README, AGENTS и docs
+  (файлы плана и спецификации переименованы в `2026-12-20-drunkdeer-control*`).
+  Релизные ассеты: `DrunkDeerControl-forMacOS-v<версия>.dmg/.zip`.
+- **Миграция данных.** `StateStore` использует `~/Library/Application Support/DrunkDeerControl`;
+  при первом запуске, если нового `state.json` нет, копирует старый из
+  `~/Library/Application Support/DrunkDeerMenu/state.json` (старый файл остаётся резервной
+  копией). Новый `state.json` никогда не перезаписывается миграцией.
+- **Проверка.** `swift test` — 96 тестов в 16 сьютах (добавлены тесты миграции). Сборка
+  `dist/DrunkDeer Control.app`, подпись ad-hoc проверена; приложение запущено,
+  состояние перенесено, UI показывает новое имя и версию 1.0.20. AutoDeploy публикует релиз
+  v1.0.20 с новыми именами ассетов.

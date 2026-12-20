@@ -1,4 +1,4 @@
-# DrunkDeer Menu — правила работы
+# DrunkDeer Control — правила работы
 
 ## Версионирование
 
@@ -16,11 +16,11 @@
 ```bash
 swift test
 scripts/build-app.sh
-codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
+codesign --verify --deep --strict "dist/DrunkDeer Control.app"
 ```
 
 - Приложение для проверки запускать напрямую из бандла:
-  `dist/DrunkDeer Menu.app/Contents/MacOS/DrunkDeerMenu --dark`
+  `dist/DrunkDeer Control.app/Contents/MacOS/DrunkDeerControl --dark`
   (запуск из Finder/`open` может не унаследовать разрешение «Мониторинг ввода»).
 - После проверки — `git add -A && git commit && git push origin main`.
 
@@ -267,11 +267,11 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   concurrency `autodeploy-release` без отмены.
 - Шаги: `macos-26` (arm64) → `swift test` → чтение версии из `Resources/Info.plist`
   (`CFBundleShortVersionString`, `CFBundleVersion`) → `scripts/build-app.sh` →
-  `codesign --verify --deep --strict "dist/DrunkDeer Menu.app"` → `scripts/package-release.sh` →
+  `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` → `scripts/package-release.sh` →
   публикация через предустановленный `gh` с `GITHUB_TOKEN`.
-- Артефакты релиза: `DrunkDeer-Menu-<версия>.dmg` (образ с приложением и ссылкой на
-  `/Applications`) и `DrunkDeer-Menu-<версия>.zip` (`ditto --keepParent`). Тег — `v<версия>`,
-  заголовок `DrunkDeer Menu <версия>`, `--latest`. Если релиз с тегом уже есть (повторный пуш
+- Артефакты релиза: `DrunkDeerControl-forMacOS-v<версия>.dmg` (образ с приложением и ссылкой на
+  `/Applications`) и `DrunkDeerControl-forMacOS-v<версия>.zip` (`ditto --keepParent`). Тег — `v<версия>`,
+  заголовок `DrunkDeer Control <версия>`, `--latest`. Если релиз с тегом уже есть (повторный пуш
   без смены версии), ассеты перезаливаются с `--clobber`, тело релиза не меняется.
 - Новый релиз создаётся с `--generate-notes`, затем тело дополняется шапкой «Скачать» и
   предупреждением про ad-hoc подпись / Gatekeeper (`xattr -dr com.apple.quarantine ...`).
@@ -321,3 +321,22 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
 - Версия **1.0.19** (`CFBundleVersion 20`). Проверка: с включённым эквалайзером и музыкой
   `trackcap` не видит `B7`-чанков (трекинг выключен), event tap остановлен, эквалайзер шлёт
   lighting-пакеты без пауз; `swift test` — 94 теста; AutoDeploy публикует v1.0.19.
+
+## Переименование в DrunkDeer Control (v1.0.20)
+
+- Приложение, бандл, исполняемый файл, SwiftPM-цель/продукт, скрипты, workflow, README, docs и
+  пользовательские строки переименованы: приложение — **DrunkDeer Control**, SwiftPM-цель и
+  исполняемый файл — `DrunkDeerControl`, пакет — `DrunkDeerControl-forMacOS-v<версия>.dmg/.zip`.
+- `CFBundleIdentifier`: `local.oixro.drunkdeer-control`; `CFBundleExecutable`:
+  `DrunkDeerControl`; бандл `dist/DrunkDeer Control.app`; релизные ассеты
+  `DrunkDeerControl-forMacOS-v<версия>.dmg/.zip`; DMG-том `DrunkDeer Control <версия>`.
+- SwiftPM-цель перенесена в `Sources/DrunkDeerControl`; `Package.swift`:
+  name/product/target `DrunkDeerControl`.
+- `StateStore`: новая папка `~/Library/Application Support/DrunkDeerControl`; при первом
+  запуске, если нового `state.json` нет, старый `~/Library/Application Support/DrunkDeerMenu/state.json`
+  копируется в новую папку (старый файл остаётся как резервная копия). Добавлены тесты
+  `migratesLegacyStateDirectoryOnFirstLaunch` и `migrationDoesNotOverwriteExistingNewState`.
+- Смена bundle id сбрасывает TCC-разрешения (Input Monitoring, Accessibility, System Audio) и
+  регистрацию автозапуска — пользователю нужно выдать разрешения заново; это указано в README.
+- GitHub-репозиторий остаётся `oixro/DrunkDeer-Control-MacOS`. Версия **1.0.20**
+  (`CFBundleVersion 21`), `swift test` — 96 тестов в 16 сьютах, AutoDeploy публикует v1.0.20.

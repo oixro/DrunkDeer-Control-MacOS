@@ -21,7 +21,7 @@ struct EmptyStateView: View {
                     .foregroundStyle(.secondary)
                 Text(L10n.t("Нужен доступ к клавиатуре", "Keyboard access required"))
                     .font(.title3.weight(.semibold))
-                Text(L10n.t("Разрешите «Мониторинг ввода» для DrunkDeer Menu в системных настройках, затем нажмите «Проверить снова».", "Allow Input Monitoring for DrunkDeer Menu in System Settings, then press Check again."))
+                Text(L10n.t("Разрешите «Мониторинг ввода» для DrunkDeer Control в системных настройках, затем нажмите «Проверить снова».", "Allow Input Monitoring for DrunkDeer Control in System Settings, then press Check again."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

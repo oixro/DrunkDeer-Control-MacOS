@@ -286,7 +286,7 @@ struct StatusPopoverView: View {
             .deerCard(padding: 12, cornerRadius: 18)
         case .permissionDenied:
             VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.t("Разрешите «Мониторинг ввода» для DrunkDeer Menu в системных настройках.", "Allow Input Monitoring for DrunkDeer Menu in System Settings."))
+                Text(L10n.t("Разрешите «Мониторинг ввода» для DrunkDeer Control в системных настройках.", "Allow Input Monitoring for DrunkDeer Control in System Settings."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Button(L10n.t("Открыть настройки", "Open Settings"), action: onOpenSettings)

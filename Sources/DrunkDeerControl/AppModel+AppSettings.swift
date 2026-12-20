@@ -48,7 +48,7 @@ extension AppModel {
         launchAtLogin = status == .enabled
         switch status {
         case .requiresApproval:
-            launchAtLoginDetail = L10n.t("Разрешите DrunkDeer Menu в «Системные настройки → Основные → Элементы входа».", "Allow DrunkDeer Menu in System Settings → General → Login Items.")
+            launchAtLoginDetail = L10n.t("Разрешите DrunkDeer Control в «Системные настройки → Основные → Элементы входа».", "Allow DrunkDeer Control in System Settings → General → Login Items.")
         case .notFound:
             launchAtLoginDetail = L10n.t("Автозапуск доступен, когда приложение лежит в папке «Программы» (Applications).", "Launch at login is available when the app is located in the Applications folder.")
         default:

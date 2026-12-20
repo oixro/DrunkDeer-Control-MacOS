@@ -42,13 +42,13 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-          echo "DrunkDeer Menu ${VERSION} (${BUILD})"
+          echo "DrunkDeer Control v${VERSION} (${BUILD})"
 
       - name: Build app bundle
         run: scripts/build-app.sh
 
       - name: Verify ad-hoc signature
-        run: codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
+        run: codesign --verify --deep --strict "dist/DrunkDeer Control.app"
 
       - name: Package DMG and ZIP
         run: scripts/package-release.sh
@@ -60,29 +60,29 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          ZIP="dist/DrunkDeer-Menu-${VERSION}.zip"
-          DMG="dist/DrunkDeer-Menu-${VERSION}.dmg"
+          ZIP="dist/DrunkDeerControl-forMacOS-v${VERSION}.zip"
+          DMG="dist/DrunkDeerControl-forMacOS-v${VERSION}.dmg"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG already exists — updating assets"
             gh release upload "$TAG" "$ZIP" "$DMG" --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$TAG" --title "DrunkDeer Menu ${VERSION}" --latest --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "DrunkDeer Control v${VERSION}" --latest --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" "$ZIP" "$DMG" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "DrunkDeer Menu ${VERSION}" \
+              --title "DrunkDeer Control v${VERSION}" \
               --generate-notes \
               --latest
             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > dist/generated-notes.md
             cat > dist/install-notes.md <<'EOF'
           ## Скачать
 
-          - **DrunkDeer-Menu-@VERSION@.dmg** — откройте образ, перетащите «DrunkDeer Menu» в «Программы».
-          - **DrunkDeer-Menu-@VERSION@.zip** — распакуйте и переместите приложение в «Программы».
+          - **DrunkDeerControl-forMacOS-v@VERSION@.dmg** — откройте образ, перетащите «DrunkDeer Control» в «Программы».
+          - **DrunkDeerControl-forMacOS-v@VERSION@.zip** — распакуйте и переместите приложение в «Программы».
 
           > Приложение подписано ad-hoc (без Developer ID и нотаризации). При первом запуске macOS может сообщить, что разработчик не подтверждён: нажмите по приложению правой кнопкой → «Открыть» → «Открыть» либо выполните в Терминале:
           > ```
-          > xattr -dr com.apple.quarantine "/Applications/DrunkDeer Menu.app"
+          > xattr -dr com.apple.quarantine "/Applications/DrunkDeer Control.app"
           > ```
 
           ## Изменения

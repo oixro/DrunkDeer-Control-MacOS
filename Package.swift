@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "DrunkDeerMenu",
+    name: "DrunkDeerControl",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "DrunkDeerMenu", targets: ["DrunkDeerMenu"]),
+        .executable(name: "DrunkDeerControl", targets: ["DrunkDeerControl"]),
         .executable(name: "ddctl", targets: ["ddctl"]),
         .library(name: "DrunkDeerKit", targets: ["DrunkDeerKit"]),
     ],
@@ -15,7 +15,7 @@ let package = Package(
             linkerSettings: [.linkedFramework("IOKit")]
         ),
         .executableTarget(
-            name: "DrunkDeerMenu",
+            name: "DrunkDeerControl",
             dependencies: ["DrunkDeerKit"]
         ),
         .executableTarget(
