@@ -1,0 +1,93 @@
+name: AutoDeploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Sources/**"
+      - "Resources/**"
+      - "Tests/**"
+      - "Package.swift"
+      - "scripts/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autodeploy-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Show Swift toolchain
+        run: swift --version
+
+      - name: Run tests
+        run: swift test
+
+      - name: Read version from Info.plist
+        id: version
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Resources/Info.plist)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "DrunkDeer Menu ${VERSION} (${BUILD})"
+
+      - name: Build app bundle
+        run: scripts/build-app.sh
+
+      - name: Verify ad-hoc signature
+        run: codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
+
+      - name: Package DMG and ZIP
+        run: scripts/package-release.sh
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP="dist/DrunkDeer-Menu-${VERSION}.zip"
+          DMG="dist/DrunkDeer-Menu-${VERSION}.dmg"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — updating assets"
+            gh release upload "$TAG" "$ZIP" "$DMG" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "DrunkDeer Menu ${VERSION}" --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$ZIP" "$DMG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "DrunkDeer Menu ${VERSION}" \
+              --generate-notes \
+              --latest
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > dist/generated-notes.md
+            cat > dist/install-notes.md <<'EOF'
+          ## Скачать
+
+          - **DrunkDeer-Menu-@VERSION@.dmg** — откройте образ, перетащите «DrunkDeer Menu» в «Программы».
+          - **DrunkDeer-Menu-@VERSION@.zip** — распакуйте и переместите приложение в «Программы».
+
+          > Приложение подписано ad-hoc (без Developer ID и нотаризации). При первом запуске macOS может сообщить, что разработчик не подтверждён: нажмите по приложению правой кнопкой → «Открыть» → «Открыть» либо выполните в Терминале:
+          > ```
+          > xattr -dr com.apple.quarantine "/Applications/DrunkDeer Menu.app"
+          > ```
+
+          ## Изменения
+          EOF
+            sed -i '' "s/@VERSION@/${VERSION}/g" dist/install-notes.md
+            { cat dist/install-notes.md; echo; cat dist/generated-notes.md; } > dist/release-notes.md
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file dist/release-notes.md
+          fi

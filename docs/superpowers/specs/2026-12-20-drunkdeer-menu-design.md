@@ -1199,3 +1199,26 @@ drunkdeer-menu/
   `106→226, 107→227, 115→70`, `Fn1 92→92:03:92` проходит; HID-перехват подтверждает
   Esc→0x29, Tab→0x2B, Q→0x14, W→0x1A, S→0x16, D→0x07, Z→0x1D, X→0x1B, RightAlt→0x46.
   Версия **1.0.16** (`CFBundleVersion 17`).
+
+
+### 13.21 AutoDeploy: автоматическая публикация релизов (версия 1.0.17)
+
+- **Задача.** Сделать так, чтобы актуальную сборку приложения можно было скачать с вкладки
+  «Releases» GitHub без ручной сборки.
+- **Решение.**
+  - `scripts/package-release.sh`: читает версию из `Resources/Info.plist`, собирает
+    `dist/DrunkDeer-Menu-<версия>.dmg` (staging с `DrunkDeer Menu.app` и симлинком на
+    `/Applications`, `hdiutil ... UDZO`) и `dist/DrunkDeer-Menu-<версия>.zip`
+    (`ditto -c -k --keepParent`).
+  - `.github/workflows/release.yml` (AutoDeploy): `macos-26`, `contents: write`, триггеры
+    `push` в `main` по путям кода/ресурсов/тестов/скриптов и `workflow_dispatch`; шаги
+    `swift test` → версия из `Info.plist` → `scripts/build-app.sh` → проверка подписи →
+    `scripts/package-release.sh` → `gh release create` с тегом `v<версия>`, `--generate-notes`,
+    `--latest` и шапкой про скачивание/Gatekeeper; для существующего тега — `gh release upload
+    --clobber` и `--latest`.
+  - В README добавлен раздел «Скачать» со ссылкой на `releases/latest` и инструкцией обхода
+    Gatekeeper для ad-hoc подписи; версия поднята до **1.0.17** (`CFBundleVersion 18`).
+- **Проверка.** Локально: `scripts/build-app.sh`, `scripts/package-release.sh`,
+  `hdiutil verify`, распаковка ZIP и проверка `codesign --verify --deep --strict`. В CI:
+  workflow AutoDeploy завершается успешно, релиз `v1.0.17` содержит DMG и ZIP, ассеты
+  скачиваются по публичным URL.

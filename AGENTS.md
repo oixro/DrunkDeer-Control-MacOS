@@ -258,3 +258,23 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   с переназначениями `106→226, 107→227, 115→70` и `Fn1 92→92:03:92` проходит; HID-перехват
   подтверждает Esc→0x29, Tab→0x2B, Q→0x14, W→0x1A, S→0x16, D→0x07, Z→0x1D, X→0x1B,
   RightAlt→0x46 (PrintScreen). Версия **1.0.16** (`CFBundleVersion 17`).
+
+## AutoDeploy: релизы с вкладки «Releases» (v1.0.17)
+
+- Workflow `.github/workflows/release.yml` (имя **AutoDeploy**) запускается на `push` в `main`
+  (при изменении `Sources/**`, `Resources/**`, `Tests/**`, `Package.swift`, `scripts/**` или
+  самого workflow) и вручную через `workflow_dispatch`. `permissions: contents: write`,
+  concurrency `autodeploy-release` без отмены.
+- Шаги: `macos-26` (arm64) → `swift test` → чтение версии из `Resources/Info.plist`
+  (`CFBundleShortVersionString`, `CFBundleVersion`) → `scripts/build-app.sh` →
+  `codesign --verify --deep --strict "dist/DrunkDeer Menu.app"` → `scripts/package-release.sh` →
+  публикация через предустановленный `gh` с `GITHUB_TOKEN`.
+- Артефакты релиза: `DrunkDeer-Menu-<версия>.dmg` (образ с приложением и ссылкой на
+  `/Applications`) и `DrunkDeer-Menu-<версия>.zip` (`ditto --keepParent`). Тег — `v<версия>`,
+  заголовок `DrunkDeer Menu <версия>`, `--latest`. Если релиз с тегом уже есть (повторный пуш
+  без смены версии), ассеты перезаливаются с `--clobber`, тело релиза не меняется.
+- Новый релиз создаётся с `--generate-notes`, затем тело дополняется шапкой «Скачать» и
+  предупреждением про ad-hoc подпись / Gatekeeper (`xattr -dr com.apple.quarantine ...`).
+- Локальная проверка упаковки: `scripts/build-app.sh && scripts/package-release.sh`.
+- Правило версий прежнее: новая фича/багфикс → patch-версия в `Resources/Info.plist` → пуш в
+  `main` → AutoDeploy сам создаёт релиз. Для нового релиза версию обязательно поднимать.
