@@ -47,7 +47,7 @@ struct LightingView: View {
 
     private var sectionSubtitle: String {
         if model.equalizerEnabled {
-            return L10n.t("Эквалайзер под музыку. Остальные эффекты скрыты, пока он включён; индикатор громкости и яркости работает.", "Music equalizer. Other effects are hidden while it is on; the volume & brightness indicator keeps working.")
+            return L10n.t("Эквалайзер под музыку. Остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка) отключены, пока он включён.", "Music equalizer. Other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting) are off while it is on.")
         }
         return L10n.t("Эффект, цвет, яркость и скорость. Изменения применяются сразу.", "Effect, colour, brightness and speed. Changes apply immediately.")
     }
@@ -80,7 +80,9 @@ struct LightingView: View {
                 equalizerCard
             }
 
-            osdCard
+            if !model.equalizerEnabled {
+                osdCard
+            }
         }
         .padding(.horizontal, 24)
         .padding(.top, 16)
@@ -494,7 +496,7 @@ struct LightingView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
                         .font(.headline)
-                    Text(L10n.t("Клавиатура становится эквалайзером: 12 столбцов-полос растут снизу вверх под музыку, которая играет на Mac (градиент от зелёного к красному). Звук не записывается и не сохраняется — приложение только измеряет громкость полос. Пока эквалайзер включён, остальные эффекты скрыты; индикатор громкости и яркости продолжает работать. Для захвата системного звука нужно разрешение «Запись экрана и системного аудио».", "The keyboard becomes an equalizer: 12 frequency columns rise bottom-up with the music playing on the Mac (green→red gradient). Audio is not recorded or saved — the app only measures band loudness. While the equalizer is on, the other effects are hidden; the volume & brightness indicator keeps working. Capturing system audio requires the “Screen & System Audio Recording” permission."))
+                    Text(L10n.t("Клавиатура становится эквалайзером: 12 столбцов-полос растут снизу вверх под музыку, которая играет на Mac (градиент от зелёного к красному). Звук не записывается и не сохраняется — приложение только измеряет громкость полос. Пока эквалайзер включён, остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка, живое нажатие) отключены, чтобы не мешать плавной работе эквалайзера. Для захвата системного звука нужно разрешение «Запись экрана и системного аудио».", "The keyboard becomes an equalizer: 12 frequency columns rise bottom-up with the music playing on the Mac (green→red gradient). Audio is not recorded or saved — the app only measures band loudness. While the equalizer is on, the other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting, live key tracking) are off so the equalizer runs smoothly. Capturing system audio requires the “Screen & System Audio Recording” permission."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

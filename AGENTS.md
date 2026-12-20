@@ -302,3 +302,22 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   эквалайзером и играющей музыкой `trackcap` видит поток чанков `0xB7` (12–126 за 2 с в
   зависимости от частоты кадров эквалайзера), Fn определяется, яркость меняется. `swift test` —
   94 теста. Версия **1.0.18** (`CFBundleVersion 19`).
+
+## Эквалайзер отключает дополнительные функции (v1.0.19)
+
+- Пока `equalizerEnabled == true`, эквалайзер получает HID-канал клавиатуры целиком:
+  - `AppModel.updateLiveTracking()` не запускает live-tracking (`shouldTrack = !equalizerEnabled && ...`),
+    при включении эквалайзера поток останавливается и `clearLiveDepths()` очищает глубины;
+  - `syncKnobMonitor()` не запускает CGEventTap (`!equalizerEnabled`), поэтому Fn + ноб и
+    индикатор громкости/яркости отключены, ноб меняет громкость как обычно;
+  - `setEqualizerEnabled(true)` вызывает `cancelLightingOSD(restore: false)`, `cancelAnalogLighting()`
+    и `updateLiveTracking()`;
+  - `handleKnobKey` дополнительно проверяет `!equalizerEnabled`;
+  - `setEqualizerEnabled(false)` вызывает `updateLiveTracking()`, который снова включает трекинг
+    и event tap, если соответствующие тумблеры включены.
+- UI: при включённом эквалайзере в `LightingView` скрыта карточка OSD, обновлены подписи
+  (эквалайзер отключает доп. функции); в `RemapView` карточка «Яркость нобом» показывает
+  «Отключено, пока включён эквалайзер под музыку», тумблер заблокирован; в popover обновлён текст.
+- Версия **1.0.19** (`CFBundleVersion 20`). Проверка: с включённым эквалайзером и музыкой
+  `trackcap` не видит `B7`-чанков (трекинг выключен), event tap остановлен, эквалайзер шлёт
+  lighting-пакеты без пауз; `swift test` — 94 теста; AutoDeploy публикует v1.0.19.

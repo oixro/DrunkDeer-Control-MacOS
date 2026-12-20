@@ -141,7 +141,7 @@ struct StatusPopoverView: View {
                     Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
                         .font(.system(size: 11, weight: .medium))
                 }
-                Text(L10n.t("Остальные эффекты скрыты, пока эквалайзер включён. Индикатор громкости и яркости работает.", "Other effects are hidden while the equalizer is on. The volume & brightness indicator keeps working."))
+                Text(L10n.t("Остальные эффекты и дополнительные функции отключены, пока эквалайзер включён.", "Other effects and add-ons are off while the equalizer is on."))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)

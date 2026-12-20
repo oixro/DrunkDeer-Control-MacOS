@@ -139,11 +139,14 @@ struct RemapView: View {
                 .tint(.deerAccent)
                 .controlSize(.small)
                 .accessibilityLabel(L10n.t("Яркость нобом: Fn + вращение ноба", "Knob brightness: Fn + knob rotation"))
-                .disabled(model.isFlashing)
+                .disabled(model.isFlashing || model.equalizerEnabled)
             }
 
             HStack(spacing: 8) {
-                if model.fnKnobBrightnessEnabled {
+                if model.equalizerEnabled {
+                    PillLabel(text: L10n.t("Отключено, пока включён эквалайзер под музыку", "Paused while the music equalizer is on"), color: .secondary)
+                    Spacer(minLength: 0)
+                } else if model.fnKnobBrightnessEnabled {
                     if model.knobMonitorUnavailable {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 11, weight: .semibold))

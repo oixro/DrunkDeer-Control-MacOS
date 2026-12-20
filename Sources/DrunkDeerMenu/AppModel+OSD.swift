@@ -12,7 +12,7 @@ extension AppModel {
 
     /// Entry point from `KnobBrightnessMonitor`: volume keys (0/1/7) and brightness keys (2/3).
     func handleKnobKey(_ keyType: Int) {
-        guard lightingOSDEnabled, isReady, !isFlashing else { return }
+        guard lightingOSDEnabled, !equalizerEnabled, isReady, !isFlashing else { return }
         let kind: LightingOSD.Kind
         if KnobModifier.isBrightnessKeyType(keyType) {
             kind = .brightness

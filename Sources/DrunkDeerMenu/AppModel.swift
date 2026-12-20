@@ -362,7 +362,9 @@ final class AppModel: ObservableObject {
         // The analog press lighting is driven by the live depth stream, so tracking must stay
         // on while it is selected (even if the Fn-knob modifier and the Trigger tab are off).
         let analogNeedsTracking = isAnalogPressLightingSelected && isReady && !isFlashing
-        let shouldTrack = isReady && !isFlashing && (triggerLive || fnKnobBrightnessEnabled || analogNeedsTracking)
+        // While the music equalizer is on it gets the keyboard's HID channel to itself: live
+        // tracking and the knob event tap are paused so lighting frames are not starved.
+        let shouldTrack = !equalizerEnabled && isReady && !isFlashing && (triggerLive || fnKnobBrightnessEnabled || analogNeedsTracking)
         syncKnobMonitor()
         guard shouldTrack != trackingWanted else { return }
         trackingWanted = shouldTrack
@@ -372,7 +374,7 @@ final class AppModel: ObservableObject {
 
     /// Keeps the volume/brightness event tap in sync with the modifier/OSD toggles and connection.
     private func syncKnobMonitor() {
-        let shouldRun = (fnKnobBrightnessEnabled || lightingOSDEnabled) && isReady && !isFlashing
+        let shouldRun = !equalizerEnabled && (fnKnobBrightnessEnabled || lightingOSDEnabled) && isReady && !isFlashing
         if shouldRun {
             if !knobMonitor.isRunning {
                 let started = knobMonitor.start()
@@ -393,7 +395,7 @@ final class AppModel: ObservableObject {
         fnKnobBrightnessEnabled = enabled
         persist()
         updateLiveTracking()
-        if enabled, knobMonitorUnavailable {
+        if enabled, knobMonitorUnavailable, !equalizerEnabled {
             KnobBrightnessMonitor.requestAccessibility()
             knobMonitorUnavailable = !knobMonitor.start()
         }
@@ -402,7 +404,7 @@ final class AppModel: ObservableObject {
     func retryKnobMonitor() {
         knobMonitor.stop()
         updateLiveTracking()
-        if (fnKnobBrightnessEnabled || lightingOSDEnabled), isReady, !isFlashing, !knobMonitor.isRunning {
+        if !equalizerEnabled, (fnKnobBrightnessEnabled || lightingOSDEnabled), isReady, !isFlashing, !knobMonitor.isRunning {
             knobMonitorUnavailable = true
         }
     }
@@ -416,7 +418,7 @@ final class AppModel: ObservableObject {
             cancelLightingOSD(restore: true)
         }
         updateLiveTracking()
-        if enabled, knobMonitorUnavailable {
+        if enabled, knobMonitorUnavailable, !equalizerEnabled {
             KnobBrightnessMonitor.requestAccessibility()
             updateLiveTracking()
         }

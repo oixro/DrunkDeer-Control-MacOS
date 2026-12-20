@@ -40,7 +40,11 @@ extension AppModel {
             equalizerPreviewLiveUntil = nil
             equalizerPreviewLive = false
             cancelAnalogLighting()
+            // The equalizer takes the keyboard's HID channel to itself: drop any OSD frame,
+            // stop live tracking and the knob event tap so lighting frames are not starved.
+            cancelLightingOSD(restore: false)
             persist()
+            updateLiveTracking()
             updateEqualizerPreviewAnimation()
             equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerLevels)
             scheduleLightingPush()
