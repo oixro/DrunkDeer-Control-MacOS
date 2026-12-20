@@ -51,11 +51,30 @@ import Testing
         // Other bands stay dark.
         #expect(half[band0[3] + 1] == "000000")
 
-        // 0.55 × 6 keys = 3.3 → three full keys and the fourth at 30 % brightness.
+        // 0.55 × 6 keys = 3.3 → three full keys and the fourth at 0.3^(1/2.2) ≈ 0.579 of the colour
+        // (gamma-corrected so its perceived brightness grows evenly across the key).
         levels[0] = 0.55
         let partial = EqualizerLayout.colors(levels: levels)
-        #expect(partial[band0[3]] == "2E1F00") // 996600 × 0.3
+        #expect(partial[band0[3]] == "593B00") // 996600 × 0.3^(1/2.2)
         #expect(partial[band0[4]] == "000000")
+
+        // Even a tiny fraction lights the top key dimly (no 2 % dead zone)…
+        levels[0] = 0.505 // 3.03 keys → fraction 0.03
+        let tiny = EqualizerLayout.colors(levels: levels)
+        #expect(tiny[band0[3]] == "1F1500") // 996600 × 0.03^(1/2.2)
+        #expect(tiny[band0[4]] == "000000")
+
+        // …and the top key brightens monotonically as the bar rises through the key.
+        func topKeyLevel(_ fraction: Double) -> Int {
+            var probe = [Double](repeating: 0, count: 12)
+            probe[0] = (3 + fraction) / 6
+            let hex = EqualizerLayout.colors(levels: probe)[band0[3]] ?? "000000"
+            return Int(hex.prefix(2), radix: 16) ?? 0
+        }
+        let samples = stride(from: 0.05, through: 0.95, by: 0.1).map(topKeyLevel)
+        #expect(zip(samples, samples.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(topKeyLevel(0.05) < 0x40) // dim, not a sudden half-bright pop
+        #expect(topKeyLevel(0.95) < 0x99) // still below the full "996600"
 
         // Invalid levels behave like silence.
         let invalid = EqualizerLayout.colors(levels: [.nan, -1, 5, 0.2])
@@ -124,5 +143,68 @@ import Testing
         // Silence makes the bars fall back smoothly and settle at zero.
         let after = settle(high, samples: [Float](repeating: 0, count: frame), frames: 120)
         #expect(after.allSatisfy { $0 == 0 })
+    }
+
+    @Test func displaySmootherInterpolatesMonotonicallyAndSettles() {
+        var smoother = EqualizerDisplaySmoother(timeConstant: 0.045, snapThreshold: 0.002)
+        var target = [Double](repeating: 0, count: 12)
+        target[0] = 0.8
+        var previous = 0.0
+        var steps = 0
+        while smoother.levels[0] != 0.8, steps < 200 {
+            smoother.step(toward: target, deltaTime: 1.0 / 60.0)
+            let current = smoother.levels[0]
+            #expect(current >= previous)
+            #expect(current <= 0.8)
+            previous = current
+            steps += 1
+        }
+        // The bar reaches its target in several small ~60 Hz steps, not one 33 ms jump.
+        #expect(smoother.levels[0] == 0.8)
+        #expect(steps > 5)
+        #expect(steps < 60)
+        #expect(smoother.levels[1...].allSatisfy { $0 == 0 })
+        // Once settled, further ticks change nothing, so no packets are sent.
+        let settled = smoother.levels
+        #expect(smoother.step(toward: target, deltaTime: 1.0 / 60.0) == settled)
+    }
+
+    @Test func displaySmootherIsTimeBasedNotTickBased() {
+        let target = (0..<12).map { Double($0) / 12.0 }
+        var oneStep = EqualizerDisplaySmoother(timeConstant: 0.045, snapThreshold: 0)
+        var twoSteps = EqualizerDisplaySmoother(timeConstant: 0.045, snapThreshold: 0)
+        let a = oneStep.step(toward: target, deltaTime: 0.033)
+        _ = twoSteps.step(toward: target, deltaTime: 0.0165)
+        let b = twoSteps.step(toward: target, deltaTime: 0.0165)
+        for band in 0..<12 { #expect(abs(a[band] - b[band]) < 1e-12) }
+
+        // A single 60 Hz tick covers noticeably less than half of the distance (no overshoot).
+        var fast = EqualizerDisplaySmoother(timeConstant: 0.045, snapThreshold: 0)
+        let first = fast.step(toward: Array(repeating: 1.0, count: 12), deltaTime: 1.0 / 60.0)
+        #expect(first.allSatisfy { $0 > 0.2 && $0 < 0.4 })
+    }
+
+    @Test func displaySmootherIgnoresInvalidTicksAndClampsTargets() {
+        var smoother = EqualizerDisplaySmoother(timeConstant: 0.045, snapThreshold: 0.002)
+        let initial = smoother.levels
+        _ = smoother.step(toward: Array(repeating: 1.0, count: 12), deltaTime: 0)
+        _ = smoother.step(toward: Array(repeating: 1.0, count: 12), deltaTime: -1)
+        _ = smoother.step(toward: Array(repeating: 1.0, count: 12), deltaTime: .nan)
+        _ = smoother.step(toward: Array(repeating: 1.0, count: 12), deltaTime: .infinity)
+        #expect(smoother.levels == initial)
+
+        // Out-of-range and non-finite targets are clamped exactly like colors(levels:).
+        _ = smoother.step(toward: [.nan, -5, 9, 0.5], deltaTime: 10)
+        #expect(smoother.levels[0] == 0)
+        #expect(smoother.levels[1] == 0)
+        #expect(smoother.levels[2] == 1)
+        #expect(abs(smoother.levels[3] - 0.5) <= 0.002)
+        #expect(smoother.levels[4] == 0) // missing bands read as silence
+
+        smoother.reset(to: [0.5])
+        #expect(smoother.levels[0] == 0.5)
+        #expect(smoother.levels[1] == 0)
+        smoother.reset()
+        #expect(smoother.levels.allSatisfy { $0 == 0 })
     }
 }

@@ -121,7 +121,14 @@ browser, and adds capabilities the web driver does not have.
 - **Music equalizer.** Captures system audio through a Core Audio process tap (audio is never
   recorded or saved), splits it into 12 logarithmic bands from 50 Hz to 12 kHz (FFT 2048, Hann
   window, AGC and smoothing, ~30 fps), and draws 12 columns across the keys with a green→red
-  gradient and a fractional top key. While the equalizer is on, other effects are hidden and add-ons
+  gradient and a fractional top key. The analyser levels are targets only: a ~60 Hz display loop
+  interpolates the bars toward them with a time-based smoother, and sends only the keys that changed
+  to the keyboard at the proven ~30 Hz cadence (writing packets much faster, e.g. 57 per second,
+  made the keyboard flicker even on keys that were not in the packet — the always-lit bottom row
+  blinked). The in-app preview follows every ~60 Hz tick. The fractional top key is gamma-corrected
+  (`fraction^(1/2.2)`), so its perceived brightness grows evenly from 0 to full across the key
+  instead of popping on as soon as the bar enters it. While the equalizer is on, other effects are
+  hidden and add-ons
   (knob brightness, volume & brightness indicator, analog press lighting, live key travel) are
   disabled — the equalizer gets the keyboard’s HID channel to itself and runs smoothly. The card
   has a collapsible **“Keyboard preview”** (collapsed by default): with the equalizer on it mirrors
@@ -157,7 +164,7 @@ browser, and adds capabilities the web driver does not have.
 git clone https://github.com/oixro/DrunkDeer-Control-MacOS.git
 cd DrunkDeer-Control-MacOS
 
-swift test                   # 96 unit tests (Swift Testing)
+swift test                   # 99 unit tests (Swift Testing)
 scripts/build-app.sh         # release build -> dist/DrunkDeer Control.app (ad-hoc signed)
 scripts/package-release.sh   # dist/DrunkDeerControl-forMacOS-v<version>.dmg and .zip for release
 open "dist/DrunkDeer Control.app"
@@ -376,7 +383,7 @@ Sources/DrunkDeerKit/      protocol, IOHID, archives/firmware, DeviceSession; no
   StateStore.swift         atomic state storage + legacy folder migration
 Sources/DrunkDeerControl/  AppKit shell (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
 Sources/ddctl/             dev CLI: info, firmware-check, live-selftest, tracking
-Tests/DrunkDeerKitTests/   96 tests (Swift Testing): packets, layers, live-tracking, archives, state, bootloader
+Tests/DrunkDeerKitTests/   99 tests (Swift Testing): packets, layers, live-tracking, archives, state, bootloader
 Resources/                 Info.plist, AppIcon.icns
 scripts/                   build-app.sh, package-release.sh, make-icon.swift
 docs/                      design spec, plan, screenshots
@@ -400,6 +407,20 @@ press keys during the measurement.
 
 Debug launch arguments (used for screenshots; do not affect normal operation):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
+
+### Verification log (2026-12-21)
+
+- `swift test`: **99 tests in 16 suites**, all passing (added `EqualizerDisplaySmoother` tests:
+  monotonic approach without overshoot, time-based (not tick-based) smoothing, invalid ticks
+  ignored, target clamping; updated fractional-top-key tests for gamma correction and the removed
+  2 % dead zone).
+- Smoother equalizer on a connected A75 (Mac mode, 0.039): with synthetic 30 Hz levels the display
+  loop first sent frames at ~57 fps (median gap 17 ms, p90 29 ms), ~12–14 changed keys per frame,
+  1–2 packets per frame (~1.27 on average) — all acknowledged, but the keyboard visibly flickered
+  on keys that were not in the packets (the always-lit bottom row). Keyboard frames are therefore
+  capped at ~30 ms spacing (~31 Hz, one frame per two display ticks) while the preview follows the
+  full ~60 Hz interpolation; the smoother (τ = 45 ms) still evens out the steps between frames and
+  the top key is gamma-corrected.
 
 ### Verification log (2026-12-20)
 
@@ -446,7 +467,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.0.20** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.0.21** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -457,7 +478,8 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   the equalizer off — 1.0.14; live preview with the equalizer off and animated demo — 1.0.15;
   keymap save and post-flash banner fix — 1.0.16; AutoDeploy release publishing — 1.0.17;
   live-tracking fix during lighting updates (Fn + knob) — 1.0.18; add-ons disabled while the
-  equalizer is on — 1.0.19; app renamed to DrunkDeer Control and settings migration — 1.0.20).
+  equalizer is on — 1.0.19; app renamed to DrunkDeer Control and settings migration — 1.0.20;
+  smoother equalizer animation (60 Hz display interpolation, gamma-corrected top key) — 1.0.21).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

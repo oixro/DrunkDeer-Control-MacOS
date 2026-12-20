@@ -45,12 +45,14 @@ extension AppModel {
             cancelLightingOSD(restore: false)
             persist()
             updateLiveTracking()
+            syncEqualizerDisplayLoop()
             updateEqualizerPreviewAnimation()
-            equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerLevels)
+            equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerDisplayLevels)
             scheduleLightingPush()
         } else {
             equalizerEnabled = false
             cancelEqualizerLighting()
+            syncEqualizerDisplayLoop()
             equalizerError = nil
             equalizerSilentHint = false
             equalizerStartedAt = nil
@@ -91,6 +93,10 @@ extension AppModel {
             equalizerPreviewLiveUntil = nil
             equalizerPreviewLive = false
         }
+        // Start/stop the display-interpolation loop together with the audio source: on launch
+        // the equalizer can already be enabled from state, and the loop is synced here when the
+        // keyboard attaches (or the preview expands).
+        syncEqualizerDisplayLoop()
         updateEqualizerPreviewAnimation()
     }
 
@@ -141,8 +147,8 @@ extension AppModel {
         let hasSignal = levels.contains { $0 > 0.01 }
         equalizerLevels = levels
         if equalizerEnabled {
-            // Drive the in-app keyboard preview from the same levels as the real lighting.
-            equalizerPreview.colors = EqualizerLayout.colors(levels: levels)
+            // These are targets only: `syncEqualizerDisplayLoop` interpolates toward them at
+            // ~60 Hz and drives both the keyboard and the in-app preview from the same frame.
             if hasSignal {
                 equalizerNonZeroSeen = true
                 if equalizerSilentHint { equalizerSilentHint = false }
@@ -151,13 +157,70 @@ extension AppModel {
                 // A tap without system-audio permission delivers exact zeros; show the hint once.
                 equalizerSilentHint = true
             }
-            scheduleEqualizerUpdate()
         } else if hasSignal {
             // Preview-only (equalizer off): follow real music while it plays; the demo animation
             // takes over in silence.
             equalizerPreviewLiveUntil = Date().addingTimeInterval(0.6)
             if !equalizerPreviewLive { equalizerPreviewLive = true }
             equalizerPreview.colors = EqualizerLayout.colors(levels: levels)
+        }
+    }
+
+    /// Tick of the display-interpolation loop: ~60 Hz, well above the ~30 Hz analyser. The
+    /// in-app preview follows every tick.
+    static let equalizerDisplayInterval: UInt64 = 16_000_000
+    /// Minimum spacing between keyboard frames (30 ms ≈ 31 Hz at the 16 ms display tick). Writing
+    /// «Своя подсветка» packets much faster than the ~30 Hz analyser rate makes the keyboard
+    /// flicker even on keys that are not in the packet (observed at ~57 frames/s: the always-lit
+    /// bottom row visibly blinked), so the keyboard keeps the proven ~30 Hz cadence while the
+    /// smoother evens out the steps between frames.
+    static let equalizerKeyboardInterval: TimeInterval = 0.030
+
+    /// Starts or stops the display-interpolation loop. While the equalizer is on, the loop
+    /// advances `equalizerDisplayLevels` toward the latest analyser levels every ~16 ms. The
+    /// preview follows every tick; the keyboard is updated at most every
+    /// `equalizerKeyboardInterval` (~30 Hz) with the latest interpolated levels, so the bars
+    /// move in smaller, smoother steps without over-driving the keyboard's LED refresh. The
+    /// exponential smoother is time-based, so a late or coalesced tick does not change the
+    /// motion.
+    func syncEqualizerDisplayLoop() {
+        // Idempotent while running: expanding the preview or re-attaching the keyboard calls
+        // this again and must not reset the bars mid-animation.
+        if equalizerEnabled, equalizerDisplayTask != nil { return }
+        equalizerDisplayGeneration &+= 1
+        let generation = equalizerDisplayGeneration
+        equalizerDisplayTask?.cancel()
+        equalizerDisplayTask = nil
+        equalizerDisplaySmoother.reset()
+        equalizerDisplayLevels = Array(repeating: 0, count: EqualizerLayout.bandCount)
+        guard equalizerEnabled else { return }
+        equalizerDisplayTask = Task { [weak self] in
+            var last = Date()
+            var lastKeyboardFrame = Date.distantPast
+            var keyboardFramePending = false
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: Self.equalizerDisplayInterval)
+                guard let self, !Task.isCancelled, self.equalizerDisplayGeneration == generation,
+                      self.equalizerEnabled else { break }
+                let now = Date()
+                let deltaTime = now.timeIntervalSince(last)
+                last = now
+                let previous = self.equalizerDisplayLevels
+                let updated = self.equalizerDisplaySmoother.step(toward: self.equalizerLevels, deltaTime: deltaTime)
+                if updated != previous {
+                    self.equalizerDisplayLevels = updated
+                    self.equalizerPreview.colors = EqualizerLayout.colors(levels: updated)
+                    keyboardFramePending = true
+                }
+                if keyboardFramePending, now.timeIntervalSince(lastKeyboardFrame) >= Self.equalizerKeyboardInterval {
+                    lastKeyboardFrame = now
+                    keyboardFramePending = false
+                    self.scheduleEqualizerUpdate()
+                }
+            }
+            if let self, self.equalizerDisplayGeneration == generation {
+                self.equalizerDisplayTask = nil
+            }
         }
     }
 
@@ -176,7 +239,7 @@ extension AppModel {
         while equalizerDirty, !Task.isCancelled {
             equalizerDirty = false
             guard isEqualizerActive, let shown = equalizerShownColors else { break }
-            let target = EqualizerLayout.colors(levels: equalizerLevels)
+            let target = EqualizerLayout.colors(levels: equalizerDisplayLevels)
             let changes = LightingOSD.changedColors(from: shown, to: target)
             guard !changes.isEmpty else { continue }
             let brightness = equalizerBrightness

@@ -503,8 +503,9 @@ extension AppModel {
         do {
             if equalizerEnabled {
                 // The music equalizer takes the keyboard over with a host-driven «Своя подсветка»
-                // frame built from the latest band levels (all keys dark while silent).
-                let target = EqualizerLayout.colors(levels: equalizerLevels)
+                // frame built from the latest interpolated display levels (all keys dark while
+                // silent).
+                let target = EqualizerLayout.colors(levels: equalizerDisplayLevels)
                 let eqState = LightingState(
                     effect: LightingCatalog.customLightingCode,
                     colorIndex: 0,

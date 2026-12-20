@@ -65,7 +65,11 @@ public enum EqualizerLayout {
 
     /// Per-key colours (slot → RRGGBB) for the given band levels (0…1). A bar lights complete
     /// keys from the bottom with the green→red vertical gradient; the next key above the fill
-    /// glows dimmed by the fractional level so heights move smoothly.
+    /// glows dimmed by the fractional level so heights move smoothly. The dimming is
+    /// gamma-corrected (`fraction^(1/2.2)`): the LED duty is linear in the byte value while
+    /// perceived brightness is not, so a linear scale made the top key pop from dark to almost
+    /// half-bright as soon as the bar entered a new key. With the correction its apparent
+    /// brightness grows evenly from 0 to full across the key.
     public static func colors(levels: [Double]) -> [Int: String] {
         var result: [Int: String] = [:]
         result.reserveCapacity(KeyboardLayout.flat.count)
@@ -82,8 +86,8 @@ public enum EqualizerLayout {
                 let base = LightingOSD.volumeGradientHex(rowFromTop: rowBySlot[slot] ?? 0)
                 if index < full {
                     result[slot] = base
-                } else if index == full, fraction > 0.02 {
-                    result[slot] = scaled(base, fraction)
+                } else if index == full, fraction > 0 {
+                    result[slot] = scaled(base, pow(fraction, 1.0 / 2.2))
                 }
             }
         }
@@ -92,10 +96,66 @@ public enum EqualizerLayout {
 
     private static func scaled(_ hex: String, _ factor: Double) -> String {
         guard let value = UInt32(hex, radix: 16) else { return LightingOSD.offColor }
-        let r = Int((Double((value >> 16) & 0xFF) * factor).rounded())
-        let g = Int((Double((value >> 8) & 0xFF) * factor).rounded())
-        let b = Int((Double(value & 0xFF) * factor).rounded())
-        return String(format: "%02X%02X%02X", r, g, b)
+        let clamped = min(max(factor, 0), 1)
+        let r = Int((Double((value >> 16) & 0xFF) * clamped).rounded())
+        let g = Int((Double((value >> 8) & 0xFF) * clamped).rounded())
+        let b = Int((Double(value & 0xFF) * clamped).rounded())
+        return String(format: "%02X%02X%02X", min(255, r), min(255, g), min(255, b))
+    }
+}
+
+/// Turns the ~30 Hz analyser levels into continuous motion for the higher-rate display loop.
+/// Every band approaches its target exponentially with a fixed time constant, so the motion is
+/// independent of the tick rate; differences below `snapThreshold` snap to the target, which
+/// lets the keyboard stop receiving packets once the bars have settled.
+public struct EqualizerDisplaySmoother {
+    public let bandCount: Int
+    /// Time constant in seconds: 63 % of the remaining distance is covered per `timeConstant`.
+    public let timeConstant: Double
+    /// Remaining distance (in band levels, 1.0 = full column) at which a band snaps to target.
+    public let snapThreshold: Double
+    public private(set) var levels: [Double]
+
+    public init(
+        bandCount: Int = EqualizerLayout.bandCount,
+        timeConstant: Double = 0.045,
+        snapThreshold: Double = 0.002
+    ) {
+        self.bandCount = max(1, bandCount)
+        self.timeConstant = max(0.001, timeConstant)
+        self.snapThreshold = max(0, snapThreshold)
+        self.levels = [Double](repeating: 0, count: self.bandCount)
+    }
+
+    /// Sets every band to zero (or to the given levels, clamped to 0…1).
+    public mutating func reset(to newLevels: [Double]? = nil) {
+        levels = [Double](repeating: 0, count: bandCount)
+        guard let newLevels else { return }
+        for band in 0..<bandCount { levels[band] = Self.clamp(newLevels, band) }
+    }
+
+    /// Advances the displayed levels toward `target` by `deltaTime` seconds and returns them.
+    /// Non-positive or non-finite `deltaTime` leaves the state untouched.
+    @discardableResult
+    public mutating func step(toward target: [Double], deltaTime: Double) -> [Double] {
+        guard deltaTime > 0, deltaTime.isFinite else { return levels }
+        let alpha = 1 - exp(-deltaTime / timeConstant)
+        for band in 0..<bandCount {
+            let goal = Self.clamp(target, band)
+            let current = levels[band]
+            let difference = goal - current
+            if abs(difference) <= snapThreshold {
+                levels[band] = goal
+            } else {
+                levels[band] = current + difference * alpha
+            }
+        }
+        return levels
+    }
+
+    private static func clamp(_ source: [Double], _ band: Int) -> Double {
+        guard source.indices.contains(band), source[band].isFinite else { return 0 }
+        return min(max(source[band], 0), 1)
     }
 }
 

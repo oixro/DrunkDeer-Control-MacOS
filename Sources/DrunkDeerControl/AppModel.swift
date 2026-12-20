@@ -159,7 +159,15 @@ final class AppModel: ObservableObject {
     var equalizerShownColors: [Int: String]?
     var equalizerUpdateTask: Task<Void, Never>?
     var equalizerDirty = false
+    /// Latest smoothed band levels from the audio analyser (~30 Hz) — the target the display
+    /// smoother follows.
     var equalizerLevels: [Double] = Array(repeating: 0, count: EqualizerLayout.bandCount)
+    /// Display-interpolated levels (~60 Hz) that are actually rendered to the keyboard and the
+    /// in-app preview while the equalizer is on.
+    var equalizerDisplayLevels: [Double] = Array(repeating: 0, count: EqualizerLayout.bandCount)
+    var equalizerDisplaySmoother = EqualizerDisplaySmoother()
+    var equalizerDisplayTask: Task<Void, Never>?
+    var equalizerDisplayGeneration = 0
     var equalizerNonZeroSeen = false
     var equalizerStartedAt: Date?
     /// While the equalizer is off and the preview is expanded, real audio keeps the preview live
