@@ -74,6 +74,9 @@ final class AppModel: ObservableObject {
     @Published var lighting: LightingState
     @Published var hiddenLightingEffects: Set<UInt8>
     @Published var showHiddenLightingEffects = false
+    @Published var fnKnobBrightnessEnabled: Bool
+    @Published var fnKeyHeld = false
+    @Published var knobMonitorUnavailable = false
     @Published var needsReapply: Bool
     @Published var liveDepthPercent: [Double] = Array(repeating: 0, count: PersistedState.keyCount)
     @Published var firmware = FirmwareViewState()
@@ -86,6 +89,7 @@ final class AppModel: ObservableObject {
     let session: DeviceSession
     let queue = SerialTaskQueue()
     let firmwareService: FirmwareUpdateService
+    let knobMonitor = KnobBrightnessMonitor()
     private let store: StateStore
     private var statusClearTask: Task<Void, Never>?
     var lightingDebounceTask: Task<Void, Never>?
@@ -106,6 +110,7 @@ final class AppModel: ObservableObject {
         self.fn2Overrides = loaded.fn2Overrides
         self.lighting = loaded.lighting
         self.hiddenLightingEffects = loaded.hiddenLightingEffects
+        self.fnKnobBrightnessEnabled = loaded.fnKnobBrightnessEnabled
         self.needsReapply = loaded.needsReapply
 
         let hid = HIDController()
@@ -225,11 +230,56 @@ final class AppModel: ObservableObject {
     // MARK: Live key depths
 
     func updateLiveTracking() {
-        let shouldTrack = isReady && selectedTab == .trigger && !isFlashing && windowActive
+        let triggerLive = windowActive && selectedTab == .trigger
+        let shouldTrack = isReady && !isFlashing && (triggerLive || fnKnobBrightnessEnabled)
+        syncKnobMonitor()
         guard shouldTrack != trackingWanted else { return }
         trackingWanted = shouldTrack
         session.setKeyTrackingEnabled(shouldTrack)
         if !shouldTrack { clearLiveDepths() }
+    }
+
+    /// Keeps the volume→brightness event tap in sync with the modifier toggle and connection.
+    private func syncKnobMonitor() {
+        let shouldRun = fnKnobBrightnessEnabled && isReady && !isFlashing
+        if shouldRun {
+            if !knobMonitor.isRunning {
+                let started = knobMonitor.start()
+                knobMonitorUnavailable = !started
+            } else {
+                knobMonitorUnavailable = false
+            }
+        } else {
+            knobMonitor.stop()
+            knobMonitorUnavailable = false
+            knobMonitor.setFnHeld(false)
+            if fnKeyHeld { fnKeyHeld = false }
+        }
+    }
+
+    func setKnobBrightnessEnabled(_ enabled: Bool) {
+        guard fnKnobBrightnessEnabled != enabled else { return }
+        fnKnobBrightnessEnabled = enabled
+        persist()
+        updateLiveTracking()
+        if enabled, knobMonitorUnavailable {
+            KnobBrightnessMonitor.requestAccessibility()
+            knobMonitorUnavailable = !knobMonitor.start()
+        }
+    }
+
+    func retryKnobMonitor() {
+        knobMonitor.stop()
+        updateLiveTracking()
+        if fnKnobBrightnessEnabled, isReady, !isFlashing, !knobMonitor.isRunning {
+            knobMonitorUnavailable = true
+        }
+    }
+
+    func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private func handleKeyTrackingChunk(_ chunk: KeyTrackingChunk) {
@@ -241,12 +291,17 @@ final class AppModel: ObservableObject {
         }
         guard chunk.chunkIndex == KeyTracking.lastChunkIndex else { return }
         let currentPrecision = precision
+        let fnHeld = KnobModifier.isFnHeld(rawDepth: trackingRaw[116], precision: currentPrecision)
+        knobMonitor.setFnHeld(fnHeld)
+        if fnKeyHeld != fnHeld { fnKeyHeld = fnHeld }
         let next = trackingRaw.map { KeyTracking.fraction(raw: $0, precision: currentPrecision) * 100 }
         if next != liveDepthPercent { liveDepthPercent = next }
     }
 
     private func clearLiveDepths() {
         for index in trackingRaw.indices { trackingRaw[index] = 0 }
+        knobMonitor.setFnHeld(false)
+        if fnKeyHeld { fnKeyHeld = false }
         if liveDepthPercent.contains(where: { $0 != 0 }) {
             liveDepthPercent = Array(repeating: 0, count: PersistedState.keyCount)
         }
@@ -322,6 +377,7 @@ final class AppModel: ObservableObject {
             fn2Overrides: fn2Overrides,
             lighting: lighting,
             hiddenLightingEffects: hiddenLightingEffects,
+            fnKnobBrightnessEnabled: fnKnobBrightnessEnabled,
             needsReapply: needsReapply
         )
         do {

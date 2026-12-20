@@ -20,6 +20,7 @@ import Testing
         #expect(state.fn1Overrides.isEmpty)
         #expect(state.fn2Overrides.isEmpty)
         #expect(state.hiddenLightingEffects.isEmpty)
+        #expect(state.fnKnobBrightnessEnabled == true)
         #expect(state.needsReapply == false)
     }
 
@@ -33,6 +34,7 @@ import Testing
             state.fn2Overrides = [98: .lighting(7), 100: .mouse(0xB0)]
             state.lighting = LightingState(effect: 4, colorIndex: 2, brightness: 7, speed: 3, lastActiveEffect: 4)
             state.hiddenLightingEffects = [1, 6, 18]
+            state.fnKnobBrightnessEnabled = false
             state.needsReapply = true
 
             try store.save(state)
@@ -52,6 +54,7 @@ import Testing
             object.removeValue(forKey: "fn1Overrides")
             object.removeValue(forKey: "fn2Overrides")
             object.removeValue(forKey: "hiddenLightingEffects")
+            object.removeValue(forKey: "fnKnobBrightnessEnabled")
             if var lighting = object["lighting"] as? [String: Any] {
                 lighting.removeValue(forKey: "lastActiveEffect")
                 object["lighting"] = lighting
@@ -66,6 +69,7 @@ import Testing
             #expect(result.state.fn2Overrides.isEmpty)
             #expect(result.state.lighting.lastActiveEffect == nil)
             #expect(result.state.hiddenLightingEffects.isEmpty)
+            #expect(result.state.fnKnobBrightnessEnabled == true)
         }
     }
 

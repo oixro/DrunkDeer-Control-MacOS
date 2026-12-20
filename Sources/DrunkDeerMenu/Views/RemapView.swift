@@ -104,11 +104,81 @@ struct RemapView: View {
                 }
             }
             .deerCard(padding: 14, cornerRadius: 20)
+
+            knobModifierCard
         }
         .padding(.horizontal, 24)
         .padding(.top, 16)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private var knobModifierCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Модификатор ноба")
+                        .font(.headline)
+                    Text("При удержании Fn вращение ноба меняет яркость монитора вместо громкости. Приложение отправляет системе стандартную команду яркости — какой экран менять, решают система и ваши приложения.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Toggle("", isOn: Binding(
+                    get: { model.fnKnobBrightnessEnabled },
+                    set: { model.setKnobBrightnessEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(.deerAccent)
+                .controlSize(.small)
+                .accessibilityLabel("Fn + ноб меняет яркость монитора")
+                .disabled(model.isFlashing)
+            }
+
+            HStack(spacing: 8) {
+                if model.fnKnobBrightnessEnabled {
+                    if model.knobMonitorUnavailable {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.orange)
+                        Text("Нужно разрешение «Универсальный доступ»: без него нельзя перехватить громкость ноба.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 6)
+                        Button("Открыть настройки") {
+                            model.openAccessibilitySettings()
+                        }
+                        .buttonStyle(DeerGlassButtonStyle())
+                        .controlSize(.small)
+                        Button("Проверить снова") {
+                            model.retryKnobMonitor()
+                        }
+                        .buttonStyle(DeerGlassButtonStyle())
+                        .controlSize(.small)
+                    } else if model.isReady {
+                        PillLabel(
+                            text: model.fnKeyHeld ? "Fn удерживается — ноб меняет яркость" : "Активно · зажмите Fn и вращайте ноб",
+                            color: model.fnKeyHeld ? .deerAccent : .secondary
+                        )
+                        Spacer(minLength: 0)
+                    } else {
+                        Text("Подключите DrunkDeer A75 — модификатор включится автоматически.")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                        Spacer(minLength: 0)
+                    }
+                } else {
+                    Text("Выключено: ноб всегда меняет громкость.")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .deerCard(padding: 14, cornerRadius: 20)
     }
 
     private var layerExplanation: String {

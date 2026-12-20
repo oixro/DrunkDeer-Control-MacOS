@@ -654,3 +654,43 @@ drunkdeer-menu/
   «Скрытое 2», раскрытие показало плитки с кнопками возврата; возврат вернул пресеты в сетку.
   Скриншот раскрытого раздела — `docs/screenshots/lighting-hidden.png`; `lighting-dark.png`
   обновлён (чистое состояние).
+
+
+### 13.3 Модификатор ноба: Fn + вращение → яркость монитора (2026-12-20)
+
+- **Что делает.** В разделе «Клавиши» добавлена карточка «Модификатор ноба» с тумблером
+  `fnKnobBrightnessEnabled` (по умолчанию `true`, хранится в `PersistedState`, старые файлы без
+  ключа получают `true`). При включённом модификаторе и зажатом Fn вращение ноба вместо громкости
+  отправляет системе стандартные команды яркости; без Fn поведение ноба не меняется.
+- **Как устроено.**
+  - Ноб A75 присылает HID Consumer `0xE9`/`0xEA` (Volume Increment/Decrement) в report ID 3
+    вендорского интерфейса; macOS превращает их в `NX_SYSDEFINED` события (subtype 8) с
+    `keyType` 0 (Sound Up) / 1 (Sound Down), флаги `0x0A` (down) / `0x0B` (up). Нажатие ноба
+    присылает `0xCD` (Play/Pause) — его модификатор не трогает.
+  - Fn не появляется в обычных HID-отчётах клавиатуры (проверено захватом `knobcap`: отдельного
+    отчёта нет), но его глубина видна в потоке `0xB7` в слоте 116: при удержании Fn raw ≈ 40
+    (Legacy), шум 1–2 отсчёта. Поэтому при включённом модификаторе поток глубины работает
+    постоянно (в том числе когда окно неактивно/вкладка не Rapid Trigger), а `AppModel` считает
+    `KnobModifier.isFnHeld(rawDepth: 116)` с порогом 25 % хода (`KnobModifier.fnHoldFraction`);
+    для OldHighPrec порог 50 из 200. `clearLiveDepths` и отключение устройства сбрасывают
+    `fnKeyHeld` и `knobMonitor.setFnHeld(false)`.
+  - `KnobBrightnessMonitor` (app target) создаёт `CGEvent.tapCreate(tap: .cgSessionEventTap,
+    place: .headInsertEventTap, options: .defaultTap)` на `NX_SYSDEFINED`; при `fnHeld` и
+    keyType 0/1 возвращает `nil` (событие громкости проглатывается), запоминает подавленный
+    down/up и постит пару down+up стандартных событий яркости (keyType 2 — Brightness Up,
+    3 — Brightness Down) через `NSEvent.otherEvent(.systemDefined, subtype: 8).cgEvent.post(tap:
+    .cghidEventTap)`. Выбор конкретного монитора не делается — команду обрабатывают система и
+    установленные у пользователя приложения управления яркостью. Обрабатываются также
+    `tapDisabledByTimeout` / `tapDisabledByUserInput` (tap перевключается).
+  - Требуется разрешение «Универсальный доступ» (Accessibility). Если `AXIsProcessTrusted()`
+    false или `tapCreate` вернул nil, `knobMonitorUnavailable = true`, громкость продолжает
+    работать штатно; карточка показывает предупреждение и кнопки «Открыть настройки»
+    (`x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`) и
+    «Проверить снова». При включении тумблера запрашивается системный prompt.
+  - В карточке есть живой индикатор: «Активно · зажмите Fn и вращайте ноб» / «Fn удерживается —
+    ноб меняет яркость» / «Выключено: ноб всегда меняет громкость».
+- **Проверка.** `swift test`: **60 тестов в 12 сьютах** (`KnobModifierTests`: маппинг 0→2, 1→3,
+  mute/play/brightness → nil; порог Fn Legacy 8→false, 9→true, 40→true; OldHighPrec 49→false,
+  50→true; `StateStoreTests`: round-trip флага и legacy-декодирование с дефолтом true). На
+  подключённой A75 пользователь проверил вживую: с зажатым Fn ноб меняет яркость монитора и не
+  меняет громкость, без Fn громкость работает как раньше. Скриншот `remap-dark.png` обновлён.
