@@ -228,13 +228,22 @@ public final class DeviceSession {
     public func applyLighting(_ lighting: LightingState, customColors: [Int: String] = [:]) async throws {
         try await withDevice {
             guard hid.isConnected else { throw DeviceSessionError.notConnected }
+            let packets: [[UInt8]]
             if lighting.effect == LightingCatalog.customLightingCode {
-                for packet in Packets.customLightingPackets(colors: customColors, brightness: lighting.brightness) {
-                    try hid.sendNoAck(packet)
-                    try? await Task.sleep(nanoseconds: 8_000_000)
-                }
+                packets = Packets.customLightingPackets(colors: customColors, brightness: lighting.brightness)
             } else {
-                try hid.sendNoAck(Packets.ledMode(lighting))
+                packets = [Packets.ledMode(lighting)]
+            }
+            // The keyboard acknowledges every 0xAE lighting report; waiting for the ACK paces
+            // the 7 custom-light packets exactly like the official web queue and prevents the
+            // device from being flooded (which caused dropped chunks / SetReport errors).
+            for packet in packets {
+                do {
+                    _ = try await hid.request(packet, expect: 0xAE, timeout: 0.5)
+                } catch HIDError.timeout {
+                    // No ACK — the report was already written; continue with the next packet.
+                    continue
+                }
             }
         }
     }

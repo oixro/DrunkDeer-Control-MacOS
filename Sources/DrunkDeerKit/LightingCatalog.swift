@@ -33,7 +33,7 @@ public enum LightingCatalog {
         LightingEffect(code: 2, id: "color9", title: "Постоянный свет", supportsColor: true, supportsSpeed: false, supportsBrightness: true),
         LightingEffect(code: 3, id: "color7", title: "Спектр", supportsColor: false, supportsSpeed: true, supportsBrightness: true),
         LightingEffect(code: 4, id: "color5", title: "Дыхание", supportsColor: true, supportsSpeed: true, supportsBrightness: true),
-        LightingEffect(code: 5, id: "color10", title: "Подсветка нажатия", supportsColor: true, supportsSpeed: true, supportsBrightness: true),
+        LightingEffect(code: 5, id: "color10", title: "Подсветка нажатия", supportsColor: true, supportsSpeed: false, supportsBrightness: true),
         LightingEffect(code: 6, id: "color22", title: "Звёзды", supportsColor: false, supportsSpeed: true, supportsBrightness: true),
         LightingEffect(code: 7, id: "color3", title: "Спектральная волна", supportsColor: true, supportsSpeed: true, supportsBrightness: true),
         LightingEffect(code: 8, id: "color6", title: "Волна к центру", supportsColor: false, supportsSpeed: true, supportsBrightness: true),

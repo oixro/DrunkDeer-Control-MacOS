@@ -24,7 +24,7 @@ import Testing
         let color = LightingCatalog.effects.filter(\.supportsColor).map(\.code)
         #expect(color == [2, 4, 5, 7, 10, 17])
         let speed = LightingCatalog.effects.filter { !$0.supportsSpeed }.map(\.code)
-        #expect(speed == [0, 19, 2])
+        #expect(speed == [0, 19, 2, 5])
         let brightness = LightingCatalog.effects.filter { !$0.supportsBrightness }.map(\.code)
         #expect(brightness == [0])
         let custom = LightingCatalog.effect(code: LightingCatalog.customLightingCode)

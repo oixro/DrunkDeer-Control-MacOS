@@ -127,6 +127,7 @@ final class AppModel: ObservableObject {
     var lastAutoUpdateCheck: Date?
     var autoUpdateCheckInFlight = false
     var lightingDebounceTask: Task<Void, Never>?
+    var lightingRetryScheduled = false
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
     var remapRevision = 0
@@ -419,6 +420,10 @@ final class AppModel: ObservableObject {
                 connection = .ready
                 showStatus(L10n.t("Клавиатура подключена", "Keyboard connected"), .success)
                 updateLiveTracking()
+                // Keep the keyboard in sync with the lighting shown in the app (the keyboard
+                // does not report its current lighting in the identity response, so after a
+                // restart/reconnect the saved effect must be pushed explicitly).
+                scheduleLightingPush()
                 if selectedTab == .firmware, firmware.phase != .checking {
                     Task { await self.checkFirmware() }
                 } else if autoCheckFirmware {

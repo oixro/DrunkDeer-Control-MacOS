@@ -493,11 +493,23 @@ extension AppModel {
         let colors = customLightingColors
         do {
             try await session.applyLighting(state, customColors: colors)
+            lightingRetryScheduled = false
             clearReapplyIfNeeded()
             persist()
             showStatus(L10n.t("Подсветка обновлена", "Lighting updated"), .success)
         } catch {
             showStatus(L10n.t("Не удалось применить подсветку: \(error.localizedDescription)", "Failed to apply lighting: \(error.localizedDescription)"), .error, autoClear: false)
+            if case HIDError.transport = error, !lightingRetryScheduled {
+                // A stale HID handle (e.g. after USB re-enumeration) fails SetReport until the
+                // device is reopened. Reconnect once and re-apply the desired lighting state.
+                lightingRetryScheduled = true
+                hid.recoverConnection()
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    guard let self, self.isReady, !self.isFlashing else { return }
+                    self.scheduleLightingPush()
+                }
+            }
         }
     }
 

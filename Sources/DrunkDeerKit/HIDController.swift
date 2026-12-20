@@ -156,7 +156,16 @@ public final class HIDController {
             IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
             IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         }
+        manager = nil
         managerOpened = false
+    }
+
+    /// Drops a stale device handle after a transport failure and lets the poll timer reopen
+    /// the keyboard from scratch (used by the lighting retry path).
+    public func recoverConnection() {
+        guard !isFlashing else { return }
+        closeCurrentDevice(notify: true)
+        refreshNow()
     }
 
     public func refreshNow() {
