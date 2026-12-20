@@ -407,6 +407,10 @@ extension AppModel {
             lighting.speed = min(speed, PersistedState.maxLevel)
         }
         persist()
+        if !isAnalogPressLightingSelected {
+            cancelAnalogLighting()
+        }
+        updateLiveTracking()
         scheduleLightingPush()
     }
 
@@ -497,7 +501,23 @@ extension AppModel {
         let state = lighting
         let colors = customLightingColors
         do {
-            try await session.applyLighting(state, customColors: colors)
+            if isAnalogPressLightingSelected {
+                // Analog press lighting replaces the built-in effect 5 with a host-driven
+                // «Своя подсветка» frame (keys at rest are off, pressed keys follow the depth).
+                let target = AnalogPressLighting.colors(depths: liveDepthPercent, colorIndex: lighting.colorIndex)
+                let analogState = LightingState(
+                    effect: LightingCatalog.customLightingCode,
+                    colorIndex: 0,
+                    brightness: lighting.brightness,
+                    speed: 0
+                )
+                try await session.applyLighting(analogState, customColors: target)
+                analogShownColors = target
+                scheduleAnalogLightingUpdate()
+            } else {
+                analogShownColors = nil
+                try await session.applyLighting(state, customColors: colors)
+            }
             lightingRetryScheduled = false
             clearReapplyIfNeeded()
             persist()
@@ -505,6 +525,7 @@ extension AppModel {
                 showStatus(L10n.t("Подсветка обновлена", "Lighting updated"), .success)
             }
         } catch {
+            analogShownColors = nil
             showStatus(L10n.t("Не удалось применить подсветку: \(error.localizedDescription)", "Failed to apply lighting: \(error.localizedDescription)"), .error, autoClear: false)
             if case HIDError.transport = error, !lightingRetryScheduled {
                 // A stale HID handle (e.g. after USB re-enumeration) fails SetReport until the

@@ -25,6 +25,8 @@ public struct LightingEffect: Equatable, Identifiable, Sendable {
 /// (Off, Custom light, Rotate…).
 public enum LightingCatalog {
     public static let customLightingCode: UInt8 = 19
+    /// Built-in «Подсветка нажатия» (press-to-light); hosts the optional analog add-on.
+    public static let pressToLightCode: UInt8 = 5
 
     public static let effects: [LightingEffect] = [
         LightingEffect(code: 0, id: "color1", title: "Выкл.", supportsColor: false, supportsSpeed: false, supportsBrightness: false),
@@ -33,7 +35,7 @@ public enum LightingCatalog {
         LightingEffect(code: 2, id: "color9", title: "Постоянный свет", supportsColor: true, supportsSpeed: false, supportsBrightness: true),
         LightingEffect(code: 3, id: "color7", title: "Спектр", supportsColor: false, supportsSpeed: true, supportsBrightness: true),
         LightingEffect(code: 4, id: "color5", title: "Дыхание", supportsColor: true, supportsSpeed: true, supportsBrightness: true),
-        LightingEffect(code: 5, id: "color10", title: "Подсветка нажатия", supportsColor: true, supportsSpeed: false, supportsBrightness: true),
+        LightingEffect(code: pressToLightCode, id: "color10", title: "Подсветка нажатия", supportsColor: true, supportsSpeed: false, supportsBrightness: true),
         LightingEffect(code: 6, id: "color22", title: "Звёзды", supportsColor: false, supportsSpeed: true, supportsBrightness: true),
         LightingEffect(code: 7, id: "color3", title: "Спектральная волна", supportsColor: true, supportsSpeed: true, supportsBrightness: true),
         LightingEffect(code: 8, id: "color6", title: "Волна к центру", supportsColor: false, supportsSpeed: true, supportsBrightness: true),

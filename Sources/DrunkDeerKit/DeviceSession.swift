@@ -45,11 +45,11 @@ public final class DeviceSession {
         }
     }
 
-    private func withDevice<T>(_ body: () async throws -> T) async throws -> T {
+    private func withDevice<T>(suspendTracking: Bool = true, _ body: () async throws -> T) async throws -> T {
         await acquire()
         defer { release() }
-        hid.suspendKeyTracking()
-        defer { hid.resumeKeyTracking() }
+        if suspendTracking { hid.suspendKeyTracking() }
+        defer { if suspendTracking { hid.resumeKeyTracking() } }
         return try await body()
     }
 
@@ -248,11 +248,13 @@ public final class DeviceSession {
         }
     }
 
-    /// Incremental «Своя подсветка» update for the keyboard OSD: only the listed keys change.
-    /// Each packet is ACK-paced like `applyLighting`; ACK timeouts are ignored, transport
-    /// errors propagate.
-    public func applyCustomLightingChanges(_ changes: [Int: String], brightness: UInt8) async throws {
-        try await withDevice {
+    /// Incremental «Своя подсветка» update: only the listed keys change. Each packet is
+    /// ACK-paced like `applyLighting`; ACK timeouts are ignored, transport errors propagate.
+    /// With `suspendTracking: false` the live key-tracking stream keeps running (used by the
+    /// analog press lighting, which is driven by that stream); ACK matching is by command byte,
+    /// so tracking reports can never resolve a lighting request.
+    public func applyCustomLightingChanges(_ changes: [Int: String], brightness: UInt8, suspendTracking: Bool = true) async throws {
+        try await withDevice(suspendTracking: suspendTracking) {
             guard hid.isConnected else { throw DeviceSessionError.notConnected }
             let packets = Packets.customLightingChangePackets(changes: changes, brightness: brightness)
             for packet in packets {

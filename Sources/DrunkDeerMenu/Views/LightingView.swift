@@ -41,6 +41,10 @@ struct LightingView: View {
         model.lighting.effect == LightingCatalog.customLightingCode
     }
 
+    private var isAnalogPressLightingAvailable: Bool {
+        model.lighting.effect == LightingCatalog.pressToLightCode
+    }
+
     private let gridColumns = [
         GridItem(.flexible(), spacing: 8),
         GridItem(.flexible(), spacing: 8),
@@ -57,6 +61,10 @@ struct LightingView: View {
 
             if isCustomLighting {
                 customLightingCard
+            }
+
+            if isAnalogPressLightingAvailable {
+                analogPressLightingCard
             }
 
             osdCard
@@ -419,6 +427,52 @@ struct LightingView: View {
             }
         }
         .deerCard(padding: 12, cornerRadius: 20)
+    }
+
+    private var analogPressLightingCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Аналоговая подсветка нажатия", "Analog press lighting"))
+                        .font(.headline)
+                    Text(L10n.t("Дополнение к «Подсветке нажатия»: яркость клавиши плавно растёт с глубиной нажатия — чем сильнее нажата клавиша, тем ярче она светится выбранным цветом. Цвет и яркость берутся из настроек эффекта выше. Работает, пока приложение запущено; при выходе клавиатура возвращается к обычной «Подсветке нажатия».", "An add-on to “Press-to-light”: a key’s brightness grows smoothly with its travel depth — the deeper the press, the brighter it glows in the selected colour. Colour and brightness come from the effect settings above. Works while the app is running; on quit the keyboard returns to the regular “Press-to-light”."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Toggle("", isOn: Binding(
+                    get: { model.analogPressLightingEnabled },
+                    set: { model.setAnalogPressLightingEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(.deerAccent)
+                .controlSize(.small)
+                .accessibilityLabel(L10n.t("Аналоговая подсветка нажатия", "Analog press lighting"))
+                .disabled(model.isFlashing)
+            }
+
+            HStack(spacing: 8) {
+                if model.analogPressLightingEnabled {
+                    if model.isReady {
+                        PillLabel(text: L10n.t("Активно · нажимайте клавиши", "Active · press the keys"), color: .deerAccent)
+                        Spacer(minLength: 0)
+                    } else {
+                        Text(L10n.t("Подключите DrunkDeer A75 — аналоговая подсветка включится автоматически.", "Connect DrunkDeer A75 — analog lighting will activate automatically."))
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                        Spacer(minLength: 0)
+                    }
+                } else {
+                    Text(L10n.t("Выключено: работает обычная «Подсветка нажатия».", "Disabled: the regular “Press-to-light” effect is used."))
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .deerCard(padding: 14, cornerRadius: 20)
     }
 
     private var osdCard: some View {

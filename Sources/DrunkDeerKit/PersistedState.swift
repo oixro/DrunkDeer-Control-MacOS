@@ -170,6 +170,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
     /// While the knob changes volume/brightness, the keyboard briefly shows a level bar
     /// (host-driven «Своя подсветка» frames) and then returns to the selected effect.
     public var lightingOSDEnabled: Bool
+    /// «Аналоговая подсветка нажатия»: add-on for the built-in «Подсветка нажатия» (code 5) —
+    /// key brightness follows the analog travel depth (host-driven, app must be running).
+    public var analogPressLightingEnabled: Bool
     /// Display-only filter for the Rapid Trigger live view: key depths below this percentage
     /// are shown as not pressed (filters sensor-noise flicker without touching the keyboard).
     public var scanThresholdPercent: Int
@@ -199,6 +202,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         hiddenLightingEffects: Set<UInt8> = [],
         fnKnobBrightnessEnabled: Bool = true,
         lightingOSDEnabled: Bool = true,
+        analogPressLightingEnabled: Bool = false,
         scanThresholdPercent: Int = 10,
         autoCheckFirmware: Bool = true,
         showDockIcon: Bool = true,
@@ -222,6 +226,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.hiddenLightingEffects = hiddenLightingEffects
         self.fnKnobBrightnessEnabled = fnKnobBrightnessEnabled
         self.lightingOSDEnabled = lightingOSDEnabled
+        self.analogPressLightingEnabled = analogPressLightingEnabled
         self.scanThresholdPercent = scanThresholdPercent
         self.autoCheckFirmware = autoCheckFirmware
         self.showDockIcon = showDockIcon
@@ -265,6 +270,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         case hiddenLightingEffects
         case fnKnobBrightnessEnabled
         case lightingOSDEnabled
+        case analogPressLightingEnabled
         case scanThresholdPercent
         case autoCheckFirmware
         case showDockIcon
@@ -294,6 +300,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.hiddenLightingEffects = try container.decodeIfPresent(Set<UInt8>.self, forKey: .hiddenLightingEffects) ?? []
         self.fnKnobBrightnessEnabled = try container.decodeIfPresent(Bool.self, forKey: .fnKnobBrightnessEnabled) ?? true
         self.lightingOSDEnabled = try container.decodeIfPresent(Bool.self, forKey: .lightingOSDEnabled) ?? true
+        self.analogPressLightingEnabled = try container.decodeIfPresent(Bool.self, forKey: .analogPressLightingEnabled) ?? false
         self.scanThresholdPercent = try container.decodeIfPresent(Int.self, forKey: .scanThresholdPercent) ?? 10
         self.autoCheckFirmware = try container.decodeIfPresent(Bool.self, forKey: .autoCheckFirmware) ?? true
         self.showDockIcon = try container.decodeIfPresent(Bool.self, forKey: .showDockIcon) ?? true

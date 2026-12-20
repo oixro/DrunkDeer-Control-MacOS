@@ -30,6 +30,9 @@ extension AppModel {
             osdRenderedLevel = -1
         }
         osdActive = true
+        // The OSD temporarily takes the keyboard over; the analog press lighting resumes from
+        // its baseline frame when the OSD hides.
+        analogShownColors = nil
         osdHideTask?.cancel()
         osdHideTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.osdHideDelay)
@@ -79,7 +82,7 @@ extension AppModel {
                 return
             }
             do {
-                try await session.applyCustomLightingChanges(changes, brightness: brightness)
+                try await session.applyCustomLightingChanges(changes, brightness: brightness, suspendTracking: false)
                 osdShownColors = target
             } catch {
                 // Unknown keyboard state after a failure: fall back to a full frame next time.
@@ -110,7 +113,7 @@ extension AppModel {
     /// Last-chance restore when the app quits while an OSD frame is still on the keyboard.
     /// Sends the saved lighting packets without waiting for ACKs (the run loop is about to end).
     func restoreLightingBeforeTermination() {
-        guard osdActive, isReady, let device, device.specs.isSupported, !isFlashing else { return }
+        guard osdActive || analogShownColors != nil, isReady, let device, device.specs.isSupported, !isFlashing else { return }
         let packets: [[UInt8]]
         if lighting.effect == LightingCatalog.customLightingCode {
             packets = Packets.customLightingPackets(colors: customLightingColors, brightness: lighting.brightness)
@@ -123,6 +126,8 @@ extension AppModel {
         }
         osdActive = false
         osdShownColors = nil
+        analogShownColors = nil
+        analogDirty = false
     }
 
     /// Stops the OSD timers immediately. With `restore` the saved lighting is re-applied

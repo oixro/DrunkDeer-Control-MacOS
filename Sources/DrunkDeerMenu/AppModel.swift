@@ -97,6 +97,7 @@ final class AppModel: ObservableObject {
     @Published var showHiddenLightingEffects = false
     @Published var fnKnobBrightnessEnabled: Bool
     @Published var lightingOSDEnabled: Bool
+    @Published var analogPressLightingEnabled: Bool
     @Published var scanThresholdPercent: Int
     @Published var autoCheckFirmware: Bool
     @Published var showDockIcon: Bool
@@ -137,6 +138,11 @@ final class AppModel: ObservableObject {
     /// Per-key colours currently shown on the keyboard by the OSD; nil when the keyboard shows
     /// the saved lighting. Level steps send only the difference to this snapshot.
     var osdShownColors: [Int: String]?
+    /// Per-key colours currently shown on the keyboard by the analog press lighting; nil when
+    /// the keyboard does not show an analog frame.
+    var analogShownColors: [Int: String]?
+    var analogUpdateTask: Task<Void, Never>?
+    var analogDirty = false
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
     var remapRevision = 0
@@ -166,6 +172,7 @@ final class AppModel: ObservableObject {
         self.hiddenLightingEffects = loaded.hiddenLightingEffects
         self.fnKnobBrightnessEnabled = loaded.fnKnobBrightnessEnabled
         self.lightingOSDEnabled = loaded.lightingOSDEnabled
+        self.analogPressLightingEnabled = loaded.analogPressLightingEnabled
         self.scanThresholdPercent = loaded.scanThresholdPercent
         self.autoCheckFirmware = loaded.autoCheckFirmware
         self.showDockIcon = loaded.showDockIcon
@@ -322,7 +329,10 @@ final class AppModel: ObservableObject {
 
     func updateLiveTracking() {
         let triggerLive = windowActive && selectedTab == .trigger
-        let shouldTrack = isReady && !isFlashing && (triggerLive || fnKnobBrightnessEnabled)
+        // The analog press lighting is driven by the live depth stream, so tracking must stay
+        // on while it is selected (even if the Fn-knob modifier and the Trigger tab are off).
+        let analogNeedsTracking = isAnalogPressLightingSelected && isReady && !isFlashing
+        let shouldTrack = isReady && !isFlashing && (triggerLive || fnKnobBrightnessEnabled || analogNeedsTracking)
         syncKnobMonitor()
         guard shouldTrack != trackingWanted else { return }
         trackingWanted = shouldTrack
@@ -401,6 +411,7 @@ final class AppModel: ObservableObject {
         knobMonitor.setFnHeld(fnHeld)
         if fnKeyHeld != fnHeld { fnKeyHeld = fnHeld }
         recomputeLiveDepths(precision: currentPrecision)
+        scheduleAnalogLightingUpdate()
     }
 
     private func recomputeLiveDepths(precision: WirePrecision? = nil) {
@@ -473,6 +484,7 @@ final class AppModel: ObservableObject {
 
     private func deviceClosed() {
         cancelLightingOSD(restore: false)
+        cancelAnalogLighting()
         let wasPermissionDenied: Bool
         if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }
         device = nil
@@ -548,6 +560,7 @@ final class AppModel: ObservableObject {
             hiddenLightingEffects: hiddenLightingEffects,
             fnKnobBrightnessEnabled: fnKnobBrightnessEnabled,
             lightingOSDEnabled: lightingOSDEnabled,
+            analogPressLightingEnabled: analogPressLightingEnabled,
             scanThresholdPercent: scanThresholdPercent,
             autoCheckFirmware: autoCheckFirmware,
             showDockIcon: showDockIcon,

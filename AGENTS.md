@@ -129,3 +129,29 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   терминатор `FF`). Шаг громкости меняет ~5 клавиш → 1 пакет (~8 мс) вместо 7 (~52 мс).
 - Снимок сбрасывается (`nil`) при скрытии/отмене OSD, перед `pushLighting` и при ошибке
   инкрементального обновления — следующий кадр тогда снова уходит полным.
+
+## Аналоговая подсветка нажатия (v1.0.11)
+
+- Дополнение к встроенной «Подсветке нажатия» (wire code 5, `LightingCatalog.pressToLightCode`):
+  `PersistedState.analogPressLightingEnabled` (по умолчанию `false`), карточка с тумблером в
+  `LightingView` показывается только когда выбран эффект 5.
+- Когда тумблер включён и выбран эффект 5, приложение ведёт клавиатуру как «Свою подсветку»
+  (mode 19): `AnalogPressLighting.colors(depths:colorIndex:)` строит цвета 82 клавиш по
+  `liveDepthPercent` (0…100 %, тот же `KeyTracking.filteredPercent` с «Порогом сканирования»):
+  покой — `000000`, нажатая клавиша — цвет палитры эффекта (UI 0…6 → `AnalogPressLighting.paletteHex`)
+  × глубина/100. Яркость пакета = `lighting.brightness`.
+- Baseline (полный кадр 7 пакетов) отправляется из `pushLighting`, когда `isAnalogPressLightingSelected`;
+  далее `runAnalogLightingLoop` по завершении каждого цикла трекинга шлёт только разницу
+  (`LightingOSD.changedColors` + `session.applyCustomLightingChanges(..., suspendTracking: false)`)
+  и коалесцирует обновления через `analogDirty`/`analogUpdateTask`. `analogShownColors` — снимок
+  показанного кадра; сбрасывается при отмене, старте OSD, ошибке и в `pushLighting`.
+- `DeviceSession.withDevice(suspendTracking:)` / `applyCustomLightingChanges(..., suspendTracking:)`
+  позволяют слать инкрементальные пакеты без остановки live-трекинга (ACK-матчинг идёт по байту
+  команды, `0xB7`-чанки не могут закрыть pending `0xAE`); OSD-дельты тоже используют
+  `suspendTracking: false`.
+- Трекинг включается при `triggerLive || fnKnobBrightnessEnabled || analogNeedsTracking`
+  (`updateLiveTracking`). OSD при появлении сбрасывает `analogShownColors` (пауза), после
+  скрытия `pushLighting(announce: false)` восстанавливает аналоговый baseline. При смене эффекта
+  с 5 на другой `updateLighting` вызывает `cancelAnalogLighting()`; при закрытии устройства и
+  старте прошивки — тоже. `restoreLightingBeforeTermination` восстанавливает сохранённый эффект,
+  если активен OSD или аналоговый кадр (`analogShownColors != nil`).
