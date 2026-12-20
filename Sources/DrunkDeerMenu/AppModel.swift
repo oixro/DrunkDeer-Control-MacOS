@@ -101,6 +101,9 @@ final class AppModel: ObservableObject {
     @Published var equalizerEnabled: Bool
     @Published var equalizerError: String?
     @Published var equalizerSilentHint = false
+    /// Whether the equalizer keyboard preview is expanded in the Lighting tab. Starts collapsed
+    /// on every launch; the preview itself is available whether the equalizer is on or off.
+    @Published var equalizerPreviewExpanded = false
     @Published var scanThresholdPercent: Int
     @Published var autoCheckFirmware: Bool
     @Published var showDockIcon: Bool

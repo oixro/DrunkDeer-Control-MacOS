@@ -559,19 +559,32 @@ struct LightingView: View {
                 }
             }
 
-            HStack(spacing: 6) {
-                Text(L10n.t("Превью на клавиатуре", "Keyboard preview"))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                PillLabel(
-                    text: model.equalizerEnabled
-                        ? L10n.t("В реальном времени", "Live")
-                        : L10n.t("Пример", "Example"),
-                    color: model.equalizerEnabled ? .deerAccent : .secondary
-                )
-                Spacer(minLength: 0)
+            DisclosureGroup(isExpanded: Binding(
+                get: { model.equalizerPreviewExpanded },
+                set: { model.equalizerPreviewExpanded = $0 }
+            )) {
+                EqualizerPreviewView(preview: model.equalizerPreview, live: model.equalizerEnabled, height: 140)
+                    .padding(.top, 6)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "keyboard")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(L10n.t("Превью на клавиатуре", "Keyboard preview"))
+                        .font(.callout.weight(.semibold))
+                    PillLabel(
+                        text: model.equalizerEnabled
+                            ? L10n.t("В реальном времени", "Live")
+                            : L10n.t("Пример", "Example"),
+                        color: model.equalizerEnabled ? .deerAccent : .secondary
+                    )
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+                .accessibilityLabel(Text(L10n.t("Превью эквалайзера на клавиатуре", "Equalizer keyboard preview")))
+                .accessibilityValue(Text(model.equalizerPreviewExpanded ? L10n.t("Развёрнуто", "Expanded") : L10n.t("Свёрнуто", "Collapsed")))
             }
-            EqualizerPreviewView(preview: model.equalizerPreview, live: model.equalizerEnabled, height: 140)
+            .accessibilityIdentifier("equalizerPreviewDisclosure")
         }
         .deerCard(padding: 14, cornerRadius: 20)
     }
