@@ -115,8 +115,14 @@ struct StatusPopoverView: View {
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 Toggle("", isOn: Binding(
-                    get: { model.lighting.effect != 0 },
-                    set: { model.setLightingEnabled($0) }
+                    get: { model.equalizerEnabled ? model.equalizerEnabled : model.lighting.effect != 0 },
+                    set: { newValue in
+                        if model.equalizerEnabled {
+                            model.setEqualizerEnabled(newValue)
+                        } else {
+                            model.setLightingEnabled(newValue)
+                        }
+                    }
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -126,6 +132,20 @@ struct StatusPopoverView: View {
                 .disabled(model.isFlashing)
             }
 
+            if model.equalizerEnabled {
+                HStack(spacing: 8) {
+                    Text(L10n.t("Эффект", "Effect"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                        .font(.system(size: 11, weight: .medium))
+                }
+                Text(L10n.t("Остальные эффекты скрыты, пока эквалайзер включён. Индикатор громкости и яркости работает.", "Other effects are hidden while the equalizer is on. The volume & brightness indicator keeps working."))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
             HStack(spacing: 8) {
                 Text(L10n.t("Эффект", "Effect"))
                     .font(.caption)
@@ -225,6 +245,7 @@ struct StatusPopoverView: View {
                         .minimumScaleFactor(0.82)
                 }
                 .padding(.vertical, 4)
+            }
             }
         }
         .deerCard(padding: 11, cornerRadius: 16)

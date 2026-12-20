@@ -62,6 +62,8 @@ extension AppModel {
         lightingDebounceTask?.cancel()
         cancelLightingOSD(restore: false)
         cancelAnalogLighting()
+        cancelEqualizerLighting()
+        audioTap.stop()
         updateLiveTracking()
         Task { @MainActor [weak self] in
             await self?.runFirmwareFlash(evaluation: evaluation)
@@ -110,6 +112,7 @@ extension AppModel {
         }
         isFlashing = false
         updateLiveTracking()
+        restartEqualizerTapIfNeeded()
         if succeeded, isReady {
             Task { await self.checkFirmware() }
         }

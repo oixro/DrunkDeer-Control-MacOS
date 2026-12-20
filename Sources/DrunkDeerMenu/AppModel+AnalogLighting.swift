@@ -11,7 +11,7 @@ extension AppModel {
     /// The add-on is selected only when it is switched on and the built-in «Подсветка нажатия»
     /// is the current effect.
     var isAnalogPressLightingSelected: Bool {
-        analogPressLightingEnabled && lighting.effect == LightingCatalog.pressToLightCode
+        analogPressLightingEnabled && lighting.effect == LightingCatalog.pressToLightCode && !equalizerEnabled
     }
 
     /// True while the keyboard is actually driven by the analog press lighting: selected,

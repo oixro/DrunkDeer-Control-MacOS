@@ -98,6 +98,9 @@ final class AppModel: ObservableObject {
     @Published var fnKnobBrightnessEnabled: Bool
     @Published var lightingOSDEnabled: Bool
     @Published var analogPressLightingEnabled: Bool
+    @Published var equalizerEnabled: Bool
+    @Published var equalizerError: String?
+    @Published var equalizerSilentHint = false
     @Published var scanThresholdPercent: Int
     @Published var autoCheckFirmware: Bool
     @Published var showDockIcon: Bool
@@ -124,6 +127,7 @@ final class AppModel: ObservableObject {
     let queue = SerialTaskQueue()
     let firmwareService: FirmwareUpdateService
     let knobMonitor = KnobBrightnessMonitor()
+    let audioTap = SystemAudioTap()
     private let store: StateStore
     private var statusClearTask: Task<Void, Never>?
     var lastAutoUpdateCheck: Date?
@@ -143,6 +147,14 @@ final class AppModel: ObservableObject {
     var analogShownColors: [Int: String]?
     var analogUpdateTask: Task<Void, Never>?
     var analogDirty = false
+    /// Per-key colours currently shown on the keyboard by the equalizer; nil when the keyboard
+    /// does not show an equalizer frame.
+    var equalizerShownColors: [Int: String]?
+    var equalizerUpdateTask: Task<Void, Never>?
+    var equalizerDirty = false
+    var equalizerLevels: [Double] = Array(repeating: 0, count: EqualizerLayout.bandCount)
+    var equalizerNonZeroSeen = false
+    var equalizerStartedAt: Date?
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
     var remapRevision = 0
@@ -173,6 +185,7 @@ final class AppModel: ObservableObject {
         self.fnKnobBrightnessEnabled = loaded.fnKnobBrightnessEnabled
         self.lightingOSDEnabled = loaded.lightingOSDEnabled
         self.analogPressLightingEnabled = loaded.analogPressLightingEnabled
+        self.equalizerEnabled = loaded.equalizerEnabled
         self.scanThresholdPercent = loaded.scanThresholdPercent
         self.autoCheckFirmware = loaded.autoCheckFirmware
         self.showDockIcon = loaded.showDockIcon
@@ -211,6 +224,11 @@ final class AppModel: ObservableObject {
         }
         knobMonitor.onKeyDown = { [weak self] keyType in
             self?.handleKnobKey(keyType)
+        }
+        audioTap.onLevels = { [weak self] levels in
+            Task { @MainActor in
+                self?.handleEqualizerLevels(levels)
+            }
         }
         if loadResult.recoveredFromCorruption {
             self.status = StatusMessage(
@@ -463,6 +481,7 @@ final class AppModel: ObservableObject {
                 // does not report its current lighting in the identity response, so after a
                 // restart/reconnect the saved effect must be pushed explicitly).
                 scheduleLightingPush()
+                restartEqualizerTapIfNeeded()
                 if selectedTab == .firmware, firmware.phase != .checking {
                     Task { await self.checkFirmware() }
                 } else if autoCheckFirmware {
@@ -485,6 +504,8 @@ final class AppModel: ObservableObject {
     private func deviceClosed() {
         cancelLightingOSD(restore: false)
         cancelAnalogLighting()
+        cancelEqualizerLighting()
+        audioTap.stop()
         let wasPermissionDenied: Bool
         if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }
         device = nil
@@ -561,6 +582,7 @@ final class AppModel: ObservableObject {
             fnKnobBrightnessEnabled: fnKnobBrightnessEnabled,
             lightingOSDEnabled: lightingOSDEnabled,
             analogPressLightingEnabled: analogPressLightingEnabled,
+            equalizerEnabled: equalizerEnabled,
             scanThresholdPercent: scanThresholdPercent,
             autoCheckFirmware: autoCheckFirmware,
             showDockIcon: showDockIcon,

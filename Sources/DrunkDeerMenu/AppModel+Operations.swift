@@ -501,7 +501,20 @@ extension AppModel {
         let state = lighting
         let colors = customLightingColors
         do {
-            if isAnalogPressLightingSelected {
+            if equalizerEnabled {
+                // The music equalizer takes the keyboard over with a host-driven «Своя подсветка»
+                // frame built from the latest band levels (all keys dark while silent).
+                let target = EqualizerLayout.colors(levels: equalizerLevels)
+                let eqState = LightingState(
+                    effect: LightingCatalog.customLightingCode,
+                    colorIndex: 0,
+                    brightness: equalizerBrightness,
+                    speed: 0
+                )
+                try await session.applyLighting(eqState, customColors: target)
+                equalizerShownColors = target
+                scheduleEqualizerUpdate()
+            } else if isAnalogPressLightingSelected {
                 // Analog press lighting replaces the built-in effect 5 with a host-driven
                 // «Своя подсветка» frame (keys at rest are off, pressed keys follow the depth).
                 let target = AnalogPressLighting.colors(depths: liveDepthPercent, colorIndex: lighting.colorIndex)
@@ -513,9 +526,11 @@ extension AppModel {
                 )
                 try await session.applyLighting(analogState, customColors: target)
                 analogShownColors = target
+                equalizerShownColors = nil
                 scheduleAnalogLightingUpdate()
             } else {
                 analogShownColors = nil
+                equalizerShownColors = nil
                 try await session.applyLighting(state, customColors: colors)
             }
             lightingRetryScheduled = false
@@ -526,6 +541,7 @@ extension AppModel {
             }
         } catch {
             analogShownColors = nil
+            equalizerShownColors = nil
             showStatus(L10n.t("Не удалось применить подсветку: \(error.localizedDescription)", "Failed to apply lighting: \(error.localizedDescription)"), .error, autoClear: false)
             if case HIDError.transport = error, !lightingRetryScheduled {
                 // A stale HID handle (e.g. after USB re-enumeration) fails SetReport until the

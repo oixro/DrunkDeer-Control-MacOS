@@ -45,6 +45,13 @@ struct LightingView: View {
         model.lighting.effect == LightingCatalog.pressToLightCode
     }
 
+    private var sectionSubtitle: String {
+        if model.equalizerEnabled {
+            return L10n.t("Эквалайзер под музыку. Остальные эффекты скрыты, пока он включён; индикатор громкости и яркости работает.", "Music equalizer. Other effects are hidden while it is on; the volume & brightness indicator keeps working.")
+        }
+        return L10n.t("Эффект, цвет, яркость и скорость. Изменения применяются сразу.", "Effect, colour, brightness and speed. Changes apply immediately.")
+    }
+
     private let gridColumns = [
         GridItem(.flexible(), spacing: 8),
         GridItem(.flexible(), spacing: 8),
@@ -52,19 +59,25 @@ struct LightingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(L10n.t("Подсветка", "Lighting"), L10n.t("Эффект, цвет, яркость и скорость. Изменения применяются сразу.", "Effect, colour, brightness and speed. Changes apply immediately."))
+            SectionHeader(L10n.t("Подсветка", "Lighting"), sectionSubtitle)
 
-            HStack(alignment: .top, spacing: 16) {
-                effectGrid
-                settingsCard
-            }
+            if model.equalizerEnabled {
+                equalizerCard
+            } else {
+                HStack(alignment: .top, spacing: 16) {
+                    effectGrid
+                    settingsCard
+                }
 
-            if isCustomLighting {
-                customLightingCard
-            }
+                if isCustomLighting {
+                    customLightingCard
+                }
 
-            if isAnalogPressLightingAvailable {
-                analogPressLightingCard
+                if isAnalogPressLightingAvailable {
+                    analogPressLightingCard
+                }
+
+                equalizerCard
             }
 
             osdCard
@@ -466,6 +479,80 @@ struct LightingView: View {
                     }
                 } else {
                     Text(L10n.t("Выключено: работает обычная «Подсветка нажатия».", "Disabled: the regular “Press-to-light” effect is used."))
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .deerCard(padding: 14, cornerRadius: 20)
+    }
+
+    private var equalizerCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                        .font(.headline)
+                    Text(L10n.t("Клавиатура становится эквалайзером: 12 столбцов-полос растут снизу вверх под музыку, которая играет на Mac (градиент от зелёного к красному). Звук не записывается и не сохраняется — приложение только измеряет громкость полос. Пока эквалайзер включён, остальные эффекты скрыты; индикатор громкости и яркости продолжает работать. Для захвата системного звука нужно разрешение «Запись экрана и системного аудио».", "The keyboard becomes an equalizer: 12 frequency columns rise bottom-up with the music playing on the Mac (green→red gradient). Audio is not recorded or saved — the app only measures band loudness. While the equalizer is on, the other effects are hidden; the volume & brightness indicator keeps working. Capturing system audio requires the “Screen & System Audio Recording” permission."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Toggle("", isOn: Binding(
+                    get: { model.equalizerEnabled },
+                    set: { model.setEqualizerEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(.deerAccent)
+                .controlSize(.small)
+                .accessibilityLabel(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                .disabled(model.isFlashing)
+            }
+
+            HStack(spacing: 8) {
+                if let error = model.equalizerError {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.orange)
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 6)
+                    Button(L10n.t("Открыть настройки", "Open Settings")) {
+                        model.openAudioCaptureSettings()
+                    }
+                    .buttonStyle(DeerGlassButtonStyle())
+                    .controlSize(.small)
+                } else if model.equalizerEnabled {
+                    if model.equalizerSilentHint {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.orange)
+                        Text(L10n.t("Столбцы не двигаются? Если музыка играет — разрешите приложению «Запись экрана и системного аудио» в Настройках → Конфиденциальность и безопасность.", "Bars not moving? If music is playing, allow “Screen & System Audio Recording” for the app in System Settings → Privacy & Security."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 6)
+                        Button(L10n.t("Открыть настройки", "Open Settings")) {
+                            model.openAudioCaptureSettings()
+                        }
+                        .buttonStyle(DeerGlassButtonStyle())
+                        .controlSize(.small)
+                    } else if model.isReady {
+                        PillLabel(text: L10n.t("Активно · включите музыку", "Active · play some music"), color: .deerAccent)
+                        Spacer(minLength: 0)
+                    } else {
+                        Text(L10n.t("Подключите DrunkDeer A75 — эквалайзер включится автоматически.", "Connect DrunkDeer A75 — the equalizer will activate automatically."))
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                        Spacer(minLength: 0)
+                    }
+                } else {
+                    Text(L10n.t("Выключено: работает выбранный эффект.", "Disabled: the selected effect is used."))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                     Spacer(minLength: 0)

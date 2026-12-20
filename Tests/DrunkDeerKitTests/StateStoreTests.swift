@@ -23,6 +23,7 @@ import Testing
         #expect(state.fnKnobBrightnessEnabled == true)
         #expect(state.lightingOSDEnabled == true)
         #expect(state.analogPressLightingEnabled == false)
+        #expect(state.equalizerEnabled == false)
         #expect(state.scanThresholdPercent == 10)
         #expect(state.autoCheckFirmware == true)
         #expect(state.showDockIcon == true)
@@ -203,7 +204,7 @@ import Testing
             var object = try #require(
                 JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
             )
-            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme", "lightingOSDEnabled", "analogPressLightingEnabled"] {
+            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme", "lightingOSDEnabled", "analogPressLightingEnabled", "equalizerEnabled"] {
                 object.removeValue(forKey: key)
             }
             try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -223,6 +224,7 @@ import Testing
             #expect(result.state.theme == .system)
             #expect(result.state.lightingOSDEnabled == true)
             #expect(result.state.analogPressLightingEnabled == false)
+            #expect(result.state.equalizerEnabled == false)
         }
     }
 

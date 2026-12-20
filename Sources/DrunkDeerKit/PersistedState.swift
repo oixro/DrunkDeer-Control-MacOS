@@ -173,6 +173,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
     /// «Аналоговая подсветка нажатия»: add-on for the built-in «Подсветка нажатия» (code 5) —
     /// key brightness follows the analog travel depth (host-driven, app must be running).
     public var analogPressLightingEnabled: Bool
+    /// «Эквалайзер под музыку»: host-driven music equalizer on the keyboard (app captures the
+    /// system audio). While enabled, the other lighting effects are hidden in the app.
+    public var equalizerEnabled: Bool
     /// Display-only filter for the Rapid Trigger live view: key depths below this percentage
     /// are shown as not pressed (filters sensor-noise flicker without touching the keyboard).
     public var scanThresholdPercent: Int
@@ -203,6 +206,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         fnKnobBrightnessEnabled: Bool = true,
         lightingOSDEnabled: Bool = true,
         analogPressLightingEnabled: Bool = false,
+        equalizerEnabled: Bool = false,
         scanThresholdPercent: Int = 10,
         autoCheckFirmware: Bool = true,
         showDockIcon: Bool = true,
@@ -227,6 +231,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.fnKnobBrightnessEnabled = fnKnobBrightnessEnabled
         self.lightingOSDEnabled = lightingOSDEnabled
         self.analogPressLightingEnabled = analogPressLightingEnabled
+        self.equalizerEnabled = equalizerEnabled
         self.scanThresholdPercent = scanThresholdPercent
         self.autoCheckFirmware = autoCheckFirmware
         self.showDockIcon = showDockIcon
@@ -271,6 +276,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         case fnKnobBrightnessEnabled
         case lightingOSDEnabled
         case analogPressLightingEnabled
+        case equalizerEnabled
         case scanThresholdPercent
         case autoCheckFirmware
         case showDockIcon
@@ -301,6 +307,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.fnKnobBrightnessEnabled = try container.decodeIfPresent(Bool.self, forKey: .fnKnobBrightnessEnabled) ?? true
         self.lightingOSDEnabled = try container.decodeIfPresent(Bool.self, forKey: .lightingOSDEnabled) ?? true
         self.analogPressLightingEnabled = try container.decodeIfPresent(Bool.self, forKey: .analogPressLightingEnabled) ?? false
+        self.equalizerEnabled = try container.decodeIfPresent(Bool.self, forKey: .equalizerEnabled) ?? false
         self.scanThresholdPercent = try container.decodeIfPresent(Int.self, forKey: .scanThresholdPercent) ?? 10
         self.autoCheckFirmware = try container.decodeIfPresent(Bool.self, forKey: .autoCheckFirmware) ?? true
         self.showDockIcon = try container.decodeIfPresent(Bool.self, forKey: .showDockIcon) ?? true

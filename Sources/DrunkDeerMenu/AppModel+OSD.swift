@@ -30,9 +30,10 @@ extension AppModel {
             osdRenderedLevel = -1
         }
         osdActive = true
-        // The OSD temporarily takes the keyboard over; the analog press lighting resumes from
-        // its baseline frame when the OSD hides.
+        // The OSD temporarily takes the keyboard over; the analog press lighting / equalizer
+        // resume from their baseline frames when the OSD hides.
         analogShownColors = nil
+        equalizerShownColors = nil
         osdHideTask?.cancel()
         osdHideTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.osdHideDelay)
@@ -113,7 +114,8 @@ extension AppModel {
     /// Last-chance restore when the app quits while an OSD frame is still on the keyboard.
     /// Sends the saved lighting packets without waiting for ACKs (the run loop is about to end).
     func restoreLightingBeforeTermination() {
-        guard osdActive || analogShownColors != nil, isReady, let device, device.specs.isSupported, !isFlashing else { return }
+        audioTap.stop()
+        guard osdActive || analogShownColors != nil || equalizerShownColors != nil, isReady, let device, device.specs.isSupported, !isFlashing else { return }
         let packets: [[UInt8]]
         if lighting.effect == LightingCatalog.customLightingCode {
             packets = Packets.customLightingPackets(colors: customLightingColors, brightness: lighting.brightness)
@@ -128,6 +130,8 @@ extension AppModel {
         osdShownColors = nil
         analogShownColors = nil
         analogDirty = false
+        equalizerShownColors = nil
+        equalizerDirty = false
     }
 
     /// Stops the OSD timers immediately. With `restore` the saved lighting is re-applied

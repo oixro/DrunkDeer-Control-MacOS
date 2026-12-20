@@ -155,3 +155,33 @@ codesign --verify --deep --strict "dist/DrunkDeer Menu.app"
   с 5 на другой `updateLighting` вызывает `cancelAnalogLighting()`; при закрытии устройства и
   старте прошивки — тоже. `restoreLightingBeforeTermination` восстанавливает сохранённый эффект,
   если активен OSD или аналоговый кадр (`analogShownColors != nil`).
+
+## Эквалайзер под музыку (v1.0.12)
+
+- `PersistedState.equalizerEnabled` (по умолчанию `false`), карточка «Эквалайзер под музыку» в
+  `LightingView` (всегда доступна внизу; при включении сетка эффектов, настройки, «Своя подсветка»
+  и аналоговая подсветка скрываются, остаются карточка эквалайзера и индикатор громкости/яркости).
+  В `StatusPopoverView` при включённом эквалайзере меню эффектов и цвета заменяются на строку
+  «Эквалайзер под музыку», а тумблер подсветки управляет эквалайзером.
+- Захват звука — `SystemAudioTap` (Core Audio process tap: `CATapDescription(stereoGlobalTapButExcludeProcesses: [])`,
+  private, `.unmuted`, aggregate с `kAudioAggregateDeviceTapListKey`, IOProc, таймер 33 мс).
+  В `Info.plist` обязателен `NSAudioCaptureUsageDescription`; при отказе в разрешении tap отдаёт
+  нули — через 5 с без ненулевых уровней показывается подсказка `equalizerSilentHint` с кнопкой
+  открытия «Запись экрана и системного аудио» (`Privacy_ScreenCapture`).
+- Анализ — `EqualizerSpectrum` (DrunkDeerKit, Accelerate/vDSP): FFT 2048, окно Ханна (denorm),
+  масштаб `2/N` (синус полной шкалы ≈ 1.0), 12 лог-полос 50…12000 Гц (энергия бинов полосы),
+  АРУ `peak = max(maxBand, peak × 0.985)` (спад ~1.5 с), порог тишины 0.004, `minReference` 0.02,
+  сжатие `pow(norm, 0.65)`, attack 0.6 / release 0.12 на кадр.
+- Раскладка — `EqualizerLayout`: 12 полос = 12 столбцов; клавиша попадает в полосу по центру
+  (ширина клавиш в единицах 16, F-ряд растянут на 16), внутри полосы порядок снизу вверх, слева
+  направо; `colors(levels:)` красит полные клавиши градиентом `LightingOSD.volumeGradientHex`
+  (низ `00FF00` → верх `FF0000`), следующую клавишу — с яркостью по дробной части (порог 0.02).
+- `AppModel+Equalizer`: `setEqualizerEnabled` запускает/останавливает `audioTap`, baseline в
+  `pushLighting` (полный кадр «Своей подсветки» с текущими уровнями), коалесцирующий
+  `runEqualizerLoop` шлёт разницу через `applyCustomLightingChanges(..., suspendTracking: false)`.
+  `equalizerBrightness` = `lighting.brightness`, при 0 → 9. OSD при появлении сбрасывает
+  `equalizerShownColors` (пауза), после скрытия `pushLighting` восстанавливает baseline.
+  `deviceClosed`/старт прошивки отменяют эквалайзер и останавливают tap; `identifyAndAttach` и
+  конец прошивки перезапускают tap (`restartEqualizerTapIfNeeded`); при выходе
+  `restoreLightingBeforeTermination` останавливает tap и возвращает сохранённый эффект.
+  Аналоговая подсветка неактивна при включённом эквалайзере (`isAnalogPressLightingSelected`).
