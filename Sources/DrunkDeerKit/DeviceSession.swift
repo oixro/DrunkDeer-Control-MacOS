@@ -148,10 +148,10 @@ public final class DeviceSession {
         }
     }
 
-    public func flash(image: Data, progress: @escaping @MainActor (Double) -> Void) async throws {
+    public func flash(image: FirmwareImage, progress: @escaping @MainActor (Double) -> Void) async throws {
         try await withDevice {
             guard hid.isConnected else { throw DeviceSessionError.notConnected }
-            try await hid.flash(image: image, progress: progress)
+            try await hid.flash(image: image.data, fileName: image.fileName, progress: progress)
         }
     }
 }

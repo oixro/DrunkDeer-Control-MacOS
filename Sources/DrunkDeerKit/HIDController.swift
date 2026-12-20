@@ -76,6 +76,23 @@ private func hidInputReportCallback(
     }
 }
 
+private func bootInputReportCallback(
+    context: UnsafeMutableRawPointer?,
+    result: IOReturn,
+    sender: UnsafeMutableRawPointer?,
+    type: IOHIDReportType,
+    reportID: UInt32,
+    report: UnsafeMutablePointer<UInt8>,
+    length: CFIndex
+) {
+    guard let context else { return }
+    let controller = Unmanaged<HIDController>.fromOpaque(context).takeUnretainedValue()
+    let bytes = Array(UnsafeBufferPointer(start: report, count: length))
+    MainActor.assumeIsolated {
+        controller.handleBootloaderReport(bytes)
+    }
+}
+
 /// Direct IOHID transport for DrunkDeer A75. All calls are main-actor isolated; the input
 /// callback is scheduled on the main run loop and hops onto the main actor synchronously.
 @MainActor
@@ -103,6 +120,9 @@ public final class HIDController {
     private var trackingOperationDepth = 0
     private var trackingRearmTask: Task<Void, Never>?
     private var trackingGeneration = 0
+    private var bootDevice: IOHIDDevice?
+    private var bootBuffer: UnsafeMutablePointer<UInt8>?
+    private var bootResponse: [UInt8]?
 
     public init(pollInterval: TimeInterval = 1.0) {
         self.pollInterval = pollInterval
@@ -129,6 +149,7 @@ public final class HIDController {
     public func stop() {
         timer?.invalidate()
         timer = nil
+        closeBootloader()
         closeCurrentDevice(notify: true)
         if let manager, managerOpened {
             IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -274,6 +295,10 @@ public final class HIDController {
         pending.continuation.resume(returning: bytes)
     }
 
+    fileprivate func handleBootloaderReport(_ raw: [UInt8]) {
+        bootResponse = BootloaderProtocol.normalizeResponse(raw)
+    }
+
     // MARK: Live key tracking
 
     /// Starts/stops the live key-depth stream (`0xB6 03 01` / `0xB6 03 00`). The firmware emits
@@ -403,31 +428,185 @@ public final class HIDController {
 
     // MARK: Firmware flash stream
 
-    public func flash(image: Data, progress: @escaping @MainActor (Double) -> Void) async throws {
+    /// Official Windows-updater flow: A5 01 enter bootloader → 352D:1101 RYMicro bootloader →
+    /// getv (×2) → erase 0x31 (+ ARM stub) → 232 × 512-byte writes 0x32 → final 0x33.
+    public func flash(image: Data, fileName: String, progress: @escaping @MainActor (Double) -> Void) async throws {
         guard device != nil else { throw HIDError.notOpen }
         guard pending == nil else { throw HIDError.busy }
-        let plan = FlashPlan(image: image)
+        let validated = try BootloaderProtocol.validateImage(image, fileName: fileName)
         isFlashing = true
         do {
-            try sendNoAck(plan.start)
-            try await Task.sleep(nanoseconds: 200_000_000)
-            let total = Double(max(1, plan.chunkCount))
-            for (index, packet) in plan.dataPackets.enumerated() {
-                try Task.checkCancellation()
-                try sendNoAck(packet)
-                await progress(Double(index + 1) / total)
-                try await Task.sleep(nanoseconds: 50_000_000)
+            // 1. Ask the application firmware to reboot into its ROM bootloader.
+            try await sendEnterBootloader()
+            closeCurrentDevice(notify: true)
+            // 2. Wait for the bootloader device 352D:1101.
+            let boot = try await waitForBootloader(timeout: BootloaderProtocol.bootTimeout)
+            // 3. Official updater settles for 1000 ms after the boot device appears (USB).
+            try await Task.sleep(nanoseconds: UInt64(BootloaderProtocol.settleDelay * 1_000_000_000))
+            try openBootloader(boot)
+            defer { closeBootloader() }
+            // 4. getv twice, like the DLL; the second reply drives the flash.
+            var info: BootloaderInfo?
+            for _ in 0..<2 {
+                bootResponse = nil
+                try sendBootCommand(BootloaderProtocol.getvCommand())
+                guard let response = await readBootResponse(timeout: BootloaderProtocol.ackTimeout) else {
+                    throw HIDError.timeout("bootloader getv")
+                }
+                info = try BootloaderProtocol.parseGetv(response)
             }
-            try sendNoAck(plan.end)
-            try await Task.sleep(nanoseconds: 2_000_000_000)
-            await progress(1.0)
-            closeCurrentDevice(notify: true)
+            guard let info else { throw BootloaderFlashError.getvInvalid("нет ответа") }
+            try BootloaderProtocol.checkFlashGuard(info: info, chipID: validated.chipID)
+            let flag = info.flag
+            let appStart = BootloaderProtocol.appStartDefault
+            let ackTimeout = BootloaderProtocol.ackTimeout
+
+            // 5. Erase/header command.
+            await progress(0.01)
+            let erase = BootloaderProtocol.eraseCommand(
+                data: image, chipID: validated.chipID, chipLo: info.chipLo, flag: flag, appStart: appStart
+            )
+            try await sendBootCommandWithAck(erase, flag: flag, timeout: ackTimeout)
+
+            // 6. 512-byte write chunks.
+            let writes = BootloaderProtocol.writeCommands(data: image, flag: flag, appStart: appStart)
+            let totalSteps = Double(max(1, writes.count + 1))
+            for (index, command) in writes.enumerated() {
+                try Task.checkCancellation()
+                try await sendBootCommandWithAck(command, flag: flag, timeout: ackTimeout)
+                await progress(0.01 + 0.97 * Double(index + 1) / totalSteps)
+            }
+
+            // 7. Final checksum + timestamp; bootloader reboots itself into the app firmware.
+            let final = BootloaderProtocol.finalCommand(
+                data: image, chunkIndex: writes.count + 1, flag: flag, appStart: appStart
+            )
+            try await sendBootCommandWithAck(final, flag: flag, timeout: ackTimeout)
+            closeBootloader()
             isFlashing = false
+            await progress(1.0)
         } catch {
-            closeCurrentDevice(notify: true)
+            closeBootloader()
             isFlashing = false
             throw error
         }
+    }
+
+    private func sendEnterBootloader() async throws {
+        let packet = BootloaderProtocol.enterBootloaderPacket()
+        var lastError: Error?
+        for attempt in 0..<3 {
+            do {
+                try rawSend(packet)
+                lastError = nil
+                break
+            } catch {
+                lastError = error
+                if attempt < 2 { try? await Task.sleep(nanoseconds: 100_000_000) }
+            }
+        }
+        if let lastError { throw lastError }
+        // Give the firmware a moment to emit the USB disconnect before we close the handle.
+        try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+
+    private func waitForBootloader(timeout: TimeInterval) async throws -> IOHIDDevice {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let manager = ensureManager()
+            if !managerOpened {
+                let openResult = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+                if openResult == kIOReturnSuccess { managerOpened = true }
+            }
+            if let set = IOHIDManagerCopyDevices(manager) {
+                let devices = (set as NSSet).allObjects as! [IOHIDDevice]
+                if let boot = devices.first(where: { candidate in
+                    let vid = propertyInt(candidate, kIOHIDVendorIDKey)
+                    let pid = propertyInt(candidate, kIOHIDProductIDKey)
+                    return BootloaderProtocol.isBootloader(vendorID: vid, productID: pid)
+                }) {
+                    return boot
+                }
+            }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        throw HIDError.timeout("загрузчик 352D:1101 не появился")
+    }
+
+    private func openBootloader(_ candidate: IOHIDDevice) throws {
+        let result = IOHIDDeviceOpen(candidate, IOOptionBits(kIOHIDOptionsTypeNone))
+        guard result == kIOReturnSuccess else {
+            throw HIDError.transport("не удалось открыть загрузчик (\(result))")
+        }
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 256)
+        buffer.initialize(repeating: 0, count: 256)
+        IOHIDDeviceRegisterInputReportCallback(
+            candidate, buffer, 256, bootInputReportCallback, Unmanaged.passUnretained(self).toOpaque()
+        )
+        IOHIDDeviceScheduleWithRunLoop(candidate, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+        bootDevice = candidate
+        bootBuffer = buffer
+        bootResponse = nil
+    }
+
+    private func closeBootloader() {
+        if let bootDevice {
+            IOHIDDeviceUnscheduleFromRunLoop(bootDevice, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+            IOHIDDeviceClose(bootDevice, IOOptionBits(kIOHIDOptionsTypeNone))
+        }
+        bootDevice = nil
+        bootBuffer?.deallocate()
+        bootBuffer = nil
+        bootResponse = nil
+    }
+
+    private func sendBootCommand(_ command: [UInt8]) throws {
+        guard let bootDevice else { throw HIDError.notOpen }
+        for frame in BootloaderProtocol.bootFrames(for: command) {
+            var result = frame.withUnsafeBufferPointer { pointer in
+                IOHIDDeviceSetReport(bootDevice, kIOHIDReportTypeOutput, 0, pointer.baseAddress!, frame.count)
+            }
+            if result != kIOReturnSuccess {
+                // Some macOS HID stacks expect report-id-0 payloads without the leading 0 byte.
+                let payload = Array(frame.dropFirst())
+                result = payload.withUnsafeBufferPointer { pointer in
+                    IOHIDDeviceSetReport(bootDevice, kIOHIDReportTypeOutput, 0, pointer.baseAddress!, payload.count)
+                }
+            }
+            guard result == kIOReturnSuccess else {
+                throw HIDError.transport("ошибка записи в загрузчик (\(result))")
+            }
+        }
+    }
+
+    private func readBootResponse(timeout: TimeInterval) async -> [UInt8]? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let response = bootResponse {
+                bootResponse = nil
+                return response
+            }
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        if let response = bootResponse {
+            bootResponse = nil
+            return response
+        }
+        return nil
+    }
+
+    private func sendBootCommandWithAck(_ command: [UInt8], flag: Int, timeout: TimeInterval) async throws {
+        guard let opcode = command.first else { throw HIDError.transport("пустая команда загрузчику") }
+        for attempt in 0..<3 {
+            bootResponse = nil
+            try sendBootCommand(command)
+            if let response = await readBootResponse(timeout: timeout) {
+                if BootloaderProtocol.validateAck(response, opcode: opcode, flag: flag) { return }
+                throw BootloaderFlashError.badAck(opcode: opcode, got: Array(response.prefix(12)))
+            }
+            if attempt < 2 { continue }
+        }
+        throw HIDError.timeout(String(format: "ответ загрузчика 0x%02X", opcode))
     }
 
     // MARK: Properties

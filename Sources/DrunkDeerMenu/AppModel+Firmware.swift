@@ -71,7 +71,7 @@ extension AppModel {
         let target = evaluation.compatible.version
         var succeeded = false
         do {
-            try await session.flash(image: evaluation.compatible.data) { [weak self] progress in
+            try await session.flash(image: evaluation.compatible) { [weak self] progress in
                 guard let self else { return }
                 self.flashProgress = progress
                 self.flashPhase = progress < 1 ? "Передача образа…" : "Перезагрузка…"

@@ -32,6 +32,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Firmware bootloader protocol reference — fedes1to/drunkdeer-a75-linux
+
+The RYMicro bootloader flow of the official Windows updater (`A5 01` enter bootloader →
+`352D:1101` → `getv` → `0x31/0x32/0x33`, checksum of `data[0x20:]`, chip-id guard and ARM stub
+selection) was implemented from the protocol documentation of
+[fedes1to/drunkdeer-a75-linux](https://git.fedesito.me/fedes1to/drunkdeer-a75-linux)
+(`docs/PROTOCOL.md`, GPL-3.0-or-later) and cross-checked against the official Windows updater
+archive. No source code from that project is included; the Swift implementation is independent.
+The ARM flash stub bytes embedded in `BootloaderProtocol.swift` are the unchanged vendor data
+blocks from the official `UsbHid_v1.2.7.dll` (file offsets 0x1a9850 / 0x1a99f0) of
+`DrunkdeerUpdaterV2.3.4`.
+
 ## Official DrunkDeer artifacts
 
 - DrunkDeer web driver at `https://drunkdeer-antler.com/` (Keyboard 2.0) and its official Keyboard
