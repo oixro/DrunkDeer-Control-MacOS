@@ -15,6 +15,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
     case lighting
     case remap
     case firmware
+    case settings
 
     var id: String { rawValue }
 
@@ -24,6 +25,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
         case .lighting: return "Подсветка"
         case .remap: return "Клавиши"
         case .firmware: return "Прошивка"
+        case .settings: return "Настройки"
         }
     }
 
@@ -33,6 +35,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
         case .lighting: return "light.max"
         case .remap: return "keyboard"
         case .firmware: return "arrow.down.circle"
+        case .settings: return "gearshape"
         }
     }
 }
@@ -75,6 +78,13 @@ final class AppModel: ObservableObject {
     @Published var hiddenLightingEffects: Set<UInt8>
     @Published var showHiddenLightingEffects = false
     @Published var fnKnobBrightnessEnabled: Bool
+    @Published var scanThresholdPercent: Int
+    @Published var autoCheckFirmware: Bool
+    @Published var showDockIcon: Bool
+    @Published var showStatusItem: Bool
+    @Published var statusItemIcon: String
+    @Published var launchAtLogin = false
+    @Published var launchAtLoginDetail: String?
     @Published var fnKeyHeld = false
     @Published var knobMonitorUnavailable = false
     @Published var needsReapply: Bool
@@ -92,6 +102,8 @@ final class AppModel: ObservableObject {
     let knobMonitor = KnobBrightnessMonitor()
     private let store: StateStore
     private var statusClearTask: Task<Void, Never>?
+    var lastAutoUpdateCheck: Date?
+    var autoUpdateCheckInFlight = false
     var lightingDebounceTask: Task<Void, Never>?
     var firmwareCheckGeneration = 0
     var keySettingsRevision = 0
@@ -111,6 +123,11 @@ final class AppModel: ObservableObject {
         self.lighting = loaded.lighting
         self.hiddenLightingEffects = loaded.hiddenLightingEffects
         self.fnKnobBrightnessEnabled = loaded.fnKnobBrightnessEnabled
+        self.scanThresholdPercent = loaded.scanThresholdPercent
+        self.autoCheckFirmware = loaded.autoCheckFirmware
+        self.showDockIcon = loaded.showDockIcon
+        self.showStatusItem = loaded.showStatusItem
+        self.statusItemIcon = loaded.statusItemIcon
         self.needsReapply = loaded.needsReapply
 
         let hid = HIDController()
@@ -165,6 +182,30 @@ final class AppModel: ObservableObject {
             return "Поиск клавиатуры…"
         case .permissionDenied:
             return "Нужен доступ к HID"
+        case .unsupported:
+            return "Не поддерживается"
+        }
+    }
+
+    /// The A75 exposes different USB IDs depending on its OS mode: Mac mode uses Apple's
+    /// 05AC:024F, Windows mode uses DrunkDeer's 352D:2383.
+    var connectionModeLabel: String? {
+        guard connection == .ready, let desc = device?.descriptor else { return nil }
+        if desc.vendorID == 0x05AC && desc.productID == 0x024F { return "Mac" }
+        if desc.vendorID == 0x352D && desc.productID == 0x2383 { return "Windows" }
+        return nil
+    }
+
+    /// Compact status for the narrow sidebar: firmware version plus the mode badge next to it.
+    var sidebarConnectionSubtitle: String {
+        switch connection {
+        case .ready:
+            if let device { return device.specs.firmware.display }
+            return "Подключена"
+        case .searching:
+            return "Поиск…"
+        case .permissionDenied:
+            return "Нужен доступ"
         case .unsupported:
             return "Не поддерживается"
         }
@@ -294,8 +335,26 @@ final class AppModel: ObservableObject {
         let fnHeld = KnobModifier.isFnHeld(rawDepth: trackingRaw[116], precision: currentPrecision)
         knobMonitor.setFnHeld(fnHeld)
         if fnKeyHeld != fnHeld { fnKeyHeld = fnHeld }
-        let next = trackingRaw.map { KeyTracking.fraction(raw: $0, precision: currentPrecision) * 100 }
+        recomputeLiveDepths(precision: currentPrecision)
+    }
+
+    private func recomputeLiveDepths(precision: WirePrecision? = nil) {
+        let currentPrecision = precision ?? self.precision
+        let threshold = Double(scanThresholdPercent)
+        let next = trackingRaw.map {
+            KeyTracking.filteredPercent(raw: $0, precision: currentPrecision, thresholdPercent: threshold)
+        }
         if next != liveDepthPercent { liveDepthPercent = next }
+    }
+
+    /// Display-only «Порог сканирования»: hides depths below the threshold in the live map and
+    /// badge. Persisted locally; nothing is written to the keyboard.
+    func setScanThresholdPercent(_ percent: Double) {
+        let clamped = min(max(Int(percent.rounded()), 0), PersistedState.maxScanThresholdPercent)
+        guard scanThresholdPercent != clamped else { return }
+        scanThresholdPercent = clamped
+        persist()
+        recomputeLiveDepths()
     }
 
     private func clearLiveDepths() {
@@ -323,6 +382,8 @@ final class AppModel: ObservableObject {
                 updateLiveTracking()
                 if selectedTab == .firmware, firmware.phase != .checking {
                     Task { await self.checkFirmware() }
+                } else if autoCheckFirmware {
+                    runAutoUpdateCheckIfNeeded()
                 }
             } else {
                 connection = .unsupported(specs.modelName)
@@ -378,6 +439,11 @@ final class AppModel: ObservableObject {
             lighting: lighting,
             hiddenLightingEffects: hiddenLightingEffects,
             fnKnobBrightnessEnabled: fnKnobBrightnessEnabled,
+            scanThresholdPercent: scanThresholdPercent,
+            autoCheckFirmware: autoCheckFirmware,
+            showDockIcon: showDockIcon,
+            showStatusItem: showStatusItem,
+            statusItemIcon: statusItemIcon,
             needsReapply: needsReapply
         )
         do {

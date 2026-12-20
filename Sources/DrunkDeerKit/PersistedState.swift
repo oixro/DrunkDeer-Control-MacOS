@@ -39,6 +39,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public static let keyCount = 126
     public static let maxColorIndex: UInt8 = 6
     public static let maxLevel: UInt8 = 9
+    public static let maxScanThresholdPercent = 50
 
     public var keySettings: [KeySetting]
     public var remapOverrides: [Int: RemapBinding]
@@ -49,6 +50,14 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var hiddenLightingEffects: Set<UInt8>
     /// Fn + knob rotation changes monitor brightness instead of volume (handled on the Mac).
     public var fnKnobBrightnessEnabled: Bool
+    /// Display-only filter for the Rapid Trigger live view: key depths below this percentage
+    /// are shown as not pressed (filters sensor-noise flicker without touching the keyboard).
+    public var scanThresholdPercent: Int
+    /// Automatically check the official DrunkDeer site for firmware updates after connecting.
+    public var autoCheckFirmware: Bool
+    public var showDockIcon: Bool
+    public var showStatusItem: Bool
+    public var statusItemIcon: String
     public var needsReapply: Bool
 
     public init(
@@ -59,6 +68,11 @@ public struct PersistedState: Codable, Equatable, Sendable {
         lighting: LightingState = LightingState(),
         hiddenLightingEffects: Set<UInt8> = [],
         fnKnobBrightnessEnabled: Bool = true,
+        scanThresholdPercent: Int = 10,
+        autoCheckFirmware: Bool = true,
+        showDockIcon: Bool = true,
+        showStatusItem: Bool = true,
+        statusItemIcon: String = StatusBarIconCatalog.defaultSymbol,
         needsReapply: Bool = false
     ) {
         self.keySettings = keySettings
@@ -68,6 +82,11 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.lighting = lighting
         self.hiddenLightingEffects = hiddenLightingEffects
         self.fnKnobBrightnessEnabled = fnKnobBrightnessEnabled
+        self.scanThresholdPercent = scanThresholdPercent
+        self.autoCheckFirmware = autoCheckFirmware
+        self.showDockIcon = showDockIcon
+        self.showStatusItem = showStatusItem
+        self.statusItemIcon = statusItemIcon
         self.needsReapply = needsReapply
     }
 
@@ -79,6 +98,11 @@ public struct PersistedState: Codable, Equatable, Sendable {
         case lighting
         case hiddenLightingEffects
         case fnKnobBrightnessEnabled
+        case scanThresholdPercent
+        case autoCheckFirmware
+        case showDockIcon
+        case showStatusItem
+        case statusItemIcon
         case needsReapply
     }
 
@@ -94,6 +118,11 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.lighting = try container.decode(LightingState.self, forKey: .lighting)
         self.hiddenLightingEffects = try container.decodeIfPresent(Set<UInt8>.self, forKey: .hiddenLightingEffects) ?? []
         self.fnKnobBrightnessEnabled = try container.decodeIfPresent(Bool.self, forKey: .fnKnobBrightnessEnabled) ?? true
+        self.scanThresholdPercent = try container.decodeIfPresent(Int.self, forKey: .scanThresholdPercent) ?? 10
+        self.autoCheckFirmware = try container.decodeIfPresent(Bool.self, forKey: .autoCheckFirmware) ?? true
+        self.showDockIcon = try container.decodeIfPresent(Bool.self, forKey: .showDockIcon) ?? true
+        self.showStatusItem = try container.decodeIfPresent(Bool.self, forKey: .showStatusItem) ?? true
+        self.statusItemIcon = try container.decodeIfPresent(String.self, forKey: .statusItemIcon) ?? StatusBarIconCatalog.defaultSymbol
         self.needsReapply = try container.decodeIfPresent(Bool.self, forKey: .needsReapply) ?? false
     }
 
@@ -120,6 +149,12 @@ public struct PersistedState: Codable, Equatable, Sendable {
         }
         copy.lighting = light
         copy.hiddenLightingEffects = hiddenLightingEffects.filter { $0 != 0 && LightingCatalog.isValid(code: $0) }
+        copy.scanThresholdPercent = min(max(scanThresholdPercent, 0), Self.maxScanThresholdPercent)
+        copy.statusItemIcon = StatusBarIconCatalog.normalized(statusItemIcon)
+        if !copy.showDockIcon && !copy.showStatusItem {
+            // Never leave the app with no way to reach it: keep the menu-bar icon.
+            copy.showStatusItem = true
+        }
         return copy
     }
 

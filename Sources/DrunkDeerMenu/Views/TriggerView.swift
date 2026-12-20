@@ -65,8 +65,8 @@ struct TriggerView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Rapid Trigger", "Точка срабатывания и чувствительность. Нажатие — в реальном времени; ⌥ + клик — выбрать несколько клавиш.")
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader("Rapid Trigger", "Точка срабатывания и чувствительность. Живое нажатие; ⌥ + клик — выбрать несколько клавиш.")
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -93,7 +93,7 @@ struct TriggerView: View {
                 selectedSlot: model.selectedTriggerSlot,
                 multiSelectedSlots: model.selectedTriggerSlots.subtracting([model.selectedTriggerSlot]),
                 liveDepths: model.liveDepthPercent,
-                height: 164,
+                height: 150,
                 onSelect: { clicked in
                     if NSEvent.modifierFlags.contains(.option) {
                         model.toggleTriggerSlotSelection(clicked)
@@ -126,7 +126,7 @@ struct TriggerView: View {
             }
             .padding(.horizontal, 2)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 if selectedCount > 1 {
                     Text("Ползунки применяются ко всем выбранным клавишам (\(selectedCount)). «Скопировать на все» перенесёт значения основной клавиши \(model.selectedTriggerKey.label) на все 126 слотов.")
                         .font(.caption)
@@ -157,6 +157,25 @@ struct TriggerView: View {
                     dimmed: !model.rtEnabled
                 )
 
+                Divider()
+                    .padding(.vertical, 2)
+
+                PanelSlider(
+                    title: "Порог сканирования",
+                    valueText: "\(model.scanThresholdPercent)%",
+                    range: 0...Double(PersistedState.maxScanThresholdPercent),
+                    step: 1,
+                    value: Binding(
+                        get: { Double(model.scanThresholdPercent) },
+                        set: { model.setScanThresholdPercent($0) }
+                    ),
+                    disabled: model.isFlashing
+                )
+                Text("Скрывает нажатия ниже порога на схеме и в бейдже. Только отображение — на клавиатуру не записывается.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 HStack(alignment: .center, spacing: 10) {
                     Text("Значения точек хранятся в приложении и записываются на клавиатуру.")
                         .font(.caption)
@@ -169,11 +188,11 @@ struct TriggerView: View {
                     .disabled(!model.keyPointsDirty || model.busyCount > 0 || model.isFlashing)
                 }
             }
-            .deerCard(padding: 14)
+            .deerCard(padding: 12)
         }
         .padding(.horizontal, 24)
-        .padding(.top, 16)
-        .padding(.bottom, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

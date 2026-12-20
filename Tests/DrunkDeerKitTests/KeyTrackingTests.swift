@@ -78,4 +78,20 @@ import Testing
         #expect(KeyTracking.legacyFullScaleRaw == 33.0)
         #expect(KeyTracking.highPrecisionFullScaleRaw == 200.0)
     }
+
+    @Test func scanThresholdFiltersPhantomDepthsForDisplayOnly() {
+        // Legacy 0.033 sensor noise: raw 2 = 6.06 %, raw 3 = 9.09 %, raw 4 = 12.12 %.
+        #expect(abs(KeyTracking.filteredPercent(raw: 2, precision: .legacy, thresholdPercent: 0) - 200.0 / 33.0) < 0.0001)
+        #expect(KeyTracking.filteredPercent(raw: 2, precision: .legacy, thresholdPercent: 10) == 0)
+        #expect(KeyTracking.filteredPercent(raw: 3, precision: .legacy, thresholdPercent: 10) == 0)
+        #expect(abs(KeyTracking.filteredPercent(raw: 4, precision: .legacy, thresholdPercent: 10) - 400.0 / 33.0) < 0.0001)
+        #expect(KeyTracking.filteredPercent(raw: 33, precision: .legacy, thresholdPercent: 50) == 100)
+        #expect(KeyTracking.filteredPercent(raw: 0, precision: .legacy, thresholdPercent: 0) == 0)
+
+        // OldHighPrec: raw 20 = 10 %; threshold 10 keeps it, threshold 11 hides it.
+        #expect(KeyTracking.filteredPercent(raw: 20, precision: .oldHighPrec, thresholdPercent: 10) == 10)
+        #expect(KeyTracking.filteredPercent(raw: 20, precision: .oldHighPrec, thresholdPercent: 11) == 0)
+        #expect(KeyTracking.filteredPercent(raw: 100, precision: .oldHighPrec, thresholdPercent: 50) == 50)
+        #expect(KeyTracking.filteredPercent(raw: 200, precision: .oldHighPrec, thresholdPercent: 50) == 100)
+    }
 }

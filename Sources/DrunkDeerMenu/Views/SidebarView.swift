@@ -35,14 +35,18 @@ struct SidebarView: View {
                     Text(model.isReady ? "DrunkDeer A75" : model.connectionTitle)
                         .font(.system(size: 15, weight: .semibold))
                         .lineLimit(1)
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Circle()
                             .fill(statusColor)
                             .frame(width: 6, height: 6)
-                        Text(model.connectionSubtitle)
+                        Text(model.sidebarConnectionSubtitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        if let mode = model.connectionModeLabel {
+                            modeBadge(mode)
+                        }
                     }
                 }
             }
@@ -73,7 +77,7 @@ struct SidebarView: View {
             .help("Обновить подключение")
             .disabled(model.isFlashing)
 
-            Text("v1.0")
+            Text("v\(Self.appVersion)")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .padding(.top, 10)
@@ -115,5 +119,22 @@ struct SidebarView: View {
         } else {
             button
         }
+    }
+
+    private func modeBadge(_ mode: String) -> some View {
+        Text(mode)
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(mode == "Mac" ? Color.black.opacity(0.82) : Color.primary.opacity(0.82))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(
+                Capsule().fill(mode == "Mac" ? Color.deerAccent.opacity(0.85) : Color.primary.opacity(0.12))
+            )
+            .fixedSize()
+            .accessibilityLabel("Режим \(mode)")
+    }
+
+    private static var appVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev"
     }
 }

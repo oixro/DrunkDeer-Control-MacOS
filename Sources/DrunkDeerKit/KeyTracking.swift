@@ -75,4 +75,12 @@ public enum KeyTracking {
     public static func percent(raw: UInt8, precision: WirePrecision) -> Int {
         Int((fraction(raw: raw, precision: precision) * 100).rounded())
     }
+
+    /// Live-display percentage after the user's «Порог сканирования» filter. Values below the
+    /// threshold are treated as not pressed (0); the threshold only affects the on-screen
+    /// visualisation, never the keyboard's Rapid Trigger settings.
+    public static func filteredPercent(raw: UInt8, precision: WirePrecision, thresholdPercent: Double) -> Double {
+        let value = fraction(raw: raw, precision: precision) * 100
+        return value >= thresholdPercent ? value : 0
+    }
 }

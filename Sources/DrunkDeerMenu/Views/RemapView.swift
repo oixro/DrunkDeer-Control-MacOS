@@ -117,9 +117,9 @@ struct RemapView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Модификатор ноба")
+                    Text("Яркость нобом")
                         .font(.headline)
-                    Text("При удержании Fn вращение ноба меняет яркость монитора вместо громкости. Приложение отправляет системе стандартную команду яркости — какой экран менять, решают система и ваши приложения.")
+                    Text("Поворотный энкодер (ноб): при удержании Fn вращение меняет яркость монитора вместо громкости. Приложение отправляет системе стандартную команду яркости — какой экран менять, решают система и ваши приложения.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -133,7 +133,7 @@ struct RemapView: View {
                 .toggleStyle(.switch)
                 .tint(.deerAccent)
                 .controlSize(.small)
-                .accessibilityLabel("Fn + ноб меняет яркость монитора")
+                .accessibilityLabel("Яркость нобом: Fn + вращение ноба")
                 .disabled(model.isFlashing)
             }
 

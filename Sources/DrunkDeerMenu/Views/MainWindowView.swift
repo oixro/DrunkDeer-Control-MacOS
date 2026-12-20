@@ -16,8 +16,7 @@ struct MainWindowView: View {
         ZStack {
             AppBackdrop()
 
-            GlassEffectContainer(spacing: 16) {
-                HStack(spacing: 0) {
+            HStack(spacing: 0) {
                     SidebarView()
                         .frame(width: 212)
                         .padding(.leading, 14)
@@ -40,6 +39,7 @@ struct MainWindowView: View {
                                     content
                                         .frame(maxWidth: .infinity, alignment: .topLeading)
                                 }
+                                .clipped()
                             } else {
                                 EmptyStateView()
                             }
@@ -51,8 +51,8 @@ struct MainWindowView: View {
                             .padding(.top, 6)
                             .padding(.bottom, 14)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
-            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if model.isFlashing {
@@ -83,6 +83,8 @@ struct MainWindowView: View {
             RemapView()
         case .firmware:
             FirmwareView()
+        case .settings:
+            SettingsView()
         }
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
@@ -6,16 +7,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     let model = AppModel()
     var window: NSWindow!
     var popover: NSPopover!
-    var statusItem: NSStatusItem!
+    var statusItem: NSStatusItem?
     private var lastPopoverClose = Date.distantPast
+    private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
-        setupStatusItem()
+        if model.showStatusItem { setupStatusItem() }
         setupWindow()
         setupPopover()
+        bindAppearanceSettings()
+        model.refreshLaunchAtLoginStatus()
         model.start()
         applyLaunchArguments()
+        applyDockVisibility(model.showDockIcon)
         showMainWindow()
     }
 
@@ -158,14 +163,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         return false
     }
 
+    // MARK: App behaviour settings
+
+    private func bindAppearanceSettings() {
+        model.$showDockIcon
+            .dropFirst()
+            .sink { [weak self] show in
+                Task { @MainActor in self?.applyDockVisibility(show) }
+            }
+            .store(in: &cancellables)
+        model.$showStatusItem
+            .dropFirst()
+            .sink { [weak self] show in
+                Task { @MainActor in self?.applyStatusItemVisibility(show) }
+            }
+            .store(in: &cancellables)
+        model.$statusItemIcon
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.applyStatusItemIcon() }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func applyDockVisibility(_ show: Bool) {
+        NSApp.setActivationPolicy(show ? .regular : .accessory)
+    }
+
     // MARK: Status item
 
     private func setupStatusItem() {
+        guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            let image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "DrunkDeer Menu")
-            image?.isTemplate = true
-            button.image = image
             button.toolTip = "DrunkDeer Menu"
             button.setAccessibilityLabel("DrunkDeer Menu")
             button.target = self
@@ -173,6 +203,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         statusItem = item
+        applyStatusItemIcon()
+    }
+
+    private func applyStatusItemIcon() {
+        guard let button = statusItem?.button else { return }
+        let image = NSImage(systemSymbolName: model.statusItemIcon, accessibilityDescription: "DrunkDeer Menu")
+        image?.isTemplate = true
+        button.image = image
+    }
+
+    private func applyStatusItemVisibility(_ show: Bool) {
+        if show {
+            if statusItem == nil { setupStatusItem() } else { applyStatusItemIcon() }
+        } else {
+            hidePopover()
+            if let item = statusItem {
+                NSStatusBar.system.removeStatusItem(item)
+                statusItem = nil
+            }
+        }
     }
 
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
@@ -235,7 +285,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         // A transient popover may close on mouse-down before the status item's mouse-up action
         // runs; treat that as the click that closed it instead of reopening immediately.
         if Date().timeIntervalSince(lastPopoverClose) < 0.25 { return }
-        guard let button = statusItem.button else { return }
+        guard let statusItem, let button = statusItem.button else { return }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }

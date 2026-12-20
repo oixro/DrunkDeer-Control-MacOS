@@ -53,6 +53,17 @@ struct StatusPopoverView: View {
                     Text(model.connectionSubtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if let mode = model.connectionModeLabel {
+                        Text(mode)
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(mode == "Mac" ? Color.black.opacity(0.82) : Color.primary.opacity(0.82))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule().fill(mode == "Mac" ? Color.deerAccent.opacity(0.85) : Color.primary.opacity(0.12))
+                            )
+                            .accessibilityLabel("Режим \(mode)")
+                    }
                 }
             }
             Spacer(minLength: 0)

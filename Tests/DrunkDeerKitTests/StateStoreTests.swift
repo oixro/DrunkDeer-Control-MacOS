@@ -21,6 +21,11 @@ import Testing
         #expect(state.fn2Overrides.isEmpty)
         #expect(state.hiddenLightingEffects.isEmpty)
         #expect(state.fnKnobBrightnessEnabled == true)
+        #expect(state.scanThresholdPercent == 10)
+        #expect(state.autoCheckFirmware == true)
+        #expect(state.showDockIcon == true)
+        #expect(state.showStatusItem == true)
+        #expect(state.statusItemIcon == "keyboard")
         #expect(state.needsReapply == false)
     }
 
@@ -35,6 +40,11 @@ import Testing
             state.lighting = LightingState(effect: 4, colorIndex: 2, brightness: 7, speed: 3, lastActiveEffect: 4)
             state.hiddenLightingEffects = [1, 6, 18]
             state.fnKnobBrightnessEnabled = false
+            state.scanThresholdPercent = 17
+            state.autoCheckFirmware = false
+            state.showDockIcon = false
+            state.showStatusItem = true
+            state.statusItemIcon = "sparkles"
             state.needsReapply = true
 
             try store.save(state)
@@ -55,6 +65,11 @@ import Testing
             object.removeValue(forKey: "fn2Overrides")
             object.removeValue(forKey: "hiddenLightingEffects")
             object.removeValue(forKey: "fnKnobBrightnessEnabled")
+            object.removeValue(forKey: "scanThresholdPercent")
+            object.removeValue(forKey: "autoCheckFirmware")
+            object.removeValue(forKey: "showDockIcon")
+            object.removeValue(forKey: "showStatusItem")
+            object.removeValue(forKey: "statusItemIcon")
             if var lighting = object["lighting"] as? [String: Any] {
                 lighting.removeValue(forKey: "lastActiveEffect")
                 object["lighting"] = lighting
@@ -70,6 +85,11 @@ import Testing
             #expect(result.state.lighting.lastActiveEffect == nil)
             #expect(result.state.hiddenLightingEffects.isEmpty)
             #expect(result.state.fnKnobBrightnessEnabled == true)
+            #expect(result.state.scanThresholdPercent == 10)
+            #expect(result.state.autoCheckFirmware == true)
+            #expect(result.state.showDockIcon == true)
+            #expect(result.state.showStatusItem == true)
+            #expect(result.state.statusItemIcon == "keyboard")
         }
     }
 
@@ -99,6 +119,7 @@ import Testing
         state.lighting = LightingState(effect: 1, colorIndex: 9, brightness: 99, speed: 99, lastActiveEffect: 250)
         // 0 (Выкл.) must never be hidden; 19/250 are not catalog effects; 2 and 17 stay.
         state.hiddenLightingEffects = [0, 2, 17, 19, 250]
+        state.scanThresholdPercent = 999
 
         let normalized = state.normalized()
         #expect(normalized.keySettings.count == 126)
@@ -110,6 +131,31 @@ import Testing
         #expect(normalized.lighting.speed == 9)
         #expect(normalized.lighting.lastActiveEffect == nil)
         #expect(normalized.hiddenLightingEffects == [2, 17])
+        #expect(normalized.scanThresholdPercent == 50)
+
+        state.scanThresholdPercent = -5
+        #expect(state.normalized().scanThresholdPercent == 0)
+
+        // Never allow both Dock and menu-bar icons to be hidden; invalid icon falls back.
+        state.showDockIcon = false
+        state.showStatusItem = false
+        state.statusItemIcon = "not.a.real.symbol"
+        let appearance = state.normalized()
+        #expect(appearance.showDockIcon == false)
+        #expect(appearance.showStatusItem == true)
+        #expect(appearance.statusItemIcon == "keyboard")
+    }
+
+    @Test func statusBarIconCatalogIsUniqueAndDefaultsToKeyboard() {
+        let options = StatusBarIconCatalog.options
+        #expect(options.count >= 6)
+        #expect(Set(options.map(\.id)).count == options.count)
+        #expect(Set(options.map(\.title)).count == options.count)
+        #expect(StatusBarIconCatalog.isValid("keyboard"))
+        #expect(StatusBarIconCatalog.isValid("sparkles"))
+        #expect(!StatusBarIconCatalog.isValid("keyboard.badge.ellipsis"))
+        #expect(StatusBarIconCatalog.normalized("bogus") == "keyboard")
+        #expect(StatusBarIconCatalog.normalized("bolt.fill") == "bolt.fill")
     }
 
     @Test func hiddenLightingPresetsRoundTripAndZeroIsNeverPersisted() throws {
