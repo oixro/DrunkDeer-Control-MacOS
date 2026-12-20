@@ -68,6 +68,15 @@ public final class FirmwareUpdateService {
         }
     }
 
+    /// Decides whether the official zip must be downloaded/evaluated: always when there is no
+    /// usable local evaluation or either package version is unknown; otherwise only when the
+    /// official package is newer than the best local updater package.
+    public static func shouldDownloadOnline(hasLocalEvaluation: Bool, localPackage: String?, remotePackage: String?) -> Bool {
+        guard hasLocalEvaluation else { return true }
+        guard let remotePackage, let localPackage else { return true }
+        return FirmwareArchive.comparePackageVersions(remotePackage, localPackage) == .orderedDescending
+    }
+
     /// Higher target firmware wins; on equal target, higher updater package version wins; ties prefer local.
     public static func chooseBest(local: [FirmwareEvaluation], online: FirmwareEvaluation?) -> FirmwareEvaluation? {
         var candidates = local
@@ -110,17 +119,11 @@ public final class FirmwareUpdateService {
             do {
                 let remoteURL = await discoverOnlineUpdaterURL()
                 let remotePackage = FirmwareArchive.packageVersion(fromName: remoteURL.lastPathComponent)
-                let shouldDownload: Bool
-                if bestLocal == nil {
-                    shouldDownload = true
-                } else if let remotePackage, let localPackage = bestLocal?.packageVersion {
-                    shouldDownload = FirmwareArchive.comparePackageVersions(remotePackage, localPackage) == .orderedDescending
-                } else if remotePackage == nil {
-                    shouldDownload = true
-                } else {
-                    // Local package has no parsable version: evaluate the official one to compare targets.
-                    shouldDownload = true
-                }
+                let shouldDownload = Self.shouldDownloadOnline(
+                    hasLocalEvaluation: bestLocal != nil,
+                    localPackage: bestLocal?.packageVersion,
+                    remotePackage: remotePackage
+                )
 
                 if shouldDownload {
                     let cached = try await download(remoteURL)

@@ -31,6 +31,7 @@ extension AppModel {
         if let localEvaluation = localOutcome.evaluation {
             firmware.outcome = localOutcome
             firmware.evaluation = localEvaluation
+            firmware.match = match
             firmware.phase = .result
             firmware.errorMessage = nil
 
@@ -64,6 +65,7 @@ extension AppModel {
         }
         firmware.outcome = outcome
         firmware.evaluation = outcome.evaluation
+        firmware.match = outcome.evaluation == nil ? nil : match
         if outcome.evaluation != nil {
             firmware.phase = .result
             firmware.errorMessage = nil
@@ -94,6 +96,7 @@ extension AppModel {
         firmware.evaluation = nil
         firmware.outcome = nil
         firmware.errorMessage = nil
+        firmware.match = nil
         Task { await self.checkFirmware() }
     }
 
@@ -102,10 +105,12 @@ extension AppModel {
               let evaluation = firmware.evaluation,
               let dev = device,
               dev.specs.isSupported,
+              firmware.match == DeviceMatch(vendorID: dev.descriptor.vendorID, productID: dev.descriptor.productID, identity: dev.specs.typeBytes),
               evaluation.compatible.version > dev.specs.firmware else {
-            showStatus("Образ не новее установленной прошивки", .error, autoClear: false)
+            showStatus("Образ не новее установленной прошивки или не совпадает с подключением", .error, autoClear: false)
             return
         }
+        firmwareCheckGeneration += 1
         isFlashing = true
         flashProgress = 0
         flashPhase = "Подготовка…"
@@ -144,6 +149,7 @@ extension AppModel {
             firmware.evaluation = nil
             firmware.outcome = nil
             firmware.errorMessage = nil
+            firmware.match = nil
         } catch {
             showStatus(
                 "Ошибка прошивки: \(error.localizedDescription). Не отключайте кабель; переподключите клавиатуру и повторите.",

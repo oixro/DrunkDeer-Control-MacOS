@@ -63,6 +63,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         quitItem.target = NSApp
         appMenu.addItem(quitItem)
 
+        let windowItem = NSMenuItem()
+        mainMenu.addItem(windowItem)
+        let windowMenu = NSMenu(title: "Окно")
+        windowItem.submenu = windowMenu
+        let closeItem = NSMenuItem(title: "Закрыть окно", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        closeItem.target = nil
+        windowMenu.addItem(closeItem)
+        let minimizeItem = NSMenuItem(title: "Свернуть", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        minimizeItem.target = nil
+        windowMenu.addItem(minimizeItem)
+        let zoomItem = NSMenuItem(title: "Масштабировать", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        zoomItem.target = nil
+        windowMenu.addItem(zoomItem)
+        NSApp.windowsMenu = windowMenu
+
         NSApp.mainMenu = mainMenu
     }
 

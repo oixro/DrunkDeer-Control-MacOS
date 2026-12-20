@@ -36,7 +36,7 @@ Rapid Trigger, подсветка, переназначение клавиш и 
 
 ```bash
 cd drunkdeer-menu
-swift test                 # 45 модульных тестов (Swift Testing)
+swift test                 # 46 модульных тестов (Swift Testing)
 scripts/build-app.sh       # release-сборка -> dist/DrunkDeer Menu.app (ad-hoc подпись)
 open "dist/DrunkDeer Menu.app"
 ```
@@ -143,7 +143,7 @@ open "dist/DrunkDeer Menu.app"
 Sources/DrunkDeerKit/      протокол, IOHID, архивы/прошивка, DeviceSession; без SwiftUI
 Sources/DrunkDeerMenu/     AppKit-оболочка (NSWindow, NSStatusItem, NSPopover) + SwiftUI (Liquid Glass)
 Sources/ddctl/             dev CLI: info, firmware-eval, firmware-check, live-selftest
-Tests/DrunkDeerKitTests/   ～45 тестов на Swift Testing (пакеты, парсеры, архив, флешер, state)
+Tests/DrunkDeerKitTests/   46 тестов на Swift Testing (пакеты, парсеры, архив, флешер, state)
 Resources/                 Info.plist, AppIcon.icns
 scripts/                   build-app.sh, make-icon.swift
 docs/superpowers/          дизайн-спецификация и план реализации
@@ -174,7 +174,7 @@ RT off. **Запускайте только если согласны на вр�
 
 ### Журнал проверки (2026-12-20)
 
-- `swift test`: 45 тестов в 9 сьютах, все проходят.
+- `swift test`: 46 тестов в 9 сьютах, все проходят.
 - `ddctl firmware-eval` на реальном `DrunkdeerUpdaterV2.3.4.7z`: `A75_ANSI_MAC 0.033 (0x0021)`,
   SHA-256 `08caace9…b6d6df`, sibling `A75_ANSI_WIN 0.039 (0x0027)`; онлайн-проверка выбрала
   локальный V2.3.4 без ошибок сети.

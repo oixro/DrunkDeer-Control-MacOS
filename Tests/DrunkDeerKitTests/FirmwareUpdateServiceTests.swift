@@ -48,6 +48,14 @@ import Testing
         #expect(FirmwareUpdateService.chooseBest(local: [localOld, localNew], online: nil)?.sourceName == "local-new.7z")
     }
 
+    @Test func shouldDownloadOnlineRules() {
+        #expect(FirmwareUpdateService.shouldDownloadOnline(hasLocalEvaluation: false, localPackage: nil, remotePackage: "2.3.1") == true)
+        #expect(FirmwareUpdateService.shouldDownloadOnline(hasLocalEvaluation: true, localPackage: "2.3.4", remotePackage: "2.3.1") == false)
+        #expect(FirmwareUpdateService.shouldDownloadOnline(hasLocalEvaluation: true, localPackage: "2.3.1", remotePackage: "2.3.4") == true)
+        #expect(FirmwareUpdateService.shouldDownloadOnline(hasLocalEvaluation: true, localPackage: nil, remotePackage: "2.3.1") == true)
+        #expect(FirmwareUpdateService.shouldDownloadOnline(hasLocalEvaluation: true, localPackage: "2.3.4", remotePackage: nil) == true)
+    }
+
     @Test func checkWithoutNetworkUsesLocalArchiveOnly() async throws {
         let folder = try FirmwareFixture.makeFolder()
         let downloads = FileManager.default.temporaryDirectory.appendingPathComponent("ddmenu-dl-\(UUID().uuidString)")

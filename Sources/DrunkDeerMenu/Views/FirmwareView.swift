@@ -36,11 +36,6 @@ struct FirmwareView: View {
                 model.setSelectedArchive(url)
             }
         }
-        .onAppear {
-            if model.firmware.phase == .idle {
-                Task { await model.checkFirmware() }
-            }
-        }
     }
 
     private var currentCard: some View {

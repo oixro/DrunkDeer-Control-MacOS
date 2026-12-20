@@ -102,7 +102,7 @@ USB-устройством, без браузера, фоновых демоно
 
 ```
 drunkdeer-menu/
-  Package.swift                  SwiftPM, macOS 14+, два продукта: DrunkDeerKit, DrunkDeerMenu (+ ddctl dev CLI)
+  Package.swift                  SwiftPM, macOS 26+, продукты: DrunkDeerKit, DrunkDeerMenu, ddctl
   Sources/DrunkDeerKit/          протокол, HID, архивы прошивки, локальное хранилище; без SwiftUI
     Protocol.swift               пакеты, парсеры, раскладка A75, каталог подсветки, HID-коды
     HIDController.swift          IOHIDManager, жизненный цикл устройства, request/reply, события

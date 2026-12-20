@@ -50,6 +50,7 @@ struct FirmwareViewState: Equatable {
     var evaluation: FirmwareEvaluation?
     var outcome: FirmwareCheckOutcome?
     var errorMessage: String?
+    var match: DeviceMatch?
 }
 
 @MainActor
