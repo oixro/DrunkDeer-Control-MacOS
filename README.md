@@ -40,7 +40,7 @@
 ## Скачать
 
 Готовые сборки публикуются автоматически (GitHub Actions, workflow **AutoDeploy**) во вкладке
-[**Releases**](https://github.com/oixro/drunkdeer-menu/releases/latest) при каждом обновлении
+[**Releases**](https://github.com/oixro/DrunkDeer-Control-MacOS/releases/latest) при каждом обновлении
 версии в `main`:
 
 - **`DrunkDeer-Menu-<версия>.dmg`** — откройте образ и перетащите «DrunkDeer Menu» в «Программы»;
@@ -143,8 +143,8 @@ A75 ANSI. Приложение работает с той же клавиату�
 ## Сборка и запуск
 
 ```bash
-git clone https://github.com/oixro/drunkdeer-menu.git
-cd drunkdeer-menu
+git clone https://github.com/oixro/DrunkDeer-Control-MacOS.git
+cd DrunkDeer-Control-MacOS
 
 swift test                   # 94 модульных теста (Swift Testing)
 scripts/build-app.sh         # release-сборка -> dist/DrunkDeer Menu.app (ad-hoc подпись)
