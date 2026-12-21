@@ -128,10 +128,12 @@ browser, and adds capabilities the web driver does not have.
   in-app preview follows every ~60 Hz tick. The fractional top key is gamma-corrected
   (`fraction^(1/2.2)`), so its perceived brightness grows evenly from 0 to full across the key
   instead of popping on as soon as the bar enters it. Before the first colour frame the app sends
-  the custom-lighting mode-select packet (`AE 01 00 00 13 00 <brightness> 00`): without it the
-  keyboard kept its previously saved preset mode (for example the cycling “Spectrum” effect) and
-  briefly fell back to it about once a second — a whole-keyboard orange/red flash for a few
-  milliseconds. While the equalizer is on, other effects are hidden and add-ons
+  the custom-lighting mode-select packet (`AE 01 00 00 13 00 <brightness> 00`). The keyboard also
+  falls back to its stored preset effect (the moving “Spectrum” band) whenever no custom-lighting
+  packet arrives for a few dozen milliseconds, so while the bars are steady (quiet passages, a
+  paused track) the sender repeats one unchanged key’s colour as a keep-alive every 28 ms — the
+  keyboard never shows the preset flash and stays dark in silence. While the equalizer is on,
+  other effects are hidden and add-ons
   (knob brightness, volume & brightness indicator, analog press lighting, live key travel) are
   disabled — the equalizer gets the keyboard’s HID channel to itself and runs smoothly. The card
   has a collapsible **“Keyboard preview”** (collapsed by default): with the equalizer on it mirrors
@@ -484,7 +486,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.0.23** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.0.24** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -498,7 +500,8 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   equalizer is on — 1.0.19; app renamed to DrunkDeer Control and settings migration — 1.0.20;
   smoother equalizer animation (60 Hz display interpolation, gamma-corrected top key) — 1.0.21;
   “Music equalizer” switch in the menu bar popover — 1.0.22; custom-lighting mode-select packet and
-  steady 28 ms keyboard timer fixing the periodic orange/red flash over the equalizer — 1.0.23).
+  steady 28 ms keyboard timer fixing the periodic orange/red flash over the equalizer — 1.0.23;
+  equalizer keep-alive packet when the bars are steady (no fallback to the stored preset) — 1.0.24).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

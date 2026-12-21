@@ -243,8 +243,15 @@ extension AppModel {
             equalizerDirty = false
             guard isEqualizerActive, let shown = equalizerShownColors else { break }
             let target = EqualizerLayout.colors(levels: equalizerDisplayLevels)
-            let changes = LightingOSD.changedColors(from: shown, to: target)
-            guard !changes.isEmpty else { continue }
+            var changes = LightingOSD.changedColors(from: shown, to: target)
+            if changes.isEmpty {
+                // Keep-alive: the keyboard falls back to its stored preset effect (the moving
+                // “Spectrum” band) when no custom-lighting packet arrives for a few dozen
+                // milliseconds, and the next packet brings the equalizer frame back. When the
+                // bars are steady there is nothing to change, so re-send one unchanged key's
+                // current colour to keep the stream alive every 28 ms.
+                changes = [0: shown[0] ?? LightingOSD.offColor]
+            }
             let brightness = equalizerBrightness
             do {
                 // Suspend live tracking only for the lighting write and resume right after;
