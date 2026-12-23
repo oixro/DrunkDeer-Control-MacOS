@@ -128,12 +128,14 @@ browser, and adds capabilities the web driver does not have.
   in-app preview follows every ~60 Hz tick. The fractional top key is gamma-corrected
   (`fraction^(1/2.2)`), so its perceived brightness grows evenly from 0 to full across the key
   instead of popping on as soon as the bar enters it. Before the first colour frame the app sends
-  the custom-lighting mode-select packet (`AE 01 00 00 13 00 <brightness> 00`). The keyboard also
-  falls back to its stored preset effect (the moving “Spectrum” band) whenever no custom-lighting
-  packet arrives for a few dozen milliseconds, so while the bars are steady (quiet passages, a
-  paused track) the sender repeats one unchanged key’s colour as a keep-alive every 28 ms — the
-  keyboard never shows the preset flash and stays dark in silence. While the equalizer is on,
-  other effects are hidden and add-ons
+  the custom-lighting mode-select packet (`AE 01 00 00 13 00 <brightness> 00`). The A75 firmware
+  briefly falls back to its stored preset effect (the orange/red flash) when a full 13-entry
+  colour packet is followed a few milliseconds later by a small packet, so incremental change
+  packets carry **at most 12 keys each**: a frame with 14+ changed keys is split into 12 + the
+  rest (12+1 … 12+12 tested clean, 13+1/2/5 flashed) and still goes out in the same tick, keeping
+  the animation responsive. While the bars are steady (quiet passages, a paused track) the sender
+  repeats one unchanged key’s colour as a keep-alive, so the keyboard stays dark in silence.
+  While the equalizer is on, other effects are hidden and add-ons
   (knob brightness, volume & brightness indicator, analog press lighting, live key travel) are
   disabled — the equalizer gets the keyboard’s HID channel to itself and runs smoothly. The card
   has a collapsible **“Keyboard preview”** (collapsed by default): with the equalizer on it mirrors
@@ -418,6 +420,16 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 
 ### Verification log (2026-12-21)
 
+- **Equalizer flash fix (v1.1.0, 2026-12-23):** the flash was not caused by packet idle time
+  (without packets the keyboard stays in custom lighting for minutes). A synthetic HID replay and
+  the iPhone Continuity Camera (30 fps, 1920×1080) showed that the A75 firmware briefly falls
+  back to its stored effect when a full 13-entry colour packet is followed a few milliseconds
+  later by a small packet — exactly what frames with 14+ changed keys sent. Incremental
+  custom-lighting packets now carry at most 12 keys (12+1 … 12+12 tested clean; 13+1/2/5
+  flashed), keeping the fast ACK-paced frame cadence. Verified on the clean build with the
+  equalizer running: 120 s + 120 s recordings, **0 flash frames** (before: 49–76 per 120 s).
+  `swift test`: **101 tests in 16 suites**.
+
 - **Equalizer flash fix (v1.0.23):** a 120 fps slow-motion recording showed the whole keyboard
   turning a solid red/orange/yellow for 8–33 ms about once a second — the keyboard briefly
   displaying its previously saved “Spectrum” preset over the host-driven custom-lighting frames.
@@ -486,7 +498,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.0.24** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.1.0** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -501,7 +513,9 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   smoother equalizer animation (60 Hz display interpolation, gamma-corrected top key) — 1.0.21;
   “Music equalizer” switch in the menu bar popover — 1.0.22; custom-lighting mode-select packet and
   steady 28 ms keyboard timer fixing the periodic orange/red flash over the equalizer — 1.0.23;
-  equalizer keep-alive packet when the bars are steady (no fallback to the stored preset) — 1.0.24).
+  equalizer keep-alive packet when the bars are steady (no fallback to the stored preset) — 1.0.24;
+  incremental custom-lighting packets carry at most 12 keys (no 13-entry + small packet bursts),
+  eliminating the orange/red flash — 1.1.0).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

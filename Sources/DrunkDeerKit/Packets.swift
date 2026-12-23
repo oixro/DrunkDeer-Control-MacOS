@@ -540,9 +540,16 @@ public enum Packets {
     }
 
     /// Incremental «Своя подсветка» update: packets carry only the keys whose colour changed
-    /// (up to 13 entries each, in visual keyboard order). The keyboard updates the listed keys
+    /// (up to 12 entries each, in visual keyboard order). The keyboard updates the listed keys
     /// in place, so one level step of the volume/brightness indicator needs 1–2 packets instead
     /// of 7 and does not blank the whole keyboard on every step.
+    ///
+    /// 12, not 13 entries per packet: the A75 firmware briefly falls back to its stored preset
+    /// effect (the orange/red flash over the equalizer) when a full 13-entry colour packet is
+    /// followed a few milliseconds later by a small packet — the leftover 1–5 keys of a frame
+    /// with 14+ changed keys. Up to 12 entries the keyboard stayed clean for every follow-up
+    /// packet size (12+1 … 12+12 measured 0 glitches; 13+1/2/5 glitched dozens of times per
+    /// minute).
     public static func customLightingChangePackets(changes: [Int: String], brightness: UInt8) -> [[UInt8]] {
         var entries: [[UInt8]] = []
         entries.reserveCapacity(changes.count)
@@ -552,7 +559,7 @@ public enum Packets {
             entries.append([value, rgb.0, rgb.1, rgb.2])
         }
         var packets: [[UInt8]] = []
-        let perPacket = 13
+        let perPacket = 12
         var index = 0
         while index < entries.count {
             let chunk = Array(entries[index..<min(index + perPacket, entries.count)])

@@ -245,13 +245,17 @@ extension AppModel {
             let target = EqualizerLayout.colors(levels: equalizerDisplayLevels)
             var changes = LightingOSD.changedColors(from: shown, to: target)
             if changes.isEmpty {
-                // Keep-alive: the keyboard falls back to its stored preset effect (the moving
-                // “Spectrum” band) when no custom-lighting packet arrives for a few dozen
-                // milliseconds, and the next packet brings the equalizer frame back. When the
-                // bars are steady there is nothing to change, so re-send one unchanged key's
-                // current colour to keep the stream alive every 28 ms.
+                // Keep-alive: when the bars are steady there is nothing to change, so send one
+                // unchanged key's current colour (Esc) to keep one packet per 28 ms tick.
                 changes = [0: shown[0] ?? LightingOSD.offColor]
             }
+            // Change packets carry at most 12 keys (`Packets.customLightingChangePackets`): the
+            // A75 firmware briefly falls back to its stored preset effect (the orange/red flash
+            // over the equalizer) when a full 13-entry packet is followed a few milliseconds
+            // later by a small packet — exactly what a frame with 14+ changed keys produced
+            // when chunks were 13 keys wide. 12-entry chunks keep the fast ACK-paced frame rate
+            // without that flash (one packet per tick caused a visible lag, so frames with 14+
+            // changed keys still send all their packets in the same tick).
             let brightness = equalizerBrightness
             do {
                 // Suspend live tracking only for the lighting write and resume right after;

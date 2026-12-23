@@ -451,7 +451,7 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
         #expect(Array(off[0][8..<12]) == [128 + 64, 0, 0, 0])
         #expect(off[0][12] == 0xFF)
 
-        // More than 13 changed keys spill into another packet; invalid input is skipped.
+        // More than 12 changed keys spill into another packet; invalid input is skipped.
         var many: [Int: String] = [:]
         for key in KeyboardLayout.flat.prefix(14) { many[key.slot] = "FFFFFF" }
         many[999] = "FF0000"
@@ -459,12 +459,43 @@ private func entry(_ packets: [[UInt8]], slot: Int) -> [UInt8] {
         let spill = Packets.customLightingChangePackets(changes: many, brightness: 99)
         #expect(spill.count == 2)
         #expect(spill[0][6] == 9)
-        #expect(spill[0][60] == 0xFF)
-        #expect(spill[1][8] == 128 &+ Packets.customLightingKeyValue(forSlot: KeyboardLayout.flat[13].slot))
-        #expect(spill[1][12] == 0xFF)
-        #expect(spill[1][13..<63].allSatisfy { $0 == 0 })
+        #expect(spill[0][56] == 0xFF) // 8 header bytes + 12 entries × 4 bytes
+        #expect(spill[1][8] == 128 &+ Packets.customLightingKeyValue(forSlot: KeyboardLayout.flat[12].slot))
+        #expect(spill[1][12] == 128 &+ Packets.customLightingKeyValue(forSlot: KeyboardLayout.flat[13].slot))
+        #expect(spill[1][16] == 0xFF)
+        #expect(spill[1][17..<63].allSatisfy { $0 == 0 })
 
         #expect(Packets.customLightingChangePackets(changes: [:], brightness: 5).isEmpty)
+    }
+
+    @Test func customLightingChangePacketsChunkTwelve() {
+        // 25 changed keys → 12 + 12 + 1 entries. No packet is a full 13-entry colour packet:
+        // a 13-entry packet followed closely by a small one makes the A75 firmware show its
+        // stored preset effect for a frame (the orange/red equalizer flash).
+        var changes: [Int: String] = [:]
+        for key in KeyboardLayout.flat.prefix(25) { changes[key.slot] = "112233" }
+        let packets = Packets.customLightingChangePackets(changes: changes, brightness: 7)
+        #expect(packets.count == 3)
+        let counts = packets.map { packet -> Int in
+            var n = 0
+            while n < 13, packet[8 + n * 4] != 0xFF { n += 1 }
+            return n
+        }
+        #expect(counts == [12, 12, 1])
+        #expect(packets[0][56] == 0xFF)
+        #expect(packets[1][56] == 0xFF)
+        #expect(packets[2][12] == 0xFF)
+        #expect(counts.allSatisfy { $0 <= 12 })
+
+        // Exactly 12 keys still fit one packet; 13 keys already need two.
+        let twelve = Dictionary(uniqueKeysWithValues: KeyboardLayout.flat.prefix(12).map { ($0.slot, "010203") })
+        #expect(Packets.customLightingChangePackets(changes: twelve, brightness: 7).count == 1)
+        let thirteen = Dictionary(uniqueKeysWithValues: KeyboardLayout.flat.prefix(13).map { ($0.slot, "010203") })
+        let two = Packets.customLightingChangePackets(changes: thirteen, brightness: 7)
+        #expect(two.count == 2)
+        #expect(two[0][56] == 0xFF)
+        #expect(two[1][8] == 128 &+ Packets.customLightingKeyValue(forSlot: KeyboardLayout.flat[12].slot))
+        #expect(two[1][12] == 0xFF)
     }
 
     @Test func ledMode() {
