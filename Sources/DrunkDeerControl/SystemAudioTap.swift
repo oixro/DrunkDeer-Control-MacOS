@@ -5,7 +5,7 @@ import Foundation
 /// Captures the system output mix through a Core Audio process tap (macOS 14.2+) and delivers
 /// smoothed equalizer band levels (~30 Hz) through `onLevels` (called on a background queue).
 /// The tap does not reroute or mute the audio — the user keeps hearing it.
-final class SystemAudioTap: @unchecked Sendable {
+final class SystemAudioTap: EqualizerAudioInput, @unchecked Sendable {
     enum TapError: LocalizedError {
         case osStatus(OSStatus)
         case formatUnavailable

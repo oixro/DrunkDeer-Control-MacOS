@@ -478,3 +478,55 @@ codesign --verify --deep --strict "dist/DrunkDeer Control.app"
   `customLightingChangePacketsCarryOnlyChangedKeys` обновлён (терминатор после 12 записей —
   байт 56), новый `customLightingChangePacketsChunkTwelve` (25 клавиш → 12+12+1; 12 → 1 пакет,
   13 → 2); `swift test` — 101 тест в 16 сьютах. Версия **1.1.0** (`CFBundleVersion 27`, minor по явному запросу пользователя).
+
+## Звуковой эквалайзер: микрофон и выбор устройства (v1.1.1)
+
+- Источник звука хранится в `PersistedState.equalizerSource` (`EqualizerAudioSource` в
+  DrunkDeerKit: `.systemAudio` по умолчанию, `.microphone`), конкретный микрофон — в
+  `PersistedState.equalizerMicrophoneUID` (`String?`, Core Audio UID; `nil` = вход по умолчанию
+  macOS). Оба поля терпимо читаются из старых `state.json` (неизвестный источник → системный
+  звук). В карточке «Звуковой эквалайзер» на вкладке «Подсветка» — сегментированный выбор
+  «Системный звук | Микрофон», под ним при микрофоне — меню выбора устройства (пункт
+  «По умолчанию (сейчас: …)» + все входы Core Audio) и подпись с выбранным/дефолтным
+  микрофоном. Карточка, подсказки, ошибки и popover переименованы с «Эквалайзер под музыку» на
+  «Звуковой эквалайзер» / «Audio equalizer»; подпись в popover зависит от источника.
+- `MicrophoneCatalog` (`Sources/DrunkDeerControl/MicrophoneCatalog.swift`) перечисляет входы
+  Core Audio через HAL (`kAudioHardwarePropertyDevices`, `kAudioDevicePropertyStreamConfiguration`
+  input-каналы, UID/имя/`kAudioDevicePropertyNominalSampleRate`), находит вход по умолчанию
+  (`kAudioHardwarePropertyDefaultInputDevice`). Список обновляется в `AppModel.start()`,
+  `applicationDidBecomeActive`, при выборе источника/микрофона и раскрытии превью.
+- Захват — `MicrophoneAudioTap` на **Audio Queue** (`AudioQueueNewInput`, формат Float32 PCM с
+  частотой и числом каналов устройства, устройство задаётся через
+  `kAudioQueueProperty_CurrentDevice` по CFString UID, буфер 512 кадров, 3 буфера). Колбэк
+  сводит каналы в моно и складывает в кольцевой буфер (до 8192 сэмплов); таймер 33 мс вызывает
+  тот же `EqualizerSpectrum` (FFT 2048, sampleRate микрофона) и отдаёт `onLevels`. Звук никуда
+  не пишется. **Почему не AVAudioEngine:** его `inputNode.installTap(bufferSize: 1024)` на
+  тестовом Mac отдавал буферы по 4410 кадров на 44,1 кГц (~100 мс), из-за чего реакция на голос
+  заметно запаздывала; Audio Queue отдаёт данные примерно каждые 21 мс. `activeDeviceUID`
+  хранит реально захваченное устройство; при активации приложения `retryEqualizerAudioIfNeeded`
+  перезапускает захват, если выбранный микрофон пропал или изменился вход по умолчанию.
+- `EqualizerAudioCapture` владеет `SystemAudioTap` и `MicrophoneAudioTap` (общий протокол
+  `EqualizerAudioInput`: `onLevels`, `isRunning`, `start()`, `stop()`) и запускает только
+  активный источник; `AppModel.audioCapture` заменил `audioTap`. `syncEqualizerPreviewAudio`
+  синхронизирует захват с `equalizerEnabled || equalizerPreviewExpanded`, источником и
+  выбранным микрофоном; при смене источника/микрофона старый захват останавливается, уровни,
+  подсказка тишины и `equalizerStartedAt` сбрасываются, новый запускается сразу. Превью без
+  включённого эквалайзера тоже слушает выбранный источник.
+- Разрешение микрофона: `NSMicrophoneUsageDescription` в `Resources/Info.plist`;
+  `AVCaptureDevice.authorizationStatus(for: .audio)` / `requestAccess(for: .audio)`.
+  При `.notDetermined` запрос идёт асинхронно (`equalizerPermissionTask`, поколение
+  `equalizerAudioGeneration`), на время запроса `equalizerAwaitingPermission = true`
+  (в карточке и popover — «Запрос доступа к микрофону…»). При отказе/запрете или недоступном
+  устройстве показывается ошибка с кнопкой «Открыть настройки»: для микрофона —
+  `Privacy_Microphone`, для системного звука — `Privacy_ScreenCapture`. При возврате в
+  приложение (`applicationDidBecomeActive`) захват повторяется автоматически — после выдачи
+  разрешения в Настройках тумблер передёргивать не нужно. Подсказка «Столбцы не двигаются?»
+  через 5 с тишины — своя для микрофона и для системного звука. Если эквалайзер включён, а
+  доступ к микрофону так и не выдан, `equalizerEnabled` остаётся включённым с видимой ошибкой
+  (клавиатура показывает тёмный кадр), чтобы после разрешения всё заработало само.
+- Тесты (`StateStoreTests`): значения по умолчанию (`equalizerSource == .systemAudio`,
+  `equalizerMicrophoneUID == nil`), round-trip с `.microphone` и UID, загрузка старого state без
+  новых ключей, неизвестный источник → `.systemAudio`. `swift test` — **102 теста в 16 сьютах**.
+  Версия **1.1.1** (`CFBundleVersion 28`). Проверка на MacBook Air Microphone: Audio Queue
+  отдаёт буферы ~512 кадров парами каждые ~21 мс, уровни ненулевые на речи/озвучке; выбор
+  конкретного микрофона в UI сохраняется в `state.json` и переживает перезапуск.

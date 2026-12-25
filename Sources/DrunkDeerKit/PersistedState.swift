@@ -173,9 +173,13 @@ public struct PersistedState: Codable, Equatable, Sendable {
     /// «Аналоговая подсветка нажатия»: add-on for the built-in «Подсветка нажатия» (code 5) —
     /// key brightness follows the analog travel depth (host-driven, app must be running).
     public var analogPressLightingEnabled: Bool
-    /// «Эквалайзер под музыку»: host-driven music equalizer on the keyboard (app captures the
-    /// system audio). While enabled, the other lighting effects are hidden in the app.
+    /// «Звуковой эквалайзер»: host-driven equalizer on the keyboard (app captures the selected
+    /// audio source). While enabled, the other lighting effects are hidden in the app.
     public var equalizerEnabled: Bool
+    /// Where the equalizer gets its audio from: the system output or a microphone.
+    public var equalizerSource: EqualizerAudioSource
+    /// Core Audio UID of the selected microphone; nil uses the macOS default input device.
+    public var equalizerMicrophoneUID: String?
     /// Display-only filter for the Rapid Trigger live view: key depths below this percentage
     /// are shown as not pressed (filters sensor-noise flicker without touching the keyboard).
     public var scanThresholdPercent: Int
@@ -207,6 +211,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         lightingOSDEnabled: Bool = true,
         analogPressLightingEnabled: Bool = false,
         equalizerEnabled: Bool = false,
+        equalizerSource: EqualizerAudioSource = .systemAudio,
+        equalizerMicrophoneUID: String? = nil,
         scanThresholdPercent: Int = 10,
         autoCheckFirmware: Bool = true,
         showDockIcon: Bool = true,
@@ -232,6 +238,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.lightingOSDEnabled = lightingOSDEnabled
         self.analogPressLightingEnabled = analogPressLightingEnabled
         self.equalizerEnabled = equalizerEnabled
+        self.equalizerSource = equalizerSource
+        self.equalizerMicrophoneUID = equalizerMicrophoneUID
         self.scanThresholdPercent = scanThresholdPercent
         self.autoCheckFirmware = autoCheckFirmware
         self.showDockIcon = showDockIcon
@@ -277,6 +285,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         case lightingOSDEnabled
         case analogPressLightingEnabled
         case equalizerEnabled
+        case equalizerSource
+        case equalizerMicrophoneUID
         case scanThresholdPercent
         case autoCheckFirmware
         case showDockIcon
@@ -308,6 +318,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.lightingOSDEnabled = try container.decodeIfPresent(Bool.self, forKey: .lightingOSDEnabled) ?? true
         self.analogPressLightingEnabled = try container.decodeIfPresent(Bool.self, forKey: .analogPressLightingEnabled) ?? false
         self.equalizerEnabled = try container.decodeIfPresent(Bool.self, forKey: .equalizerEnabled) ?? false
+        self.equalizerSource = (try? container.decodeIfPresent(EqualizerAudioSource.self, forKey: .equalizerSource)) ?? .systemAudio
+        self.equalizerMicrophoneUID = try container.decodeIfPresent(String.self, forKey: .equalizerMicrophoneUID)
         self.scanThresholdPercent = try container.decodeIfPresent(Int.self, forKey: .scanThresholdPercent) ?? 10
         self.autoCheckFirmware = try container.decodeIfPresent(Bool.self, forKey: .autoCheckFirmware) ?? true
         self.showDockIcon = try container.decodeIfPresent(Bool.self, forKey: .showDockIcon) ?? true
@@ -382,6 +394,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
         }
         copy.lighting = light
         copy.customLightingColors = Self.cleanedColors(customLightingColors)
+        if copy.equalizerMicrophoneUID?.isEmpty == true {
+            copy.equalizerMicrophoneUID = nil
+        }
         copy.hiddenLightingEffects = hiddenLightingEffects.filter { $0 != 0 && LightingCatalog.isValid(code: $0) }
         copy.scanThresholdPercent = min(max(scanThresholdPercent, 0), Self.maxScanThresholdPercent)
         copy.statusItemIcon = StatusBarIconCatalog.normalized(statusItemIcon)

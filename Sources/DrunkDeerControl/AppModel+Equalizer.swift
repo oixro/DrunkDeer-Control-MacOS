@@ -2,11 +2,11 @@ import AppKit
 import Foundation
 import DrunkDeerKit
 
-/// «Эквалайзер под музыку»: while enabled, the app captures the system output through a Core
-/// Audio process tap, analyses it into 12 frequency bands and renders them as bottom-up bars
-/// (green→red vertical gradient) using incremental «Своя подсветка» packets. While it is on,
-/// the other lighting effects are hidden; the volume/brightness indicator keeps working and the
-/// equalizer pauses during it.
+/// «Звуковой эквалайзер»: while enabled, the app captures the selected audio source — the
+/// system output through a Core Audio process tap or the selected/default microphone — analyses it into
+/// 12 frequency bands and renders them as bottom-up bars (green→red vertical gradient) using
+/// incremental «Своя подсветка» packets. While it is on, the other lighting effects are hidden;
+/// the volume/brightness indicator keeps working and the equalizer pauses during it.
 @MainActor
 extension AppModel {
     /// True while the keyboard is actually driven by the equalizer: enabled, connected, not
@@ -21,21 +21,43 @@ extension AppModel {
         lighting.brightness == 0 ? PersistedState.maxLevel : lighting.brightness
     }
 
+    /// Refreshes the list of Core Audio input devices and the current default microphone.
+    func refreshMicrophones() {
+        let devices = MicrophoneCatalog.inputDevices()
+        if devices != availableMicrophones { availableMicrophones = devices }
+    }
+
+    /// Selects a specific microphone by Core Audio UID; nil uses the macOS default input.
+    func setEqualizerMicrophone(_ uid: String?) {
+        let normalized = uid?.isEmpty == true ? nil : uid
+        guard equalizerMicrophoneUID != normalized else { return }
+        equalizerMicrophoneUID = normalized
+        persist()
+        guard equalizerSource == .microphone, equalizerEnabled || equalizerPreviewExpanded else { return }
+        refreshMicrophones()
+        if equalizerAwaitingPermission { return }
+        restartEqualizerAudio(for: .microphone)
+    }
+
     func setEqualizerEnabled(_ enabled: Bool) {
         guard equalizerEnabled != enabled else { return }
         if enabled {
-            do {
-                try audioTap.start()
-            } catch {
-                equalizerError = Self.audioAccessError
-                showStatus(equalizerError ?? "", .error, autoClear: false)
-                return
+            if equalizerSource == .microphone { refreshMicrophones() }
+            if equalizerSource == .systemAudio, !audioCapture.isRunning(source: .systemAudio) {
+                do {
+                    try audioCapture.start(source: .systemAudio)
+                } catch {
+                    equalizerError = Self.systemAudioAccessError
+                    showStatus(equalizerError ?? "", .error, autoClear: false)
+                    return
+                }
             }
+            let sourceRunning = audioCapture.isRunning(source: equalizerSource)
             equalizerEnabled = true
             equalizerError = nil
             equalizerSilentHint = false
             equalizerNonZeroSeen = false
-            equalizerStartedAt = Date()
+            equalizerStartedAt = sourceRunning ? Date() : nil
             equalizerLevels = Array(repeating: 0, count: EqualizerLayout.bandCount)
             equalizerPreviewLiveUntil = nil
             equalizerPreviewLive = false
@@ -49,55 +71,203 @@ extension AppModel {
             updateEqualizerPreviewAnimation()
             equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerDisplayLevels)
             scheduleLightingPush()
+            syncEqualizerPreviewAudio()
         } else {
             equalizerEnabled = false
             cancelEqualizerLighting()
-            syncEqualizerDisplayLoop()
+            syncEqualizerPreviewAudio()
             equalizerError = nil
             equalizerSilentHint = false
             equalizerStartedAt = nil
             equalizerPreviewLive = false
             persist()
             updateLiveTracking()
-            syncEqualizerPreviewAudio()
             scheduleLightingPush()
         }
     }
 
-    /// Expands/collapses the in-app keyboard preview. Expanding also starts the preview-only
-    /// audio analysis (when the equalizer is off) and the demo animation, so the preview always
-    /// shows what the equalizer will look like — with the current music or as an animated demo.
-    func setEqualizerPreviewExpanded(_ expanded: Bool) {
-        guard equalizerPreviewExpanded != expanded else { return }
-        equalizerPreviewExpanded = expanded
+    /// Switches the audio source (system audio ↔ microphone) and restarts capture at once when
+    /// the equalizer or the preview needs audio.
+    func setEqualizerSource(_ source: EqualizerAudioSource) {
+        guard equalizerSource != source else { return }
+        equalizerSource = source
+        if source == .microphone { refreshMicrophones() }
+        equalizerError = nil
+        resetEqualizerSignalState()
+        persist()
         syncEqualizerPreviewAudio()
     }
 
-    /// Keeps the audio tap and the preview demo animation in sync with the equalizer toggle and
-    /// the preview expansion: audio is captured while the equalizer is on or the preview is
-    /// expanded; the demo animation runs while the preview is expanded and the equalizer is off.
+    /// Expands/collapses the in-app keyboard preview. Expanding also starts the preview-only
+    /// audio analysis (when the equalizer is off) and the demo animation, so the preview always
+    /// shows what the equalizer will look like — with the selected audio source or as an animated demo.
+    func setEqualizerPreviewExpanded(_ expanded: Bool) {
+        guard equalizerPreviewExpanded != expanded else { return }
+        equalizerPreviewExpanded = expanded
+        if expanded, equalizerSource == .microphone { refreshMicrophones() }
+        if !expanded, !equalizerEnabled, equalizerSource == .microphone {
+            equalizerError = nil
+            equalizerSilentHint = false
+        }
+        syncEqualizerPreviewAudio()
+    }
+
+    /// Clears the levels and signal tracking before the active source changes.
+    private func resetEqualizerSignalState() {
+        equalizerLevels = Array(repeating: 0, count: EqualizerLayout.bandCount)
+        equalizerNonZeroSeen = false
+        equalizerSilentHint = false
+        equalizerStartedAt = nil
+        equalizerPreviewLiveUntil = nil
+        equalizerPreviewLive = false
+    }
+
+    /// Keeps the audio capture and the preview demo animation in sync with the equalizer toggle,
+    /// the preview expansion and the selected source: audio is captured while the equalizer is
+    /// on or the preview is expanded; the demo animation runs while the preview is expanded and
+    /// the equalizer is off.
     func syncEqualizerPreviewAudio() {
         let needsAudio = equalizerEnabled || equalizerPreviewExpanded
         if needsAudio {
-            if !audioTap.isRunning {
-                do {
-                    try audioTap.start()
-                    if equalizerEnabled { equalizerError = nil }
-                } catch {
-                    // Preview-only: the demo animation covers the lack of audio access.
-                    if equalizerEnabled { equalizerError = Self.audioAccessError }
-                }
+            let source = equalizerSource
+            let alreadyRunning = audioCapture.isRunning(source: source)
+            let alreadyPrompting = equalizerPermissionTask != nil && equalizerPendingSource == source
+            if !alreadyRunning && !alreadyPrompting {
+                restartEqualizerAudio(for: source)
             }
-        } else {
-            audioTap.stop()
-            equalizerPreviewLiveUntil = nil
-            equalizerPreviewLive = false
+        } else if audioCapture.activeSource != nil || equalizerPermissionTask != nil || equalizerAwaitingPermission {
+            stopEqualizerAudio()
         }
         // Start/stop the display-interpolation loop together with the audio source: on launch
         // the equalizer can already be enabled from state, and the loop is synced here when the
         // keyboard attaches (or the preview expands).
         syncEqualizerDisplayLoop()
         updateEqualizerPreviewAnimation()
+    }
+
+    /// Stops capture and cancels any pending microphone permission request.
+    private func stopEqualizerAudio() {
+        equalizerAudioGeneration &+= 1
+        equalizerPermissionTask?.cancel()
+        equalizerPermissionTask = nil
+        equalizerPendingSource = nil
+        equalizerAwaitingPermission = false
+        audioCapture.stop()
+        equalizerStartedAt = nil
+        equalizerPreviewLiveUntil = nil
+        equalizerPreviewLive = false
+    }
+
+    /// Stops the current capture, forgets its signal state and starts the given source.
+    private func restartEqualizerAudio(for source: EqualizerAudioSource) {
+        equalizerAudioGeneration &+= 1
+        let generation = equalizerAudioGeneration
+        equalizerPermissionTask?.cancel()
+        equalizerPermissionTask = nil
+        equalizerPendingSource = nil
+        equalizerAwaitingPermission = false
+        audioCapture.stop()
+        resetEqualizerSignalState()
+        equalizerError = nil
+        startEqualizerAudio(source: source, generation: generation)
+    }
+
+    /// Retries capture when the app becomes active again — e.g. the user granted microphone
+    /// access in System Settings and came back to the app.
+    func retryEqualizerAudioIfNeeded() {
+        refreshMicrophones()
+        guard equalizerEnabled || equalizerPreviewExpanded else { return }
+        let source = equalizerSource
+        if audioCapture.isRunning(source: source) {
+            if source == .microphone {
+                // Follow a changed default input and notice a selected microphone going away.
+                let selectedMissing = equalizerMicrophoneUID.map { MicrophoneCatalog.device(withUID: $0) == nil } ?? false
+                let desiredUID = equalizerMicrophoneUID ?? MicrophoneCatalog.defaultInputDevice()?.uid
+                if selectedMissing || desiredUID != audioCapture.microphone.activeDeviceUID {
+                    restartEqualizerAudio(for: .microphone)
+                }
+            }
+            return
+        }
+        if equalizerPermissionTask != nil, equalizerPendingSource == source { return }
+        restartEqualizerAudio(for: source)
+    }
+
+    private func startEqualizerAudio(source: EqualizerAudioSource, generation: Int) {
+        switch source {
+        case .systemAudio:
+            do {
+                try audioCapture.start(source: .systemAudio)
+                equalizerError = nil
+                equalizerStartedAt = Date()
+            } catch {
+                equalizerStartedAt = nil
+                // Preview-only: the demo animation covers the lack of audio access.
+                if equalizerEnabled { equalizerError = Self.systemAudioAccessError }
+            }
+        case .microphone:
+            switch MicrophoneAudioTap.authorizationStatus {
+            case .authorized:
+                startMicrophoneCapture(generation: generation)
+            case .notDetermined:
+                equalizerPendingSource = .microphone
+                equalizerAwaitingPermission = true
+                equalizerPermissionTask = Task { [weak self] in
+                    let granted = await MicrophoneAudioTap.requestAccess()
+                    guard let self, !Task.isCancelled, self.equalizerAudioGeneration == generation else { return }
+                    self.equalizerPermissionTask = nil
+                    self.equalizerPendingSource = nil
+                    self.equalizerAwaitingPermission = false
+                    if granted {
+                        self.startMicrophoneCapture(generation: generation)
+                    } else {
+                        self.handleMicrophoneUnavailable()
+                    }
+                }
+            case .denied, .restricted:
+                handleMicrophoneUnavailable()
+            @unknown default:
+                handleMicrophoneUnavailable()
+            }
+        }
+    }
+
+    private func startMicrophoneCapture(generation: Int) {
+        guard equalizerAudioGeneration == generation else { return }
+        do {
+            try audioCapture.start(source: .microphone, microphoneUID: equalizerMicrophoneUID)
+            equalizerError = nil
+            equalizerSilentHint = false
+            equalizerNonZeroSeen = false
+            equalizerStartedAt = Date()
+            equalizerPreviewLiveUntil = nil
+            equalizerPreviewLive = false
+        } catch let error as MicrophoneAudioTap.TapError {
+            equalizerStartedAt = nil
+            guard equalizerEnabled || equalizerPreviewExpanded else { return }
+            switch error {
+            case .permissionDenied:
+                equalizerError = Self.microphoneAccessError
+            case .noInputDevice:
+                equalizerError = equalizerMicrophoneUID == nil
+                    ? Self.microphoneUnavailableError
+                    : Self.microphoneSelectedUnavailableError
+            case .osStatus:
+                equalizerError = Self.microphoneUnavailableError
+            }
+        } catch {
+            equalizerStartedAt = nil
+            if equalizerEnabled || equalizerPreviewExpanded {
+                equalizerError = Self.microphoneUnavailableError
+            }
+        }
+    }
+
+    private func handleMicrophoneUnavailable() {
+        equalizerStartedAt = nil
+        if equalizerEnabled || equalizerPreviewExpanded {
+            equalizerError = Self.microphoneAccessError
+        }
     }
 
     private func updateEqualizerPreviewAnimation() {
@@ -141,7 +311,7 @@ extension AppModel {
         equalizerUpdateTask = nil
     }
 
-    /// Called by the audio tap (~30 Hz) with the latest smoothed band levels.
+    /// Called by the active audio input (~30 Hz) with the latest smoothed band levels.
     func handleEqualizerLevels(_ levels: [Double]) {
         guard equalizerEnabled || equalizerPreviewExpanded else { return }
         let hasSignal = levels.contains { $0 > 0.01 }
@@ -152,13 +322,15 @@ extension AppModel {
             if hasSignal {
                 equalizerNonZeroSeen = true
                 if equalizerSilentHint { equalizerSilentHint = false }
-            } else if !equalizerNonZeroSeen, !equalizerSilentHint, let started = equalizerStartedAt,
+            } else if !equalizerNonZeroSeen, !equalizerSilentHint, !equalizerAwaitingPermission,
+                      let started = equalizerStartedAt,
                       Date().timeIntervalSince(started) > 5 {
-                // A tap without system-audio permission delivers exact zeros; show the hint once.
+                // A tap without system-audio permission delivers exact zeros; a denied or muted
+                // microphone does too. Show the source-specific hint once.
                 equalizerSilentHint = true
             }
         } else if hasSignal {
-            // Preview-only (equalizer off): follow real music while it plays; the demo animation
+            // Preview-only (equalizer off): follow real audio while it plays; the demo animation
             // takes over in silence.
             equalizerPreviewLiveUntil = Date().addingTimeInterval(0.6)
             if !equalizerPreviewLive { equalizerPreviewLive = true }
@@ -277,15 +449,37 @@ extension AppModel {
         if equalizerDirty { scheduleEqualizerUpdate() }
     }
 
-    private static var audioAccessError: String {
+    private static var systemAudioAccessError: String {
         L10n.t(
             "Не удалось включить эквалайзер: нет доступа к системному звуку. Разрешите приложению «Запись экрана и системного аудио» в Настройках → Конфиденциальность и безопасность.",
             "Could not start the equalizer: no access to system audio. Allow “Screen & System Audio Recording” for the app in System Settings → Privacy & Security."
         )
     }
 
+    private static var microphoneAccessError: String {
+        L10n.t(
+            "Не удалось включить эквалайзер: нет доступа к микрофону. Разрешите приложению «Микрофон» в Настройках → Конфиденциальность и безопасность → Микрофон.",
+            "Could not start the equalizer: no access to the microphone. Allow “Microphone” for the app in System Settings → Privacy & Security."
+        )
+    }
+
+    private static var microphoneUnavailableError: String {
+        L10n.t(
+            "Не удалось включить эквалайзер: микрофон недоступен. Подключите микрофон и выберите его в «Системные настройки → Звук → Вход».",
+            "Could not start the equalizer: the microphone is unavailable. Connect a microphone and select it in System Settings → Sound → Input."
+        )
+    }
+
+    private static var microphoneSelectedUnavailableError: String {
+        L10n.t(
+            "Не удалось включить эквалайзер: выбранный микрофон недоступен. Подключите его или выберите другой микрофон в списке.",
+            "Could not start the equalizer: the selected microphone is unavailable. Connect it or choose another microphone from the list."
+        )
+    }
+
     func openAudioCaptureSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+        let pane = equalizerSource == .microphone ? "Privacy_Microphone" : "Privacy_ScreenCapture"
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
             NSWorkspace.shared.open(url)
         }
     }

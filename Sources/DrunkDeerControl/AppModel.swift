@@ -99,6 +99,10 @@ final class AppModel: ObservableObject {
     @Published var lightingOSDEnabled: Bool
     @Published var analogPressLightingEnabled: Bool
     @Published var equalizerEnabled: Bool
+    @Published var equalizerSource: EqualizerAudioSource
+    @Published var equalizerMicrophoneUID: String?
+    @Published var availableMicrophones: [MicrophoneDevice] = []
+    @Published var equalizerAwaitingPermission = false
     @Published var equalizerError: String?
     @Published var equalizerSilentHint = false
     /// True while the preview (with the equalizer off) is following real audio; false when the
@@ -133,7 +137,7 @@ final class AppModel: ObservableObject {
     let queue = SerialTaskQueue()
     let firmwareService: FirmwareUpdateService
     let knobMonitor = KnobBrightnessMonitor()
-    let audioTap = SystemAudioTap()
+    let audioCapture = EqualizerAudioCapture()
     let equalizerPreview = EqualizerPreviewModel()
     private let store: StateStore
     private var statusClearTask: Task<Void, Never>?
@@ -171,6 +175,9 @@ final class AppModel: ObservableObject {
     var equalizerDisplayGeneration = 0
     var equalizerNonZeroSeen = false
     var equalizerStartedAt: Date?
+    var equalizerAudioGeneration = 0
+    var equalizerPermissionTask: Task<Void, Never>?
+    var equalizerPendingSource: EqualizerAudioSource?
     /// While the equalizer is off and the preview is expanded, real audio keeps the preview live
     /// until this moment; after that the demo animation takes over.
     var equalizerPreviewLiveUntil: Date?
@@ -207,6 +214,8 @@ final class AppModel: ObservableObject {
         self.lightingOSDEnabled = loaded.lightingOSDEnabled
         self.analogPressLightingEnabled = loaded.analogPressLightingEnabled
         self.equalizerEnabled = loaded.equalizerEnabled
+        self.equalizerSource = loaded.equalizerSource
+        self.equalizerMicrophoneUID = loaded.equalizerMicrophoneUID
         self.scanThresholdPercent = loaded.scanThresholdPercent
         self.autoCheckFirmware = loaded.autoCheckFirmware
         self.showDockIcon = loaded.showDockIcon
@@ -246,7 +255,7 @@ final class AppModel: ObservableObject {
         knobMonitor.onKeyDown = { [weak self] keyType in
             self?.handleKnobKey(keyType)
         }
-        audioTap.onLevels = { [weak self] levels in
+        audioCapture.onLevels = { [weak self] levels in
             Task { @MainActor in
                 self?.handleEqualizerLevels(levels)
             }
@@ -323,6 +332,7 @@ final class AppModel: ObservableObject {
     // MARK: Lifecycle
 
     func start() {
+        refreshMicrophones()
         hid.start()
     }
 
@@ -371,7 +381,7 @@ final class AppModel: ObservableObject {
         // The analog press lighting is driven by the live depth stream, so tracking must stay
         // on while it is selected (even if the Fn-knob modifier and the Trigger tab are off).
         let analogNeedsTracking = isAnalogPressLightingSelected && isReady && !isFlashing
-        // While the music equalizer is on it gets the keyboard's HID channel to itself: live
+        // While the audio equalizer is on it gets the keyboard's HID channel to itself: live
         // tracking and the knob event tap are paused so lighting frames are not starved.
         let shouldTrack = !equalizerEnabled && isReady && !isFlashing && (triggerLive || fnKnobBrightnessEnabled || analogNeedsTracking)
         syncKnobMonitor()
@@ -608,6 +618,8 @@ final class AppModel: ObservableObject {
             lightingOSDEnabled: lightingOSDEnabled,
             analogPressLightingEnabled: analogPressLightingEnabled,
             equalizerEnabled: equalizerEnabled,
+            equalizerSource: equalizerSource,
+            equalizerMicrophoneUID: equalizerMicrophoneUID,
             scanThresholdPercent: scanThresholdPercent,
             autoCheckFirmware: autoCheckFirmware,
             showDockIcon: showDockIcon,

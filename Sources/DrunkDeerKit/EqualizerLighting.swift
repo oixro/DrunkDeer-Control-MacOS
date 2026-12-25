@@ -1,7 +1,7 @@
 import Accelerate
 import Foundation
 
-/// Keyboard layout for the music equalizer: 12 frequency bands mapped to 12 vertical key
+/// Keyboard layout for the audio equalizer: 12 frequency bands mapped to 12 vertical key
 /// columns. Each key belongs to exactly one band (its horizontal centre picks the band); inside
 /// a band the keys are ordered bottom row first, left to right, so bars rise from the bottom.
 public enum EqualizerLayout {

@@ -248,9 +248,10 @@ struct StatusPopoverView: View {
         .deerCard(padding: 11, cornerRadius: 16)
     }
 
-    /// Quick on/off for the «Эквалайзер под музыку» effect straight from the menu bar popover:
-    /// the keyboard becomes a 12-band equalizer driven by the Mac's system audio. Add-ons and
-    /// other effects are paused while it is on; the same toggle lives in the app's Lighting tab.
+    /// Quick on/off for the «Звуковой эквалайзер» effect straight from the menu bar popover:
+    /// the keyboard becomes a 12-band equalizer driven by the selected source (system audio or
+    /// the microphone). Add-ons and other effects are paused while it is on; the same toggle and
+    /// the source picker live in the app's Lighting tab.
     private var equalizerRow: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -259,9 +260,9 @@ struct StatusPopoverView: View {
                     .foregroundStyle(model.equalizerEnabled ? Color.deerAccent : Color.secondary)
                     .frame(width: 16)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                    Text(L10n.t("Звуковой эквалайзер", "Audio equalizer"))
                         .font(.caption.weight(.medium))
-                    Text(L10n.t("12 полос под музыку с Mac", "12 bands driven by Mac audio"))
+                    Text(equalizerSubtitle)
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
@@ -276,16 +277,26 @@ struct StatusPopoverView: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .tint(.deerAccent)
-                .accessibilityLabel(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                .accessibilityLabel(L10n.t("Звуковой эквалайзер", "Audio equalizer"))
                 .disabled(model.isFlashing)
             }
-            if let error = model.equalizerError, !model.equalizerEnabled {
+            if let error = model.equalizerError {
                 Text(error)
                     .font(.caption2)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var equalizerSubtitle: String {
+        if model.equalizerAwaitingPermission {
+            return L10n.t("Запрос доступа к микрофону…", "Requesting microphone access…")
+        }
+        if model.equalizerSource == .microphone {
+            return L10n.t("12 полос под микрофон", "12 bands driven by the microphone")
+        }
+        return L10n.t("12 полос под звук с Mac", "12 bands driven by Mac audio")
     }
 
     private var flashing: some View {

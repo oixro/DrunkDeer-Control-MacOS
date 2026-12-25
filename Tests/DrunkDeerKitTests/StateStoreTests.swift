@@ -24,6 +24,8 @@ import Testing
         #expect(state.lightingOSDEnabled == true)
         #expect(state.analogPressLightingEnabled == false)
         #expect(state.equalizerEnabled == false)
+        #expect(state.equalizerSource == .systemAudio)
+        #expect(state.equalizerMicrophoneUID == nil)
         #expect(state.scanThresholdPercent == 10)
         #expect(state.autoCheckFirmware == true)
         #expect(state.showDockIcon == true)
@@ -49,6 +51,8 @@ import Testing
             state.customLightingColors = [64: "FF8800", 100: "00FF00"]
             state.hiddenLightingEffects = [1, 6, 18]
             state.fnKnobBrightnessEnabled = false
+            state.equalizerSource = .microphone
+            state.equalizerMicrophoneUID = "BuiltInMicrophoneDevice"
             state.scanThresholdPercent = 17
             state.autoCheckFirmware = false
             state.showDockIcon = false
@@ -204,7 +208,7 @@ import Testing
             var object = try #require(
                 JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
             )
-            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme", "lightingOSDEnabled", "analogPressLightingEnabled", "equalizerEnabled"] {
+            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme", "lightingOSDEnabled", "analogPressLightingEnabled", "equalizerEnabled", "equalizerSource", "equalizerMicrophoneUID"] {
                 object.removeValue(forKey: key)
             }
             try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -225,6 +229,24 @@ import Testing
             #expect(result.state.lightingOSDEnabled == true)
             #expect(result.state.analogPressLightingEnabled == false)
             #expect(result.state.equalizerEnabled == false)
+            #expect(result.state.equalizerSource == .systemAudio)
+            #expect(result.state.equalizerMicrophoneUID == nil)
+        }
+    }
+
+    @Test func unknownEqualizerSourceFallsBackToSystemAudio() throws {
+        try withTempDirectory { dir in
+            let store = StateStore(directory: dir)
+            var object = try #require(
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
+            )
+            object["equalizerSource"] = "lineIn"
+            try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: object).write(to: store.fileURL)
+
+            let result = store.loadResult()
+            #expect(result.recoveredFromCorruption == false)
+            #expect(result.state.equalizerSource == .systemAudio)
         }
     }
 

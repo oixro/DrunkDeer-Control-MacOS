@@ -111,37 +111,42 @@ browser, and adds capabilities the web driver does not have.
   volume: the app intercepts system media events and posts standard brightness key events. Without
   Fn the knob works as usual; “Accessibility” permission is required. Fn is detected from the
   live-tracking stream; while lighting is being updated (analog press lighting, indicator), the
-  stream is paused for the packet write and resumed immediately afterwards. While the music
+  stream is paused for the packet write and resumed immediately afterwards. While the audio
   equalizer is on, knob brightness is disabled (the knob changes volume as usual) so it does not
   compete with the equalizer.
 - **Analog press lighting.** An add-on to the “Press to light” effect (enabled in its card): a key
   glows in the selected colour in proportion to press depth. Frames are sent as incremental
   packets without blanking the keyboard; on exit or effect change the normal “Press to light”
   behaviour returns. Disabled while the equalizer is on.
-- **Music equalizer.** Captures system audio through a Core Audio process tap (audio is never
-  recorded or saved), splits it into 12 logarithmic bands from 50 Hz to 12 kHz (FFT 2048, Hann
-  window, AGC and smoothing, ~30 fps), and draws 12 columns across the keys with a green→red
-  gradient and a fractional top key. The analyser levels are targets only: a ~60 Hz display loop
-  interpolates the bars toward them with a time-based smoother, and a dedicated 28 ms timer sends
-  only the keys that changed to the keyboard (a steady ~36 Hz cadence; writing packets much faster,
-  e.g. 57 per second, made the keyboard flicker even on keys that were not in the packet). The
-  in-app preview follows every ~60 Hz tick. The fractional top key is gamma-corrected
-  (`fraction^(1/2.2)`), so its perceived brightness grows evenly from 0 to full across the key
-  instead of popping on as soon as the bar enters it. Before the first colour frame the app sends
-  the custom-lighting mode-select packet (`AE 01 00 00 13 00 <brightness> 00`). The A75 firmware
-  briefly falls back to its stored preset effect (the orange/red flash) when a full 13-entry
-  colour packet is followed a few milliseconds later by a small packet, so incremental change
-  packets carry **at most 12 keys each**: a frame with 14+ changed keys is split into 12 + the
-  rest (12+1 … 12+12 tested clean, 13+1/2/5 flashed) and still goes out in the same tick, keeping
-  the animation responsive. While the bars are steady (quiet passages, a paused track) the sender
-  repeats one unchanged key’s colour as a keep-alive, so the keyboard stays dark in silence.
-  While the equalizer is on, other effects are hidden and add-ons
-  (knob brightness, volume & brightness indicator, analog press lighting, live key travel) are
-  disabled — the equalizer gets the keyboard’s HID channel to itself and runs smoothly. The card
-  has a collapsible **“Keyboard preview”** (collapsed by default): with the equalizer on it mirrors
-  the lighting in real time; with the equalizer off it shows what the equalizer would look like
-  under the music currently playing (analysis for the preview only — the keyboard is not touched),
-  and in silence it switches to an animated demo (labels “Live” / “Demo”).
+- **Audio equalizer.** Captures audio from the selected source — Mac system audio through a Core
+  Audio process tap, or a microphone through Audio Queue (512-frame ≈ 11 ms buffers, stereo mixed
+  to mono); audio is never recorded or saved. The microphone can be the macOS default input or a
+  specific Core Audio input device picked from the list in the card; the device list refreshes when
+  the app becomes active, and switching the source or microphone restarts capture immediately. The
+  signal is split into 12 logarithmic bands from 50 Hz to 12 kHz (FFT 2048, Hann window, AGC and
+  smoothing, ~30 fps), and drawn as 12 columns across the keys with a green→red gradient and a
+  fractional top key. The analyser levels are targets only: a ~60 Hz display loop interpolates the
+  bars toward them with a time-based smoother, and a dedicated 28 ms timer sends only the keys that
+  changed to the keyboard (a steady ~36 Hz cadence; writing packets much faster, e.g. 57 per
+  second, made the keyboard flicker even on keys that were not in the packet). The in-app preview
+  follows every ~60 Hz tick. The fractional top key is gamma-corrected (`fraction^(1/2.2)`), so its
+  perceived brightness grows evenly from 0 to full across the key instead of popping on as soon as
+  the bar enters it. Before the first colour frame the app sends the custom-lighting mode-select
+  packet (`AE 01 00 00 13 00 <brightness> 00`). The A75 firmware briefly falls back to its stored
+  preset effect (the orange/red flash) when a full 13-entry colour packet is followed a few
+  milliseconds later by a small packet, so incremental change packets carry **at most 12 keys
+  each**: a frame with 14+ changed keys is split into 12 + the rest (12+1 … 12+12 tested clean,
+  13+1/2/5 flashed) and still goes out in the same tick, keeping the animation responsive. While
+  the bars are steady (quiet passages, a paused track, silence) the sender repeats one unchanged
+  key’s colour as a keep-alive, so the keyboard stays dark in silence. System audio requires
+  “Screen & System Audio Recording”; the microphone requires the “Microphone” permission. While
+  the equalizer is on, other effects are hidden and add-ons (knob brightness, volume & brightness
+  indicator, analog press lighting, live key travel) are disabled — the equalizer gets the
+  keyboard’s HID channel to itself and runs smoothly. The card has a collapsible **“Keyboard
+  preview”** (collapsed by default): with the equalizer on it mirrors the lighting in real time;
+  with the equalizer off it shows what the equalizer would look like under the selected source
+  (analysis for the preview only — the keyboard is not touched), and in silence it switches to an
+  animated demo (labels “Live” / “Demo”).
 - **Hidden presets.** The crossed-out eye icon moves an effect from the main grid into the
   **“Hidden”** section, where it can be applied or restored. In the popover, hidden effects live in
   a submenu. Hidden state is stored locally and is not written to the keyboard.
@@ -150,7 +155,7 @@ browser, and adds capabilities the web driver does not have.
   Mac; there is no USB command to switch modes, and the keyboard reconnects after switching. Mac
   and Windows modes use different firmware images.
 - **Menu bar, Dock, and settings.** The popover shows status, Rapid Trigger, the selected key, and
-  firmware, and offers quick lighting, effect, colour, and **Music equalizer** switching. Settings include language
+  firmware, and offers quick lighting, effect, colour, and **Audio equalizer** switching. Settings include language
   Русский / English, theme Auto / Light / Dark, launch at login, automatic firmware check (at most
   once every 6 hours), Dock and menu bar icon visibility, menu bar icon choice (monochrome filled /
   outline app icon or SF Symbols), and help.
@@ -251,10 +256,12 @@ official firmware updater.
 Clicking the keyboard icon in the menu bar opens a status overview and quick lighting controls: an
 on/off toggle (turning it on restores the last effect, “Always On” by default), an effect menu
 (hidden presets are moved from the main list to the “Hidden” submenu), and seven colour swatches
-for effects that support colour. Below them is a dedicated **“Music equalizer”** switch: turning it
-on from the menu bar makes the keyboard a 12-band equalizer driven by the Mac’s audio (add-ons and
-other effects pause while it is on); turning it off restores the previous effect. If system audio
-access is missing, the row shows the error hint. Changes apply immediately and are saved. “Open
+for effects that support colour. Below them is a dedicated **“Audio equalizer”** switch: turning it
+on from the menu bar makes the keyboard a 12-band equalizer driven by the selected source (system
+audio or microphone; add-ons and other effects pause while it is on); turning it off restores the
+previous effect. The source and microphone device are chosen in the Lighting tab; the row subtitle
+reflects the active source, and the row shows the error hint if access is missing. Changes apply
+immediately and are saved. “Open
 app” closes the popover and shows the window. Right-clicking the icon offers “Open app” / “Quit”.
 
 ## Firmware: important details
@@ -418,7 +425,17 @@ press keys during the measurement.
 Debug launch arguments (used for screenshots; do not affect normal operation):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
 
-### Verification log (2026-12-21)
+### Verification log (2026-12-26)
+
+- **Microphone source and device picker (v1.1.1):** the first microphone implementation used
+  `AVAudioEngine.inputNode.installTap(bufferSize: 1024)`, but on the test Mac (fifine USB
+  microphone / MacBook Air Microphone) it delivered **4410-frame buffers at 44.1 kHz (~100 ms per
+  callback)**, which made voice/sound reactions visibly lag. It was replaced with Audio Queue
+  (`AudioQueueNewInput` + `kAudioQueueProperty_CurrentDevice`, 512-frame buffers, float PCM),
+  whose callbacks arrive every ~21 ms. Verified on the MacBook Air Microphone: nonzero equalizer
+  levels while speech/TTS was playing, live microphone source selection in the card, and a
+  specific Core Audio device (UID) selected and persisted across restarts. `swift test`:
+  **102 tests in 16 suites**.
 
 - **Equalizer flash fix (v1.1.0, 2026-12-23):** the flash was not caused by packet idle time
   (without packets the keyboard stays in custom lighting for minutes). A synthetic HID replay and
@@ -498,7 +515,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.1.0** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.1.1** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -515,7 +532,9 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   steady 28 ms keyboard timer fixing the periodic orange/red flash over the equalizer — 1.0.23;
   equalizer keep-alive packet when the bars are steady (no fallback to the stored preset) — 1.0.24;
   incremental custom-lighting packets carry at most 12 keys (no 13-entry + small packet bursts),
-  eliminating the orange/red flash — 1.1.0).
+  eliminating the orange/red flash — 1.1.0; audio equalizer with system-audio and
+  selectable-microphone sources, low-latency Audio Queue capture and a microphone device picker —
+  1.1.1).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

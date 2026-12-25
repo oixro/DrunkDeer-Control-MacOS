@@ -144,7 +144,7 @@ struct RemapView: View {
 
             HStack(spacing: 8) {
                 if model.equalizerEnabled {
-                    PillLabel(text: L10n.t("Отключено, пока включён эквалайзер под музыку", "Paused while the music equalizer is on"), color: .secondary)
+                    PillLabel(text: L10n.t("Отключено, пока включён звуковой эквалайзер", "Paused while the audio equalizer is on"), color: .secondary)
                     Spacer(minLength: 0)
                 } else if model.fnKnobBrightnessEnabled {
                     if model.knobMonitorUnavailable {

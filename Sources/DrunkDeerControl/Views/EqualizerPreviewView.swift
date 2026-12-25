@@ -8,7 +8,7 @@ final class EqualizerPreviewModel: ObservableObject {
     @Published var colors: [Int: String] = [:]
 }
 
-/// Read-only keyboard map showing how the music equalizer lights the keys: the same 12 band
+/// Read-only keyboard map showing how the audio equalizer lights the keys: the same 12 band
 /// columns, green→red gradient and fractional top keys as the real keyboard. The colours come
 /// from `EqualizerPreviewModel`: live band levels while the equalizer is on (or while music is
 /// playing with the preview-only analysis) and an animated demo pattern otherwise.

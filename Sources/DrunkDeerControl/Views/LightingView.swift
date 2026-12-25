@@ -45,9 +45,43 @@ struct LightingView: View {
         model.lighting.effect == LightingCatalog.pressToLightCode
     }
 
+    private var defaultMicrophoneOptionTitle: String {
+        if let name = MicrophoneCatalog.defaultInputName() {
+            return L10n.t("По умолчанию (сейчас: \(name))", "System default (currently: \(name))")
+        }
+        return L10n.t("По умолчанию (macOS)", "System default (macOS)")
+    }
+
+    private var microphoneCaption: String {
+        if let uid = model.equalizerMicrophoneUID {
+            if let device = model.availableMicrophones.first(where: { $0.uid == uid }) {
+                return L10n.t("Выбранный микрофон: \(device.name).", "Selected microphone: \(device.name).")
+            }
+            return L10n.t("Выбранный микрофон недоступен. Подключите его или выберите другой в списке выше.", "The selected microphone is unavailable. Connect it or choose another one above.")
+        }
+        if let name = MicrophoneCatalog.defaultInputName() {
+            return L10n.t("Микрофон по умолчанию: \(name).", "Default microphone: \(name).")
+        }
+        return L10n.t("Микрофон не найден. Подключите его и выберите в «Системные настройки → Звук → Вход».", "No microphone found. Connect one and select it in System Settings → Sound → Input.")
+    }
+
+    private var equalizerActiveLabel: String {
+        if model.equalizerSource == .microphone {
+            return L10n.t("Активно · говорите или включите звук", "Active · speak or play a sound")
+        }
+        return L10n.t("Активно · включите музыку", "Active · play some music")
+    }
+
+    private var equalizerSilentHintText: String {
+        if model.equalizerSource == .microphone {
+            return L10n.t("Столбцы не двигаются? Проверьте, что выбранный микрофон работает и приложению разрешён доступ к микрофону в Настройках → Конфиденциальность и безопасность.", "Bars not moving? Make sure the selected microphone works and the app is allowed to use the microphone in System Settings → Privacy & Security.")
+        }
+        return L10n.t("Столбцы не двигаются? Если музыка играет — разрешите приложению «Запись экрана и системного аудио» в Настройках → Конфиденциальность и безопасность.", "Bars not moving? If music is playing, allow “Screen & System Audio Recording” for the app in System Settings → Privacy & Security.")
+    }
+
     private var sectionSubtitle: String {
         if model.equalizerEnabled {
-            return L10n.t("Эквалайзер под музыку. Остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка) отключены, пока он включён.", "Music equalizer. Other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting) are off while it is on.")
+            return L10n.t("Звуковой эквалайзер. Остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка) отключены, пока он включён.", "Audio equalizer. Other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting) are off while it is on.")
         }
         return L10n.t("Эффект, цвет, яркость и скорость. Изменения применяются сразу.", "Effect, colour, brightness and speed. Changes apply immediately.")
     }
@@ -494,9 +528,9 @@ struct LightingView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                    Text(L10n.t("Звуковой эквалайзер", "Audio equalizer"))
                         .font(.headline)
-                    Text(L10n.t("Клавиатура становится эквалайзером: 12 столбцов-полос растут снизу вверх под музыку, которая играет на Mac (градиент от зелёного к красному). Звук не записывается и не сохраняется — приложение только измеряет громкость полос. Пока эквалайзер включён, остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка, живое нажатие) отключены, чтобы не мешать плавной работе эквалайзера. Для захвата системного звука нужно разрешение «Запись экрана и системного аудио».", "The keyboard becomes an equalizer: 12 frequency columns rise bottom-up with the music playing on the Mac (green→red gradient). Audio is not recorded or saved — the app only measures band loudness. While the equalizer is on, the other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting, live key tracking) are off so the equalizer runs smoothly. Capturing system audio requires the “Screen & System Audio Recording” permission."))
+                    Text(L10n.t("Клавиатура становится эквалайзером: 12 столбцов-полос растут снизу вверх под звук из выбранного источника — системный звук Mac или микрофон (голос, хлопки, окружающие звуки); градиент от зелёного к красному. Звук не записывается и не сохраняется — приложение только измеряет громкость полос. Пока эквалайзер включён, остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка, живое нажатие) отключены, чтобы не мешать плавной работе эквалайзера. Для системного звука нужно разрешение «Запись экрана и системное аудио», для микрофона — «Микрофон».", "The keyboard becomes an equalizer: 12 frequency columns rise bottom-up with audio from the selected source — Mac system audio or the microphone (voice, claps, ambient sounds); green→red gradient. Audio is not recorded or saved — the app only measures band loudness. While the equalizer is on, the other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting, live key tracking) are off so the equalizer runs smoothly. System audio requires the “Screen & System Audio Recording” permission; the microphone requires “Microphone”."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -510,8 +544,51 @@ struct LightingView: View {
                 .toggleStyle(.switch)
                 .tint(.deerAccent)
                 .controlSize(.small)
-                .accessibilityLabel(L10n.t("Эквалайзер под музыку", "Music equalizer"))
+                .accessibilityLabel(L10n.t("Звуковой эквалайзер", "Audio equalizer"))
                 .disabled(model.isFlashing)
+            }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Picker(L10n.t("Источник звука", "Audio source"), selection: Binding(
+                    get: { model.equalizerSource },
+                    set: { model.setEqualizerSource($0) }
+                )) {
+                    Label(L10n.t("Системный звук", "System audio"), systemImage: "speaker.wave.2.fill")
+                        .tag(EqualizerAudioSource.systemAudio)
+                    Label(L10n.t("Микрофон", "Microphone"), systemImage: "mic.fill")
+                        .tag(EqualizerAudioSource.microphone)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel(L10n.t("Источник звука", "Audio source"))
+                .disabled(model.isFlashing)
+
+                if model.equalizerSource == .microphone {
+                    Picker(L10n.t("Микрофон", "Microphone"), selection: Binding(
+                        get: { model.equalizerMicrophoneUID ?? "" },
+                        set: { model.setEqualizerMicrophone($0.isEmpty ? nil : $0) }
+                    )) {
+                        Text(defaultMicrophoneOptionTitle).tag("")
+                        ForEach(model.availableMicrophones) { device in
+                            Text(device.name).tag(device.uid)
+                        }
+                        if let selected = model.equalizerMicrophoneUID,
+                           !model.availableMicrophones.contains(where: { $0.uid == selected }) {
+                            Text(L10n.t("Недоступный микрофон", "Unavailable microphone")).tag(selected)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .controlSize(.regular)
+                    .frame(maxWidth: 360, alignment: .leading)
+                    .accessibilityLabel(L10n.t("Микрофон", "Microphone"))
+                    .disabled(model.isFlashing)
+
+                    Text(microphoneCaption)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             HStack(spacing: 8) {
@@ -530,11 +607,14 @@ struct LightingView: View {
                     .buttonStyle(DeerGlassButtonStyle())
                     .controlSize(.small)
                 } else if model.equalizerEnabled {
-                    if model.equalizerSilentHint {
+                    if model.equalizerAwaitingPermission {
+                        PillLabel(text: L10n.t("Запрос доступа к микрофону…", "Requesting microphone access…"), color: .orange)
+                        Spacer(minLength: 0)
+                    } else if model.equalizerSilentHint {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.orange)
-                        Text(L10n.t("Столбцы не двигаются? Если музыка играет — разрешите приложению «Запись экрана и системного аудио» в Настройках → Конфиденциальность и безопасность.", "Bars not moving? If music is playing, allow “Screen & System Audio Recording” for the app in System Settings → Privacy & Security."))
+                        Text(equalizerSilentHintText)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -545,7 +625,7 @@ struct LightingView: View {
                         .buttonStyle(DeerGlassButtonStyle())
                         .controlSize(.small)
                     } else if model.isReady {
-                        PillLabel(text: L10n.t("Активно · включите музыку", "Active · play some music"), color: .deerAccent)
+                        PillLabel(text: equalizerActiveLabel, color: .deerAccent)
                         Spacer(minLength: 0)
                     } else {
                         Text(L10n.t("Подключите DrunkDeer A75 — эквалайзер включится автоматически.", "Connect DrunkDeer A75 — the equalizer will activate automatically."))

@@ -147,6 +147,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         if window.isVisible { model.setWindowActive(true) }
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        model.refreshMicrophones()
+        model.retryEqualizerAudioIfNeeded()
+    }
+
     func applicationDidHide(_ notification: Notification) {
         model.setWindowActive(false)
     }

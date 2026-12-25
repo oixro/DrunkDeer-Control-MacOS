@@ -114,7 +114,7 @@ extension AppModel {
     /// Last-chance restore when the app quits while an OSD frame is still on the keyboard.
     /// Sends the saved lighting packets without waiting for ACKs (the run loop is about to end).
     func restoreLightingBeforeTermination() {
-        audioTap.stop()
+        audioCapture.stop()
         guard osdActive || analogShownColors != nil || equalizerShownColors != nil, isReady, let device, device.specs.isSupported, !isFlashing else { return }
         let packets: [[UInt8]]
         if lighting.effect == LightingCatalog.customLightingCode {
