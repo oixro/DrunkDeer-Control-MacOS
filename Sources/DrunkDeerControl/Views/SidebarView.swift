@@ -60,13 +60,24 @@ struct SidebarView: View {
 
             Spacer().frame(height: 24)
 
-            GlassEffectContainer(spacing: 8) {
-                VStack(spacing: 4) {
-                    ForEach(PanelTab.allCases) { tab in
-                        navButton(tab)
-                    }
-                }
-            }
+            DeerGlassTabs(
+                selection: Binding(
+                    get: { model.selectedTab },
+                    set: { model.selectTab($0) }
+                ),
+                options: PanelTab.allCases.map { tab in
+                    DeerGlassTabOption(
+                        value: tab,
+                        title: tab.title,
+                        systemImage: tab.symbol
+                    )
+                },
+                orientation: .vertical,
+                track: .plain,
+                tint: .deerAccent,
+                accessibilityLabel: L10n.t("Разделы", "Sections")
+            )
+            .disabled(model.isFlashing)
 
             Spacer(minLength: 16)
 
@@ -76,7 +87,6 @@ struct SidebarView: View {
                 HStack(spacing: 7) {
                     Image(systemName: "arrow.clockwise")
                     Text(L10n.t("Обновить", "Refresh"))
-                    Spacer(minLength: 0)
                 }
             }
             .buttonStyle(DeerGlassButtonStyle(fullWidth: true))
@@ -89,42 +99,8 @@ struct SidebarView: View {
                 .padding(.top, 10)
                 .padding(.leading, 6)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-    }
-
-    @ViewBuilder
-    private func navButton(_ tab: PanelTab) -> some View {
-        let selected = model.selectedTab == tab
-        let button = Button {
-            model.selectTab(tab)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: tab.symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 20)
-                Text(tab.title)
-                    .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(selected ? Color.black : Color.primary)
-        .disabled(model.isFlashing)
-
-        if selected {
-            button
-                .glassEffect(
-                    .regular.tint(Color.deerAccent).interactive(),
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                )
-        } else {
-            button
-        }
+        .deerPanel(padding: 16, cornerRadius: 24)
     }
 
     private func modeBadge(_ mode: String) -> some View {

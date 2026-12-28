@@ -21,7 +21,7 @@ struct RemapView: View {
                 height: 164,
                 onSelect: { model.selectRemapSlot($0) }
             )
-            .deerCard(padding: 10, cornerRadius: 18)
+            .deerPanel(padding: 10, cornerRadius: 18)
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -44,7 +44,12 @@ struct RemapView: View {
                     Text(L10n.t("Новая клавиша", "New key"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Menu {
+                    DeerGlassMenuButton(
+                        model.remapMenuTitle(for: slot),
+                        width: 290,
+                        accessibilityLabel: L10n.t("Новая клавиша", "New key"),
+                        accessibilityValue: model.remapMenuTitle(for: slot)
+                    ) {
                         Button(model.remapDefaultOptionTitle(for: slot)) {
                             model.setRemapBinding(nil)
                         }
@@ -64,51 +69,42 @@ struct RemapView: View {
                                 }
                             }
                         }
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text(model.remapMenuTitle(for: slot))
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 10, weight: .semibold))
-                        }
-                        .padding(.horizontal, 10)
-                        .frame(width: 290, height: 32)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color.primary.opacity(0.06))
-                        )
                     }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    .controlSize(.small)
                     .disabled(model.isFlashing)
                     Spacer(minLength: 0)
                 }
 
-                HStack(alignment: .center, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
                     Text(L10n.t("При применении записываются все три слоя; заводские сочетания Fn2 сохраняются.", "Applying writes all three layers; factory Fn2 shortcuts are preserved."))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button(L10n.t("Сбросить слой", "Reset layer")) {
-                        model.resetRemapLayer()
+                    DeerGlassButtonGroup {
+                        DeerGlassButtonGroupItem(
+                            L10n.t("Сбросить слой", "Reset layer"),
+                            disabled: model.overrides(for: layer).isEmpty || model.isFlashing
+                        ) {
+                            model.resetRemapLayer()
+                        }
+                        DeerGlassButtonGroupItem(
+                            L10n.t("Сбросить всё", "Reset all"),
+                            disabled: model.remapOverrideCount == 0 || model.isFlashing
+                        ) {
+                            model.resetAllRemapLayers()
+                        }
                     }
-                    .buttonStyle(DeerGlassButtonStyle())
-                    .disabled(model.overrides(for: layer).isEmpty || model.isFlashing)
-                    Button(L10n.t("Сбросить всё", "Reset all")) {
-                        model.resetAllRemapLayers()
-                    }
-                    .buttonStyle(DeerGlassButtonStyle())
-                    .disabled(model.remapOverrideCount == 0 || model.isFlashing)
+                    .controlSize(.small)
                     Button(L10n.t("Применить", "Apply")) {
                         model.applyRemap()
                     }
                     .buttonStyle(DeerGlassButtonStyle(prominent: true))
+                    .controlSize(.small)
                     .disabled(!model.remapDirty || model.busyCount > 0 || model.isFlashing)
                 }
             }
-            .deerCard(padding: 14, cornerRadius: 20)
+            .deerPanel(padding: 14, cornerRadius: 20)
 
             knobModifierCard
         }
@@ -156,15 +152,14 @@ struct RemapView: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 6)
-                        Button(L10n.t("Открыть настройки", "Open Settings")) {
-                            model.openAccessibilitySettings()
+                        DeerGlassButtonGroup {
+                            DeerGlassButtonGroupItem(L10n.t("Открыть настройки", "Open Settings")) {
+                                model.openAccessibilitySettings()
+                            }
+                            DeerGlassButtonGroupItem(L10n.t("Проверить снова", "Check again")) {
+                                model.retryKnobMonitor()
+                            }
                         }
-                        .buttonStyle(DeerGlassButtonStyle())
-                        .controlSize(.small)
-                        Button(L10n.t("Проверить снова", "Check again")) {
-                            model.retryKnobMonitor()
-                        }
-                        .buttonStyle(DeerGlassButtonStyle())
                         .controlSize(.small)
                     } else if model.isReady {
                         PillLabel(
@@ -186,7 +181,7 @@ struct RemapView: View {
                 }
             }
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private var layerExplanation: String {
@@ -201,53 +196,31 @@ struct RemapView: View {
     }
 
     private var layerPicker: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 6) {
-                ForEach(RemapLayer.allCases) { candidate in
-                    let selected = layer == candidate
+        HStack(alignment: .center, spacing: 12) {
+            DeerGlassTabs(
+                selection: Binding(
+                    get: { model.selectedRemapLayer },
+                    set: { model.selectRemapLayer($0) }
+                ),
+                options: RemapLayer.allCases.map { candidate in
                     let count = model.overrides(for: candidate).count
-                    Button {
-                        model.selectRemapLayer(candidate)
-                    } label: {
-                        HStack(spacing: 7) {
-                            Text(L10n.catalog(candidate.title))
-                                .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                            if candidate == .fn2 {
-                                Image(systemName: "light.max")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .opacity(0.75)
-                            }
-                            if count > 0 {
-                                Text("\(count)")
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                    .monospacedDigit()
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(
-                                        Capsule().fill(selected ? Color.black.opacity(0.16) : Color.deerAccent.opacity(0.24))
-                                    )
-                            }
-                        }
-                        .foregroundStyle(selected ? Color.black : Color.primary)
-                        .padding(.horizontal, 14)
-                        .frame(height: 32)
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(
-                        (selected ? Glass.regular.tint(Color.deerAccent) : Glass.regular).interactive(),
-                        in: Capsule()
+                    return DeerGlassTabOption(
+                        value: candidate,
+                        title: L10n.catalog(candidate.title),
+                        systemImage: candidate == .fn2 ? "square.3.layers.3d" : nil,
+                        badge: count > 0 ? count : nil
                     )
-                    .disabled(model.isFlashing)
-                    .accessibilityLabel(L10n.t("Слой \(L10n.catalog(candidate.title))", "Layer \(L10n.catalog(candidate.title))"))
-                    .accessibilityValue(count > 0 ? L10n.t("Изменено клавиш: \(count)", "Changed keys: \(count)") : L10n.t("Без изменений", "No changes"))
-                }
-                Spacer(minLength: 0)
-                Text(layerSummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.trailing, 4)
-            }
+                },
+                accessibilityLabel: L10n.t("Слой переназначения", "Remap layer")
+            )
+            .controlSize(.small)
+            .fixedSize(horizontal: true, vertical: false)
+            .disabled(model.isFlashing)
+            Spacer(minLength: 0)
+            Text(layerSummary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.trailing, 4)
         }
     }
 

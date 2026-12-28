@@ -52,6 +52,16 @@ struct LightingView: View {
         return L10n.t("По умолчанию (macOS)", "System default (macOS)")
     }
 
+    private var microphoneMenuTitle: String {
+        if let uid = model.equalizerMicrophoneUID {
+            if let device = model.availableMicrophones.first(where: { $0.uid == uid }) {
+                return device.name
+            }
+            return L10n.t("Недоступный микрофон", "Unavailable microphone")
+        }
+        return defaultMicrophoneOptionTitle
+    }
+
     private var microphoneCaption: String {
         if let uid = model.equalizerMicrophoneUID {
             if let device = model.availableMicrophones.first(where: { $0.uid == uid }) {
@@ -174,7 +184,7 @@ struct LightingView: View {
                 .contentShape(Rectangle())
             }
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
         .frame(maxWidth: .infinity)
     }
 
@@ -320,6 +330,7 @@ struct LightingView: View {
                         .buttonStyle(.plain)
                         .help(colorName(index))
                         .accessibilityLabel(Text(colorName(index)))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .disabled(model.isFlashing)
                     }
                 }
@@ -373,7 +384,7 @@ struct LightingView: View {
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
         .frame(width: 256)
     }
 
@@ -390,18 +401,21 @@ struct LightingView: View {
                     PillLabel(text: L10n.t("Выбрано клавиш: \(customSelection.count)", "Keys selected: \(customSelection.count)"), color: .deerAccent)
                 }
                 Spacer(minLength: 8)
-                Button(L10n.t("Выбрать все", "Select all")) {
-                    customSelection = Set(KeyboardLayout.flat.map(\.slot))
+                DeerGlassButtonGroup {
+                    DeerGlassButtonGroupItem(
+                        L10n.t("Выбрать все", "Select all"),
+                        disabled: model.isFlashing
+                    ) {
+                        customSelection = Set(KeyboardLayout.flat.map(\.slot))
+                    }
+                    DeerGlassButtonGroupItem(
+                        L10n.t("Снять выбор", "Clear selection"),
+                        disabled: customSelection.isEmpty || model.isFlashing
+                    ) {
+                        customSelection = []
+                    }
                 }
-                .buttonStyle(DeerGlassButtonStyle())
                 .controlSize(.small)
-                .disabled(model.isFlashing)
-                Button(L10n.t("Снять выбор", "Clear selection")) {
-                    customSelection = []
-                }
-                .buttonStyle(DeerGlassButtonStyle())
-                .controlSize(.small)
-                .disabled(customSelection.isEmpty || model.isFlashing)
             }
 
             HStack(alignment: .top, spacing: 12) {
@@ -450,6 +464,7 @@ struct LightingView: View {
                             .frame(width: 32)
                             .disabled(model.isFlashing || customSelection.isEmpty)
                             .help(L10n.t("Выбрать произвольный цвет для выбранных клавиш", "Pick a custom colour for selected keys"))
+                            .accessibilityLabel(L10n.t("Свой цвет", "Custom colour"))
                             .onChange(of: editor.customColor) { _, newValue in
                                 guard !customSelection.isEmpty else { return }
                                 if let hex = hexString(from: newValue) {
@@ -475,7 +490,7 @@ struct LightingView: View {
                 .frame(width: 138, alignment: .leading)
             }
         }
-        .deerCard(padding: 12, cornerRadius: 20)
+        .deerPanel(padding: 12, cornerRadius: 20)
     }
 
     private var analogPressLightingCard: some View {
@@ -521,7 +536,7 @@ struct LightingView: View {
                 }
             }
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private var equalizerCard: some View {
@@ -549,39 +564,69 @@ struct LightingView: View {
             }
 
             VStack(alignment: .leading, spacing: 5) {
-                Picker(L10n.t("Источник звука", "Audio source"), selection: Binding(
-                    get: { model.equalizerSource },
-                    set: { model.setEqualizerSource($0) }
-                )) {
-                    Label(L10n.t("Системный звук", "System audio"), systemImage: "speaker.wave.2.fill")
-                        .tag(EqualizerAudioSource.systemAudio)
-                    Label(L10n.t("Микрофон", "Microphone"), systemImage: "mic.fill")
-                        .tag(EqualizerAudioSource.microphone)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .accessibilityLabel(L10n.t("Источник звука", "Audio source"))
+                DeerGlassTabs(
+                    selection: Binding(
+                        get: { model.equalizerSource },
+                        set: { model.setEqualizerSource($0) }
+                    ),
+                    options: [
+                        DeerGlassTabOption(
+                            value: EqualizerAudioSource.systemAudio,
+                            title: L10n.t("Системный звук", "System audio"),
+                            systemImage: "speaker.wave.2.fill"
+                        ),
+                        DeerGlassTabOption(
+                            value: EqualizerAudioSource.microphone,
+                            title: L10n.t("Микрофон", "Microphone"),
+                            systemImage: "mic.fill"
+                        ),
+                    ],
+                    accessibilityLabel: L10n.t("Источник звука", "Audio source")
+                )
+                .controlSize(.small)
+                .frame(maxWidth: 320, alignment: .leading)
                 .disabled(model.isFlashing)
 
                 if model.equalizerSource == .microphone {
-                    Picker(L10n.t("Микрофон", "Microphone"), selection: Binding(
-                        get: { model.equalizerMicrophoneUID ?? "" },
-                        set: { model.setEqualizerMicrophone($0.isEmpty ? nil : $0) }
-                    )) {
-                        Text(defaultMicrophoneOptionTitle).tag("")
+                    DeerGlassMenuButton(
+                        microphoneMenuTitle,
+                        systemImage: "mic.fill",
+                        width: 320,
+                        accessibilityLabel: L10n.t("Микрофон", "Microphone"),
+                        accessibilityValue: microphoneMenuTitle
+                    ) {
+                        Button {
+                            model.setEqualizerMicrophone(nil)
+                        } label: {
+                            if model.equalizerMicrophoneUID == nil {
+                                Label(defaultMicrophoneOptionTitle, systemImage: "checkmark")
+                            } else {
+                                Text(defaultMicrophoneOptionTitle)
+                            }
+                        }
+                        Divider()
                         ForEach(model.availableMicrophones) { device in
-                            Text(device.name).tag(device.uid)
+                            Button {
+                                model.setEqualizerMicrophone(device.uid)
+                            } label: {
+                                if model.equalizerMicrophoneUID == device.uid {
+                                    Label(device.name, systemImage: "checkmark")
+                                } else {
+                                    Text(device.name)
+                                }
+                            }
                         }
                         if let selected = model.equalizerMicrophoneUID,
                            !model.availableMicrophones.contains(where: { $0.uid == selected }) {
-                            Text(L10n.t("Недоступный микрофон", "Unavailable microphone")).tag(selected)
+                            Divider()
+                            Button {
+                                model.setEqualizerMicrophone(selected)
+                            } label: {
+                                Label(L10n.t("Недоступный микрофон", "Unavailable microphone"), systemImage: "checkmark")
+                            }
                         }
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .controlSize(.regular)
-                    .frame(maxWidth: 360, alignment: .leading)
-                    .accessibilityLabel(L10n.t("Микрофон", "Microphone"))
+                    .controlSize(.small)
                     .disabled(model.isFlashing)
 
                     Text(microphoneCaption)
@@ -672,7 +717,7 @@ struct LightingView: View {
             }
             .accessibilityIdentifier("equalizerPreviewDisclosure")
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private var osdCard: some View {
@@ -710,15 +755,14 @@ struct LightingView: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 6)
-                        Button(L10n.t("Открыть настройки", "Open Settings")) {
-                            model.openAccessibilitySettings()
+                        DeerGlassButtonGroup {
+                            DeerGlassButtonGroupItem(L10n.t("Открыть настройки", "Open Settings")) {
+                                model.openAccessibilitySettings()
+                            }
+                            DeerGlassButtonGroupItem(L10n.t("Проверить снова", "Check again")) {
+                                model.retryKnobMonitor()
+                            }
                         }
-                        .buttonStyle(DeerGlassButtonStyle())
-                        .controlSize(.small)
-                        Button(L10n.t("Проверить снова", "Check again")) {
-                            model.retryKnobMonitor()
-                        }
-                        .buttonStyle(DeerGlassButtonStyle())
                         .controlSize(.small)
                     } else if model.isReady {
                         PillLabel(text: L10n.t("Активно · вращайте ноб", "Active · rotate the knob"), color: .secondary)
@@ -737,7 +781,7 @@ struct LightingView: View {
                 }
             }
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private func applyCustomColor(_ hex: String) {

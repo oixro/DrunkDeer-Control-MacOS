@@ -13,21 +13,27 @@ struct StatusPopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             Divider()
-            Group {
-                if model.isFlashing {
-                    flashing
-                } else if model.isReady {
-                    dashboard
-                } else {
-                    disconnected
+            ScrollView(.vertical, showsIndicators: false) {
+                Group {
+                    if model.isFlashing {
+                        flashing
+                    } else if model.isReady {
+                        dashboard
+                    } else {
+                        disconnected
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            Spacer(minLength: 0)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Button(L10n.t("Открыть приложение", "Open app"), action: onOpenWindow)
                 .buttonStyle(DeerGlassButtonStyle(prominent: true, fullWidth: true))
+                .controlSize(.small)
             if !model.isReady && !model.isFlashing {
                 Button(L10n.t("Проверить снова", "Check again"), action: onRefresh)
                     .buttonStyle(DeerGlassButtonStyle(fullWidth: true))
+                    .controlSize(.small)
             }
         }
         .padding(16)
@@ -91,7 +97,7 @@ struct StatusPopoverView: View {
     @ViewBuilder
     private var dashboard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.t("Сейчас на клавиатуре", "Currently on the keyboard"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -101,14 +107,14 @@ struct StatusPopoverView: View {
                 DashboardRow(label: L10n.t("Раскладка", "Keymap"), value: remapSummary)
                 DashboardRow(label: L10n.t("Прошивка", "Firmware"), value: firmwareSummary)
             }
-            .deerCard(padding: 12, cornerRadius: 18)
+            .deerPanel(padding: 10, cornerRadius: 16)
 
             lightingControls
         }
     }
 
     private var lightingControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(L10n.t("Подсветка", "Lighting"))
                     .font(.caption.weight(.semibold))
@@ -143,7 +149,12 @@ struct StatusPopoverView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
-                Menu {
+                DeerGlassMenuButton(
+                    currentEffectTitle,
+                    width: 170,
+                    accessibilityLabel: L10n.t("Эффект подсветки", "Lighting effect"),
+                    accessibilityValue: currentEffectTitle
+                ) {
                     ForEach(visibleEffects) { effect in
                         Button {
                             model.updateLighting(effect: effect.code)
@@ -166,27 +177,9 @@ struct StatusPopoverView: View {
                             }
                         }
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(currentEffectTitle)
-                            .font(.system(size: 11, weight: .medium))
-                            .lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 8, weight: .semibold))
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 8)
-                    .frame(height: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.primary.opacity(0.07))
-                    )
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .controlSize(.small)
                 .disabled(model.isFlashing)
-                .accessibilityLabel(L10n.t("Эффект подсветки", "Lighting effect"))
-                .accessibilityValue(currentEffectTitle)
             }
 
             if let effect = currentEffect, effect.supportsColor {
@@ -245,7 +238,7 @@ struct StatusPopoverView: View {
 
             equalizerRow
         }
-        .deerCard(padding: 11, cornerRadius: 16)
+        .deerPanel(padding: 10, cornerRadius: 16)
     }
 
     /// Quick on/off for the «Звуковой эквалайзер» effect straight from the menu bar popover:
@@ -318,7 +311,7 @@ struct StatusPopoverView: View {
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
-        .deerCard(padding: 12, cornerRadius: 18)
+        .deerPanel(padding: 10, cornerRadius: 16)
     }
 
     @ViewBuilder
@@ -331,7 +324,7 @@ struct StatusPopoverView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            .deerCard(padding: 12, cornerRadius: 18)
+            .deerPanel(padding: 10, cornerRadius: 16)
         case .permissionDenied:
             VStack(alignment: .leading, spacing: 10) {
                 Text(L10n.t("Разрешите «Мониторинг ввода» для DrunkDeer Control в системных настройках.", "Allow Input Monitoring for DrunkDeer Control in System Settings."))
@@ -339,14 +332,15 @@ struct StatusPopoverView: View {
                     .foregroundStyle(.secondary)
                 Button(L10n.t("Открыть настройки", "Open Settings"), action: onOpenSettings)
                     .buttonStyle(DeerGlassButtonStyle())
+                    .controlSize(.small)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .deerCard(padding: 12, cornerRadius: 18)
+            .deerPanel(padding: 10, cornerRadius: 16)
         case .unsupported(let name):
             Text(L10n.t("\(name) не поддерживается. Приложение работает только с DrunkDeer A75 ANSI (TypeCode 75).", "\(name) is not supported. The app only works with DrunkDeer A75 ANSI (TypeCode 75)."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .deerCard(padding: 12, cornerRadius: 18)
+                .deerPanel(padding: 10, cornerRadius: 16)
         case .ready:
             EmptyView()
         }

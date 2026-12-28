@@ -26,30 +26,30 @@ struct ProfilesView: View {
                         .font(.headline)
                     PillLabel(text: L10n.t("активный: \(model.activeProfileName)", "active: \(model.activeProfileName)"), color: .deerAccent)
                     Spacer(minLength: 8)
-                    Button {
-                        model.createProfile()
-                    } label: {
-                        Label(L10n.t("Создать профиль", "Create profile"), systemImage: "plus")
+                    DeerGlassButtonGroup {
+                        DeerGlassButtonGroupItem(
+                            L10n.t("Создать профиль", "Create profile"),
+                            systemImage: "plus",
+                            disabled: model.isFlashing
+                        ) {
+                            model.createProfile()
+                        }
+                        DeerGlassButtonGroupItem(
+                            L10n.t("Импортировать…", "Import…"),
+                            systemImage: "square.and.arrow.down",
+                            disabled: model.isFlashing
+                        ) {
+                            importProfile()
+                        }
                     }
-                    .buttonStyle(DeerGlassButtonStyle())
                     .controlSize(.small)
-                    .disabled(model.isFlashing)
-
-                    Button {
-                        importProfile()
-                    } label: {
-                        Label(L10n.t("Импортировать…", "Import…"), systemImage: "square.and.arrow.down")
-                    }
-                    .buttonStyle(DeerGlassButtonStyle())
-                    .controlSize(.small)
-                    .disabled(model.isFlashing)
                 }
 
                 ForEach(model.profiles) { profile in
                     profileRow(profile)
                 }
             }
-            .deerCard(padding: 14, cornerRadius: 20)
+            .deerPanel(padding: 14, cornerRadius: 20)
 
             VStack(alignment: .leading, spacing: 6) {
                 Label(L10n.t("Как применить профиль", "How to apply a profile"), systemImage: "info.circle")
@@ -130,25 +130,29 @@ struct ProfilesView: View {
             .accessibilityLabel(L10n.t("Профиль \(L10n.profileName(profile.name))", "Profile \(L10n.profileName(profile.name))"))
             .accessibilityValue(active ? L10n.t("Активный", "Active") : L10n.t("Не активный", "Inactive"))
 
-            HStack(spacing: 4) {
-                iconButton("pencil", help: L10n.t("Переименовать", "Rename")) {
+            DeerGlassButtonGroup(shape: .rounded) {
+                DeerGlassButtonGroupItem(systemImage: "pencil", help: L10n.t("Переименовать", "Rename")) {
                     ui.renameTargetID = profile.id
                     ui.renameText = profile.name
                     ui.showRenameAlert = true
                 }
-                iconButton("plus.square.on.square", help: L10n.t("Создать копию", "Duplicate")) {
+                DeerGlassButtonGroupItem(systemImage: "plus.square.on.square", help: L10n.t("Создать копию", "Duplicate")) {
                     model.duplicateProfile(profile.id)
                 }
-                iconButton("square.and.arrow.up", help: L10n.t("Экспортировать в JSON", "Export as JSON")) {
+                DeerGlassButtonGroupItem(systemImage: "square.and.arrow.up", help: L10n.t("Экспортировать в JSON", "Export as JSON")) {
                     exportProfile(profile)
                 }
-                iconButton("trash", help: L10n.t("Удалить профиль", "Delete profile")) {
+                DeerGlassButtonGroupSeparator()
+                DeerGlassButtonGroupItem(
+                    systemImage: "trash",
+                    help: L10n.t("Удалить профиль", "Delete profile"),
+                    disabled: model.profiles.count <= 1
+                ) {
                     ui.deleteTargetID = profile.id
                     ui.showDeleteAlert = true
                 }
-                .disabled(model.profiles.count <= 1)
-                .opacity(model.profiles.count <= 1 ? 0.4 : 1)
             }
+            .controlSize(.small)
             .disabled(model.isFlashing)
         }
         .padding(.horizontal, 4)
@@ -160,19 +164,6 @@ struct ProfilesView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(active ? Color.deerAccent.opacity(0.55) : Color.primary.opacity(0.06), lineWidth: active ? 1 : 0.6)
         )
-    }
-
-    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .help(help)
-        .accessibilityLabel(Text(help))
     }
 
     private func summary(for profile: ConfigurationProfile) -> String {

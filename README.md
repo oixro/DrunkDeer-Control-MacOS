@@ -425,6 +425,18 @@ press keys during the measurement.
 Debug launch arguments (used for screenshots; do not affect normal operation):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
 
+### Verification log (2026-12-28)
+
+- **Liquid Glass UI redesign (v1.1.2):** the interface follows the rules of
+  [`bilalgursen/liquid-glass`](https://github.com/bilalgursen/liquid-glass): plain panels for content
+  and cards, glass only on controls (buttons, tabs, menus, sliders, toggles) and toasts/dialogs,
+  control heights 32/40/48 from `controlSize`, glass button groups, a travelling lens in tabs, a
+  glass menu button, spring animations respecting `accessibilityReduceMotion`, and a plain
+  `PillLabel`. Verified: `swift test` — **102 tests in 16 suites**;
+  `scripts/build-app.sh` and `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` pass;
+  screenshots of all tabs and the popover in dark and light themes (visual check). The
+  keyboard-detection bypass was used only temporarily for the screenshots and reverted.
+
 ### Verification log (2026-12-26)
 
 - **Microphone source and device picker (v1.1.1):** the first microphone implementation used
@@ -515,7 +527,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.1.1** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.1.2** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -534,13 +546,21 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   incremental custom-lighting packets carry at most 12 keys (no 13-entry + small packet bursts),
   eliminating the orange/red flash — 1.1.0; audio equalizer with system-audio and
   selectable-microphone sources, low-latency Audio Queue capture and a microphone device picker —
-  1.1.1).
+  1.1.1; Liquid Glass UI redesign (plain panels, glass only on controls, 32/40/48 control heights,
+  glass button groups, travelling tab lens, glass menu button, spring animations, plain
+  PillLabel) — 1.1.2).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources
 
-- **Visual language:** macOS 27 / Liquid Glass — `glassEffect`, `GlassEffectContainer`, glass
-  buttons, floating sidebar, transparent titlebar.
+- **Visual language:** macOS 27 / Liquid Glass following the
+  [`bilalgursen/liquid-glass`](https://github.com/bilalgursen/liquid-glass) design system — plain
+  panels for content and cards, glass only on controls (`glassEffect` buttons, tabs, menus, sliders,
+  toggles) and toasts/dialogs, control heights 32/40/48 from `controlSize`, glass button groups,
+  travelling lens in tabs, glass menu button, spring animations respecting
+  `accessibilityReduceMotion`, plain `PillLabel`, floating sidebar with vertical tabs, transparent
+  titlebar. `GlassEffectContainer` is intentionally not wrapped around the window/scroll content
+  (it previously broke clipping inside `ScrollView`).
 - **UI guide:** recommendations from [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) —
   system SF Symbols without emoji, contrast in dark and light themes, explicit disabled/selected
   states, labels and `accessibilityLabel` for icon and colour buttons, respecting

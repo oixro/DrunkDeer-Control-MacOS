@@ -40,19 +40,19 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                Picker("", selection: Binding(
-                    get: { model.language },
-                    set: { model.setLanguage($0) }
-                )) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.nativeTitle).tag(language)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
+                DeerGlassTabs(
+                    selection: Binding(
+                        get: { model.language },
+                        set: { model.setLanguage($0) }
+                    ),
+                    options: AppLanguage.allCases.map { language in
+                        DeerGlassTabOption(value: language, title: language.nativeTitle)
+                    },
+                    accessibilityLabel: L10n.t("Язык интерфейса", "Interface language")
+                )
+                .controlSize(.small)
                 .frame(width: 180)
                 .disabled(model.isFlashing)
-                .accessibilityLabel(L10n.t("Язык интерфейса", "Interface language"))
             }
 
             Divider()
@@ -67,22 +67,24 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                Picker("", selection: Binding(
-                    get: { model.theme },
-                    set: { model.setTheme($0) }
-                )) {
-                    Text(L10n.t("Авто", "Auto")).tag(AppTheme.system)
-                    Text(L10n.t("Светлая", "Light")).tag(AppTheme.light)
-                    Text(L10n.t("Тёмная", "Dark")).tag(AppTheme.dark)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 200)
+                DeerGlassTabs(
+                    selection: Binding(
+                        get: { model.theme },
+                        set: { model.setTheme($0) }
+                    ),
+                    options: [
+                        DeerGlassTabOption(value: AppTheme.system, title: L10n.t("Авто", "Auto")),
+                        DeerGlassTabOption(value: AppTheme.light, title: L10n.t("Светлая", "Light")),
+                        DeerGlassTabOption(value: AppTheme.dark, title: L10n.t("Тёмная", "Dark")),
+                    ],
+                    accessibilityLabel: L10n.t("Тема", "Theme")
+                )
+                .controlSize(.small)
+                .frame(width: 248)
                 .disabled(model.isFlashing)
-                .accessibilityLabel(L10n.t("Тема", "Theme"))
             }
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private var launchCard: some View {
@@ -126,7 +128,7 @@ struct SettingsView: View {
                 )
             )
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private var appearanceCard: some View {
@@ -229,7 +231,7 @@ struct SettingsView: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private var helpCard: some View {
@@ -237,15 +239,14 @@ struct SettingsView: View {
             Text(L10n.t("Справка", "Help"))
                 .font(.headline)
             HStack(spacing: 10) {
-                Button(L10n.t("Руководство пользователя", "User manual")) {
-                    openURL("https://drunkdeer.com/pages/user-manual-select")
+                DeerGlassButtonGroup {
+                    DeerGlassButtonGroupItem(L10n.t("Руководство пользователя", "User manual")) {
+                        openURL("https://drunkdeer.com/pages/user-manual-select")
+                    }
+                    DeerGlassButtonGroupItem(L10n.t("Официальный сайт DrunkDeer", "Official DrunkDeer website")) {
+                        openURL("https://drunkdeer-antler.com/")
+                    }
                 }
-                .buttonStyle(DeerGlassButtonStyle())
-                .controlSize(.small)
-                Button(L10n.t("Официальный сайт DrunkDeer", "Official DrunkDeer website")) {
-                    openURL("https://drunkdeer-antler.com/")
-                }
-                .buttonStyle(DeerGlassButtonStyle())
                 .controlSize(.small)
                 Spacer(minLength: 0)
             }
@@ -257,7 +258,7 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .deerCard(padding: 14, cornerRadius: 20)
+        .deerPanel(padding: 14, cornerRadius: 20)
     }
 
     private func openURL(_ string: String) {

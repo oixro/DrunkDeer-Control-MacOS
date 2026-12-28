@@ -86,7 +86,7 @@ struct TriggerView: View {
                     }
                 }
             )
-            .deerCard(padding: 10, cornerRadius: 18)
+            .deerPanel(padding: 10, cornerRadius: 18)
 
             if let hint = model.activeRtpHint {
                 activeHintBanner(hint)
@@ -99,25 +99,30 @@ struct TriggerView: View {
                 lwCard
             }
 
-            HStack(spacing: 10) {
-                Text(selectedCount > 1 ? L10n.t("Выбрано клавиш: \(selectedCount)", "Keys selected: \(selectedCount)") : L10n.t("Клавиша \(model.selectedTriggerKey.label)", "Key \(model.selectedTriggerKey.label)"))
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                if selectedCount > 1 {
-                    PillLabel(text: L10n.t("основная — \(model.selectedTriggerKey.label)", "primary — \(model.selectedTriggerKey.label)"), color: .deerAccent)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    Text(selectedCount > 1 ? L10n.t("Выбрано клавиш: \(selectedCount)", "Keys selected: \(selectedCount)") : L10n.t("Клавиша \(model.selectedTriggerKey.label)", "Key \(model.selectedTriggerKey.label)"))
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 8)
+                    Button(L10n.t("Скопировать на все", "Copy to all")) {
+                        model.copyTriggerToAllKeys()
+                    }
+                    .buttonStyle(DeerGlassButtonStyle())
+                    .controlSize(.small)
+                    .disabled(model.isFlashing)
                 }
-                if model.keyPointsDirty {
-                    PillLabel(text: L10n.t("Есть изменения", "Unsaved changes"), color: .deerAccent)
+                HStack(spacing: 8) {
+                    if selectedCount > 1 {
+                        PillLabel(text: L10n.t("основная — \(model.selectedTriggerKey.label)", "primary — \(model.selectedTriggerKey.label)"), color: .deerAccent)
+                    }
+                    if model.keyPointsDirty {
+                        PillLabel(text: L10n.t("Есть изменения", "Unsaved changes"), color: .deerAccent)
+                    }
+                    liveStateBadge
+                    Spacer(minLength: 0)
                 }
-                liveStateBadge
-                Spacer(minLength: 8)
-                Button(L10n.t("Скопировать на все", "Copy to all")) {
-                    model.copyTriggerToAllKeys()
-                }
-                .buttonStyle(DeerGlassButtonStyle())
-                .controlSize(.small)
-                .disabled(model.isFlashing)
             }
             .padding(.horizontal, 2)
 
@@ -186,26 +191,30 @@ struct TriggerView: View {
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Button(L10n.t("Сбросить клавишу", "Reset key")) {
-                        model.resetTriggerKey()
+                    DeerGlassButtonGroup {
+                        DeerGlassButtonGroupItem(
+                            L10n.t("Сбросить клавишу", "Reset key"),
+                            disabled: model.isFlashing
+                        ) {
+                            model.resetTriggerKey()
+                        }
+                        DeerGlassButtonGroupItem(
+                            L10n.t("Сбросить все", "Reset all"),
+                            disabled: model.isFlashing
+                        ) {
+                            model.resetAllTriggerKeys()
+                        }
                     }
-                    .buttonStyle(DeerGlassButtonStyle())
                     .controlSize(.small)
-                    .disabled(model.isFlashing)
-                    Button(L10n.t("Сбросить все", "Reset all")) {
-                        model.resetAllTriggerKeys()
-                    }
-                    .buttonStyle(DeerGlassButtonStyle())
-                    .controlSize(.small)
-                    .disabled(model.isFlashing)
                     Button(L10n.t("Применить", "Apply")) {
                         model.applyKeyPoints()
                     }
                     .buttonStyle(DeerGlassButtonStyle(prominent: true))
+                    .controlSize(.small)
                     .disabled(!model.keyPointsDirty || model.busyCount > 0 || model.isFlashing)
                 }
             }
-            .deerCard(padding: 12)
+            .deerPanel(padding: 12)
         }
         .padding(.horizontal, 24)
         .padding(.top, 14)
@@ -247,7 +256,7 @@ struct TriggerView: View {
                 accessibility: "Last Win (SOCD)"
             )
         }
-        .deerCard(padding: 12)
+        .deerPanel(padding: 12)
     }
 
     private func featureRow(
@@ -352,11 +361,12 @@ struct TriggerView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help(L10n.t("Удалить группу \(index + 1)", "Delete group \(index + 1)"))
+                    .accessibilityLabel(Text(L10n.t("Удалить группу \(index + 1)", "Delete group \(index + 1)")))
                     .disabled(model.isFlashing)
                 }
             }
         }
-        .deerCard(padding: 12)
+        .deerPanel(padding: 12)
     }
 
     private var lwCard: some View {
@@ -412,6 +422,7 @@ struct TriggerView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help(L10n.t("Удалить группу \(index + 1)", "Delete group \(index + 1)"))
+                    .accessibilityLabel(Text(L10n.t("Удалить группу \(index + 1)", "Delete group \(index + 1)")))
                     .disabled(model.isFlashing)
                 }
             }
@@ -440,7 +451,7 @@ struct TriggerView: View {
                 .disabled(model.isFlashing || model.busyCount > 0)
             }
         }
-        .deerCard(padding: 12)
+        .deerPanel(padding: 12)
     }
 
     private func slotButton(title: String, slot: Int?, target: RtpEditTarget) -> some View {
@@ -481,23 +492,22 @@ struct TriggerView: View {
     // MARK: Selection presets
 
     private var presetRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Text(L10n.t("Выбор:", "Select:"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            presetButton("WASD") { model.selectTriggerPresetWASD() }
-            presetButton(L10n.t("Все", "All")) { model.selectTriggerPresetAll() }
-            presetButton(L10n.t("Буквы", "Letters")) { model.selectTriggerPresetLetters() }
-            presetButton(L10n.t("Цифры", "Digits")) { model.selectTriggerPresetDigits() }
-            presetButton(L10n.t("Только основная", "Primary only")) { model.clearTriggerSelection() }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func presetButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(DeerGlassButtonStyle())
+            DeerGlassButtonGroup {
+                DeerGlassButtonGroupItem("WASD") { model.selectTriggerPresetWASD() }
+                DeerGlassButtonGroupItem(L10n.t("Все", "All")) { model.selectTriggerPresetAll() }
+                DeerGlassButtonGroupItem(L10n.t("Буквы", "Letters")) { model.selectTriggerPresetLetters() }
+                DeerGlassButtonGroupItem(L10n.t("Цифры", "Digits")) { model.selectTriggerPresetDigits() }
+                DeerGlassButtonGroupItem(L10n.t("Только основная", "Primary only")) {
+                    model.clearTriggerSelection()
+                }
+            }
             .controlSize(.small)
             .disabled(model.isFlashing)
+            Spacer(minLength: 0)
+        }
     }
 }

@@ -46,7 +46,7 @@ struct FirmwareView: View {
                 }
             }
         }
-        .deerCard()
+        .deerPanel()
     }
 
     private var sourceCard: some View {
@@ -73,6 +73,7 @@ struct FirmwareView: View {
                     Task { await model.checkFirmware() }
                 }
                 .buttonStyle(DeerGlassButtonStyle())
+                .controlSize(.small)
                 .disabled(isChecking || !model.isReady)
             }
 
@@ -86,7 +87,7 @@ struct FirmwareView: View {
                 }
             }
         }
-        .deerCard()
+        .deerPanel()
     }
 
     private var sourceTitle: String {
@@ -137,6 +138,7 @@ struct FirmwareView: View {
                             model.showFlashConfirm = true
                         }
                         .buttonStyle(DeerGlassButtonStyle(prominent: true))
+                        .controlSize(.small)
                         .padding(.top, 4)
                     } else {
                         Text(L10n.t("На сайте DrunkDeer для вашего подключения доступна версия \(evaluation.compatible.version.display) (образ \(evaluation.compatible.folder)) — она уже установлена.", "The DrunkDeer website offers version \(evaluation.compatible.version.display) for your connection (image \(evaluation.compatible.folder)) — it is already installed."))
@@ -147,6 +149,7 @@ struct FirmwareView: View {
                             model.showFlashConfirm = true
                         }
                         .buttonStyle(DeerGlassButtonStyle())
+                        .controlSize(.small)
                         .padding(.top, 4)
                         .disabled(model.isFlashing)
                     }
@@ -194,7 +197,7 @@ struct FirmwareView: View {
                 )
             }
         }
-        .deerCard()
+        .deerPanel()
     }
 
     private func switchModeHint(for sibling: FirmwareImage, current: FirmwareVersion) -> String {
@@ -239,7 +242,7 @@ struct FirmwareView: View {
             }
             Spacer(minLength: 0)
         }
-        .deerCard()
+        .deerPanel()
     }
 
     private var caption: some View {

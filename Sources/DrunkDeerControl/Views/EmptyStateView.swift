@@ -50,9 +50,8 @@ struct EmptyStateView: View {
                 EmptyView()
             }
         }
-        .padding(28)
         .frame(maxWidth: 440)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .deerPanel(padding: 28, cornerRadius: 26)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
     }

@@ -530,3 +530,46 @@ codesign --verify --deep --strict "dist/DrunkDeer Control.app"
   Версия **1.1.1** (`CFBundleVersion 28`). Проверка на MacBook Air Microphone: Audio Queue
   отдаёт буферы ~512 кадров парами каждые ~21 мс, уровни ненулевые на речи/озвучке; выбор
   конкретного микрофона в UI сохраняется в `state.json` и переживает перезапуск.
+
+## Liquid Glass UI: дизайн-система (v1.1.2)
+
+- Интерфейс следует правилам референса `bilalgursen/liquid-glass` (`llms.txt`, `docs/layout.md`,
+  `skills/liquid-glass/SKILL.md`): стекло только на контролах (кнопки, вкладки, меню, слайдеры,
+  тумблеры) и тостах/диалогах; панели, карточки и контент — обычные (`deerPanel`: лёгкая заливка
+  `primary 5%` + hairline-рамка `primary 9%`). Используется нативный macOS 26 `glassEffect`, без
+  новых зависимостей.
+- Компоненты в `Theme.swift`:
+  - `deerPanel(padding:cornerRadius:)` — plain-поверхность для карточек и панелей (не стекло);
+  - `DeerGlassButtonStyle(prominent:fullWidth:)` — стеклянная кнопка; высота из `controlSize`
+    (`deerControlHeight`: mini 28, small 32, regular 40, large 48); prominent — янтарный tint с
+    чёрным текстом; hover/press — пружина `response 0.28, dampingFraction 0.72` (отключается при
+    `accessibilityReduceMotion`); в disabled-состоянии стекло без `.interactive()`;
+  - `DeerGlassButtonGroup` + `DeerGlassButtonGroupItem` + `DeerGlassButtonGroupSeparator` —
+    связанные действия в одной стеклянной форме (`.capsule` или `.rounded(12)`). Группа читает
+    `@Environment(\.isEnabled)` (`.interactive()` только когда включена), контент обрезается по
+    форме (`clipShape`) до `glassEffect`, чтобы hover-подложка не вылезала; у item hover-анимация
+    и press-отклик (`scale 0.96`) на пружине `response 0.22, dampingFraction 0.75` (с учётом
+    Reduce Motion). Разные группы/отдельные стеклянные кнопки — с зазором не меньше 8 pt;
+  - `DeerGlassTabs` + `DeerGlassTabOption` — сегментированный выбор с переезжающей стеклянной
+    линзой (`matchedGeometryEffect` + spring `response 0.32, dampingFraction 0.78`), горизонтальный
+    и вертикальный, трек `.glass` или `.plain`, опциональные иконка, бейдж и `tint`; при
+    `isEnabled == false` линза и текст приглушены и неинтерактивны; повторный клик по выбранному
+    значению не записывает его заново; текст опций с `minimumScaleFactor(0.82)`;
+  - `DeerGlassMenuButton` — стеклянная кнопка-меню (нативное меню, `.menuIndicator(.hidden)`,
+    `.help(accessibilityTitle ?? title)`, `minimumScaleFactor(0.85)`, при необходимости —
+    фиксированная `width`, чтобы длинные названия не распирали строку);
+  - `PillLabel` — plain-капсула (заливка 16% + рамка 35%), не стекло; `lineLimit(1)` и
+    `minimumScaleFactor(0.8)`, чтобы капсулы не переносились.
+- Сайдбар — plain-панель (`deerPanel(padding: 16, cornerRadius: 24)`) с вертикальными вкладками
+  `DeerGlassTabs(orientation: .vertical, track: .plain)` и стеклянной линзой; версия читается из
+  бандла.
+- `GlassEffectContainer` намеренно не используется вокруг окна и скролл-контента: ранее он ломал
+  обрезку в `ScrollView` (стеклянные слои игнорировали `.clipped()`). Исключение — стеклянные
+  тосты/диалоги (`ReapplyBanner`, `FlashOverlayView`).
+- Во всех пружинных анимациях и масштабировании учитывается `accessibilityReduceMotion`; у
+  иконочных и цветовых кнопок есть `help`/`accessibilityLabel`, у выбранных — `.isSelected`.
+- Версия **1.1.2** (`CFBundleVersion 29`). Проверка: `swift test` — **102 теста в 16 сьютах**;
+  `scripts/build-app.sh` и `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` —
+  успешно; скриншоты всех вкладок и popover в тёмной и светлой темах (визуальная проверка); обход
+  детекта клавиатуры использовался только временно для съёмок и откачен. План —
+  `docs/superpowers/plans/2026-12-28-liquid-glass-ui.md`.

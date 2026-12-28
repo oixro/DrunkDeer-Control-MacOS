@@ -28,7 +28,14 @@ struct StatusLineView: View {
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
-        .glassEffect(.regular, in: Capsule())
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.6)
+        )
     }
 
     @ViewBuilder
