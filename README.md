@@ -124,8 +124,11 @@ browser, and adds capabilities the web driver does not have.
   specific Core Audio input device picked from the list in the card; the device list refreshes when
   the app becomes active, and switching the source or microphone restarts capture immediately. The
   signal is split into 12 logarithmic bands from 50 Hz to 12 kHz (FFT 2048, Hann window, AGC and
-  smoothing, ~30 fps), and drawn as 12 columns across the keys with a green→red gradient and a
-  fractional top key. The analyser levels are targets only: a ~60 Hz display loop interpolates the
+  smoothing, ~30 fps), and drawn as 12 columns across the keys with a fractional top key. The
+  colour theme is chosen in the card: **Coloured** (the classic green→red gradient, default) or
+  **Single colour** (one colour for all lit keys — 7 palette swatches plus an arbitrary
+  ColorPicker); the choice is saved to `state.json`, and the preview and the keyboard use the same
+  theme. The analyser levels are targets only: a ~60 Hz display loop interpolates the
   bars toward them with a time-based smoother, and a dedicated 28 ms timer sends only the keys that
   changed to the keyboard (a steady ~36 Hz cadence; writing packets much faster, e.g. 57 per
   second, made the keyboard flicker even on keys that were not in the packet). The in-app preview
@@ -427,6 +430,17 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 
 ### Verification log (2026-12-31)
 
+- **Equalizer colour theme (v1.1.4):** the Audio equalizer card now offers a colour theme switcher
+  — **Coloured** (the previous green→red vertical gradient, default) or **Single colour** (all lit
+  keys in one chosen colour: 7 palette swatches plus a ColorPicker; the fractional top key is
+  still gamma-dimmed). The setting (`equalizerColorTheme`, `equalizerSolidColorHex`) is stored in
+  `state.json`, opens with a saved solid colour, and is applied at once to the preview and — via
+  incremental packets — to the keyboard. Verified: `swift test` — **108 tests in 16 suites**;
+  `scripts/build-app.sh` and `codesign --verify --deep --strict "dist/DrunkDeer Control.app"`
+  pass; screenshots of the Lighting tab with the equalizer on and the “Single colour” theme
+  (dark/light, ru/en) show the colour controls fit and the preview is painted in the chosen
+  colour. The keyboard-detection bypass was used only temporarily for the screenshots and reverted.
+
 - **Focus ring removed from glass tabs (v1.1.3):** the first `DeerGlassTabs` button received a
   blue system focus ring when the window opened; the tab buttons now use `.focusEffectDisabled()`,
   keeping the amber lens, hover/press feedback and `.disabled` behavior intact. Verified:
@@ -536,7 +550,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.1.3** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.1.4** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -558,7 +572,8 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   1.1.1; Liquid Glass UI redesign (plain panels, glass only on controls, 32/40/48 control heights,
   glass button groups, travelling tab lens, glass menu button, spring animations, plain
   PillLabel) — 1.1.2; system blue focus ring removed from the glass tabs (`focusEffectDisabled`)
-  — 1.1.3).
+  — 1.1.3; equalizer colour theme — Coloured gradient or a single colour (7 palette swatches +
+  ColorPicker) saved in `state.json` and shared by the preview and the keyboard — 1.1.4).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

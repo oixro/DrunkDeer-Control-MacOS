@@ -576,3 +576,42 @@ codesign --verify --deep --strict "dist/DrunkDeer Control.app"
   успешно; скриншоты всех вкладок и popover в тёмной и светлой темах (визуальная проверка); обход
   детекта клавиатуры использовался только временно для съёмок и откачен. План —
   `docs/superpowers/plans/2026-12-28-liquid-glass-ui.md`.
+
+## Цветовая тема эквалайзера (v1.1.4)
+
+- `PersistedState.equalizerColorTheme` (`EqualizerColorTheme`: `.gradient` по умолчанию /
+  `.solid`) и `PersistedState.equalizerSolidColorHex` (по умолчанию `00FF00`; нормализуется:
+  убираются `#`/пробелы, регистр верхний, невалидный hex → `defaultSolidColorHex`). Неизвестная
+  тема из старого `state.json` читается как `.gradient`; декодирование `equalizerSolidColorHex`
+  толерантное: отсутствующее/нестроковое/невалидное значение → `00FF00` (без сброса state и без
+  ошибки декодирования). Поля не входят в `ConfigurationProfile` (как
+  `equalizerEnabled`/`equalizerSource`).
+- `EqualizerLayout.colors(levels:theme:solidColorHex:)`: `.gradient` — прежний вертикальный
+  градиент `LightingOSD.volumeGradientHex`; `.solid` — все полные клавиши выбранным цветом,
+  дробная верхняя клавиша — `scaled(base, fraction^(1/2.2))`; тишина — `000000`.
+  `EqualizerLayout.defaultSolidColorHex = "00FF00"`, `EqualizerLayout.normalizedSolidColorHex(_:)`.
+- `AppModel`: `@Published var equalizerColorTheme`, `@Published var equalizerSolidColorHex`
+  (загрузка в `init`, запись в `PersistedState` в `persist()`), методы
+  `setEqualizerColorTheme(_:)` / `setEqualizerSolidColorHex(_:)`, хелпер `equalizerColors(levels:)`
+  (используется во всех местах рендера — цикл отображения, демо, live-превью, `runEqualizerLoop` —
+  и в baseline `pushLighting`). При включённом эквалайзере смена темы/цвета сразу перерисовывает
+  превью и вызывает `scheduleEqualizerUpdate()` для инкрементального обновления клавиатуры; при
+  выключенном эквалайзере `refreshEqualizerColorPresentation()` превью не перезаписывает — демо-цикл
+  и live-ветка подхватывают новые тему/цвет на ближайшем тике (без тёмного кадра).
+- UI: в `LightingView.equalizerCard` после выбора источника — подпись «Цветовая тема» /
+  “Colour theme”, `DeerGlassTabs` «Цветной» / “Coloured” (`rainbow`) и «Один цвет» /
+  “Single colour” (`circle.fill`), при `.solid` — 7 палитровых точек (`customPaletteHex`, свотчи
+  рисуются из того же hex через `color(fromHex:)`, что уходит на клавиатуру/превью, кольцо
+  выбора, `.isSelected`) и `ColorPicker` с биндингом `equalizerSolidColorBinding` (hex ↔ `Color`);
+  всё блокируется при `model.isFlashing`.
+  Описание карточки обновлено: цвет — градиент от зелёного к красному или один выбранный цвет.
+  Локализация ru/en. `EqualizerPreviewView` — обновлён только doc-комментарий (цвета следуют
+  выбранной теме).
+- Тесты: `EqualizerLightingTests` (сплошной цвет, дробная верхняя клавиша, нормализация/фолбэк
+  hex, дефолтный градиент) и `StateStoreTests` (дефолты, round-trip `.solid` + hex, отсутствие
+  ключей в старом state, неизвестная тема → `.gradient`, нормализация в `normalized()`).
+  `swift test` — **108 тестов в 16 сьютах**. Версия **1.1.4** (`CFBundleVersion 31`).
+  Проверка: `swift build -c release --product DrunkDeerControl`, `scripts/build-app.sh` и
+  `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` — успешно; скриншоты вкладки
+  «Подсветка» с темой «Один цвет» (тёмная/светлая, ru/en) — контролы помещаются, превью
+  меняет цвет; временный обход детекта клавиатуры откачен, `state.json` восстановлен.

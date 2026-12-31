@@ -4,9 +4,10 @@ import DrunkDeerKit
 
 /// «Звуковой эквалайзер»: while enabled, the app captures the selected audio source — the
 /// system output through a Core Audio process tap or the selected/default microphone — analyses it into
-/// 12 frequency bands and renders them as bottom-up bars (green→red vertical gradient) using
-/// incremental «Своя подсветка» packets. While it is on, the other lighting effects are hidden;
-/// the volume/brightness indicator keeps working and the equalizer pauses during it.
+/// 12 frequency bands and renders them as bottom-up bars (green→red vertical gradient or one
+/// selected colour) using incremental «Своя подсветка» packets. While it is on, the other
+/// lighting effects are hidden; the volume/brightness indicator keeps working and the equalizer
+/// pauses during it.
 @MainActor
 extension AppModel {
     /// True while the keyboard is actually driven by the equalizer: enabled, connected, not
@@ -69,7 +70,7 @@ extension AppModel {
             updateLiveTracking()
             syncEqualizerDisplayLoop()
             updateEqualizerPreviewAnimation()
-            equalizerPreview.colors = EqualizerLayout.colors(levels: equalizerDisplayLevels)
+            equalizerPreview.colors = equalizerColors(levels: equalizerDisplayLevels)
             scheduleLightingPush()
             syncEqualizerPreviewAudio()
         } else {
@@ -96,6 +97,40 @@ extension AppModel {
         resetEqualizerSignalState()
         persist()
         syncEqualizerPreviewAudio()
+    }
+
+    /// Switches the equalizer colour theme (gradient ↔ one solid colour) and refreshes the
+    /// preview and, while enabled, the keyboard frame.
+    func setEqualizerColorTheme(_ theme: EqualizerColorTheme) {
+        guard equalizerColorTheme != theme else { return }
+        equalizerColorTheme = theme
+        persist()
+        refreshEqualizerColorPresentation()
+    }
+
+    /// Sets the solid equalizer colour (normalised RRGGBB) and refreshes the preview and, while
+    /// enabled, the keyboard frame.
+    func setEqualizerSolidColorHex(_ hex: String) {
+        let normalized = EqualizerLayout.normalizedSolidColorHex(hex)
+        guard equalizerSolidColorHex != normalized else { return }
+        equalizerSolidColorHex = normalized
+        persist()
+        refreshEqualizerColorPresentation()
+    }
+
+    /// Per-key colours for the current equalizer colour theme.
+    func equalizerColors(levels: [Double]) -> [Int: String] {
+        EqualizerLayout.colors(levels: levels, theme: equalizerColorTheme, solidColorHex: equalizerSolidColorHex)
+    }
+
+    /// Repaints the in-app preview with the current theme and asks the coalescing sender for a
+    /// keyboard frame while the equalizer is enabled. When it is off the demo animation and the
+    /// live preview branch already render through `equalizerColors(levels:)`, so they pick up
+    /// the new theme/colour on their next tick without flashing a dark frame.
+    private func refreshEqualizerColorPresentation() {
+        guard equalizerEnabled else { return }
+        equalizerPreview.colors = equalizerColors(levels: equalizerDisplayLevels)
+        scheduleEqualizerUpdate()
     }
 
     /// Expands/collapses the in-app keyboard preview. Expanding also starts the preview-only
@@ -282,7 +317,7 @@ extension AppModel {
         }
         let started = Date()
         if !(equalizerPreviewLiveUntil.map { $0 > Date() } ?? false) {
-            equalizerPreview.colors = EqualizerLayout.colors(levels: EqualizerLayout.demoLevels(at: 0))
+            equalizerPreview.colors = equalizerColors(levels: EqualizerLayout.demoLevels(at: 0))
         }
         equalizerPreviewTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -293,7 +328,7 @@ extension AppModel {
                 if self.equalizerPreviewLive != live { self.equalizerPreviewLive = live }
                 if !live {
                     let t = Date().timeIntervalSince(started)
-                    self.equalizerPreview.colors = EqualizerLayout.colors(levels: EqualizerLayout.demoLevels(at: t))
+                    self.equalizerPreview.colors = equalizerColors(levels: EqualizerLayout.demoLevels(at: t))
                 }
             }
             if let self, self.equalizerPreviewGeneration == generation {
@@ -334,7 +369,7 @@ extension AppModel {
             // takes over in silence.
             equalizerPreviewLiveUntil = Date().addingTimeInterval(0.6)
             if !equalizerPreviewLive { equalizerPreviewLive = true }
-            equalizerPreview.colors = EqualizerLayout.colors(levels: levels)
+            equalizerPreview.colors = equalizerColors(levels: levels)
         }
     }
 
@@ -380,7 +415,7 @@ extension AppModel {
                 let updated = self.equalizerDisplaySmoother.step(toward: self.equalizerLevels, deltaTime: deltaTime)
                 guard updated != previous else { continue }
                 self.equalizerDisplayLevels = updated
-                self.equalizerPreview.colors = EqualizerLayout.colors(levels: updated)
+                self.equalizerPreview.colors = equalizerColors(levels: updated)
             }
             if let self, self.equalizerDisplayGeneration == generation {
                 self.equalizerDisplayTask = nil
@@ -414,7 +449,7 @@ extension AppModel {
         while equalizerDirty, !Task.isCancelled {
             equalizerDirty = false
             guard isEqualizerActive, let shown = equalizerShownColors else { break }
-            let target = EqualizerLayout.colors(levels: equalizerDisplayLevels)
+            let target = equalizerColors(levels: equalizerDisplayLevels)
             var changes = LightingOSD.changedColors(from: shown, to: target)
             if changes.isEmpty {
                 // Keep-alive: when the bars are steady there is nothing to change, so send one

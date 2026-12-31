@@ -101,6 +101,8 @@ final class AppModel: ObservableObject {
     @Published var equalizerEnabled: Bool
     @Published var equalizerSource: EqualizerAudioSource
     @Published var equalizerMicrophoneUID: String?
+    @Published var equalizerColorTheme: EqualizerColorTheme
+    @Published var equalizerSolidColorHex: String
     @Published var availableMicrophones: [MicrophoneDevice] = []
     @Published var equalizerAwaitingPermission = false
     @Published var equalizerError: String?
@@ -216,6 +218,8 @@ final class AppModel: ObservableObject {
         self.equalizerEnabled = loaded.equalizerEnabled
         self.equalizerSource = loaded.equalizerSource
         self.equalizerMicrophoneUID = loaded.equalizerMicrophoneUID
+        self.equalizerColorTheme = loaded.equalizerColorTheme
+        self.equalizerSolidColorHex = loaded.equalizerSolidColorHex
         self.scanThresholdPercent = loaded.scanThresholdPercent
         self.autoCheckFirmware = loaded.autoCheckFirmware
         self.showDockIcon = loaded.showDockIcon
@@ -620,6 +624,8 @@ final class AppModel: ObservableObject {
             equalizerEnabled: equalizerEnabled,
             equalizerSource: equalizerSource,
             equalizerMicrophoneUID: equalizerMicrophoneUID,
+            equalizerColorTheme: equalizerColorTheme,
+            equalizerSolidColorHex: equalizerSolidColorHex,
             scanThresholdPercent: scanThresholdPercent,
             autoCheckFirmware: autoCheckFirmware,
             showDockIcon: showDockIcon,

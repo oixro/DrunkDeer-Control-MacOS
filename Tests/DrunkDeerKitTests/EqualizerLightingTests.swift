@@ -83,6 +83,82 @@ import Testing
         #expect(nanOnly.values.allSatisfy { $0 == "000000" })
     }
 
+    @Test func solidThemePaintsEveryKeyWithSelectedColor() {
+        let full = EqualizerLayout.colors(
+            levels: Array(repeating: 1, count: 12),
+            theme: .solid,
+            solidColorHex: "FF8800"
+        )
+        #expect(full.count == 82)
+        #expect(full.values.allSatisfy { $0 == "FF8800" })
+        // Every band's full column (all rows) uses the solid colour.
+        for band in EqualizerLayout.bandSlots {
+            #expect(band.allSatisfy { full[$0] == "FF8800" })
+        }
+
+        let dark = EqualizerLayout.colors(
+            levels: Array(repeating: 0, count: 12),
+            theme: .solid,
+            solidColorHex: "FF8800"
+        )
+        #expect(dark.count == 82)
+        #expect(dark.values.allSatisfy { $0 == "000000" })
+    }
+
+    @Test func solidThemeFractionalTopKeyIsGammaScaled() {
+        var levels = [Double](repeating: 0, count: 12)
+        levels[0] = 0.55 // 3.3 × 6 keys → three full keys and the fourth at 0.3^(1/2.2)
+        let partial = EqualizerLayout.colors(levels: levels, theme: .solid, solidColorHex: "FF8800")
+        let band0 = EqualizerLayout.bandSlots[0]
+        #expect(partial[band0[0]] == "FF8800")
+        #expect(partial[band0[1]] == "FF8800")
+        #expect(partial[band0[2]] == "FF8800")
+        #expect(partial[band0[3]] == "944F00") // FF8800 × 0.3^(1/2.2)
+        #expect(partial[band0[4]] == "000000")
+        #expect(partial[band0[5]] == "000000")
+        #expect(partial[band0[3] + 1] == "000000") // other bands stay dark
+
+        // Same formula as the gradient: each channel is scaled and rounded, blue (0) stays 0.
+        let factor = pow(0.3, 1.0 / 2.2)
+        let expected = String(
+            format: "%02X%02X%02X",
+            Int((255 * factor).rounded()),
+            Int((136 * factor).rounded()),
+            0
+        )
+        #expect(partial[band0[3]] == expected)
+
+        // Monotonic gamma-corrected brightening across the key (no sudden half-bright pop).
+        func topKeyRed(_ fraction: Double) -> Int {
+            var probe = [Double](repeating: 0, count: 12)
+            probe[0] = (3 + fraction) / 6
+            let hex = EqualizerLayout.colors(levels: probe, theme: .solid, solidColorHex: "FF8800")[band0[3]] ?? "000000"
+            return Int(hex.prefix(2), radix: 16) ?? 0
+        }
+        let samples = stride(from: 0.05, through: 0.95, by: 0.1).map(topKeyRed)
+        #expect(zip(samples, samples.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(topKeyRed(0.05) < 0x80) // dim, not a sudden half-bright pop
+        #expect(topKeyRed(0.95) < 0xFF) // still below the full "FF8800"
+    }
+
+    @Test func solidColorHexIsNormalisedAndFallsBackToDefault() {
+        #expect(EqualizerLayout.defaultSolidColorHex == "00FF00")
+        #expect(EqualizerLayout.normalizedSolidColorHex("#00ff00") == "00FF00")
+        #expect(EqualizerLayout.normalizedSolidColorHex("  #fF8800 ") == "FF8800")
+        #expect(EqualizerLayout.normalizedSolidColorHex("ff8800") == "FF8800")
+        #expect(EqualizerLayout.normalizedSolidColorHex("zzzzzz") == "00FF00")
+        #expect(EqualizerLayout.normalizedSolidColorHex("bad") == "00FF00")
+        #expect(EqualizerLayout.normalizedSolidColorHex("") == "00FF00")
+
+        let full = Array(repeating: 1.0, count: 12)
+        let lower = EqualizerLayout.colors(levels: full, theme: .solid, solidColorHex: "#00ff00")
+        #expect(lower.values.allSatisfy { $0 == "00FF00" })
+        let invalid = EqualizerLayout.colors(levels: full, theme: .solid, solidColorHex: "zzzzzz")
+        #expect(invalid.values.allSatisfy { $0 == "00FF00" })
+        let short = EqualizerLayout.colors(levels: full, theme: .solid, solidColorHex: "bad")
+        #expect(short.values.allSatisfy { $0 == "00FF00" })
+    }
+
     @Test func demoLevelsAreAnimatedAndInRange() {
         let start = EqualizerLayout.demoLevels(at: 0)
         let later = EqualizerLayout.demoLevels(at: 0.7)

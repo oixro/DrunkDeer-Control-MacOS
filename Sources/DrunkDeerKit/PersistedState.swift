@@ -180,6 +180,10 @@ public struct PersistedState: Codable, Equatable, Sendable {
     public var equalizerSource: EqualizerAudioSource
     /// Core Audio UID of the selected microphone; nil uses the macOS default input device.
     public var equalizerMicrophoneUID: String?
+    /// Equalizer colour theme: the green→red gradient or one selected colour.
+    public var equalizerColorTheme: EqualizerColorTheme
+    /// RRGGBB colour used when `equalizerColorTheme` is `.solid`.
+    public var equalizerSolidColorHex: String
     /// Display-only filter for the Rapid Trigger live view: key depths below this percentage
     /// are shown as not pressed (filters sensor-noise flicker without touching the keyboard).
     public var scanThresholdPercent: Int
@@ -213,6 +217,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         equalizerEnabled: Bool = false,
         equalizerSource: EqualizerAudioSource = .systemAudio,
         equalizerMicrophoneUID: String? = nil,
+        equalizerColorTheme: EqualizerColorTheme = .gradient,
+        equalizerSolidColorHex: String = EqualizerLayout.defaultSolidColorHex,
         scanThresholdPercent: Int = 10,
         autoCheckFirmware: Bool = true,
         showDockIcon: Bool = true,
@@ -240,6 +246,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.equalizerEnabled = equalizerEnabled
         self.equalizerSource = equalizerSource
         self.equalizerMicrophoneUID = equalizerMicrophoneUID
+        self.equalizerColorTheme = equalizerColorTheme
+        self.equalizerSolidColorHex = equalizerSolidColorHex
         self.scanThresholdPercent = scanThresholdPercent
         self.autoCheckFirmware = autoCheckFirmware
         self.showDockIcon = showDockIcon
@@ -287,6 +295,8 @@ public struct PersistedState: Codable, Equatable, Sendable {
         case equalizerEnabled
         case equalizerSource
         case equalizerMicrophoneUID
+        case equalizerColorTheme
+        case equalizerSolidColorHex
         case scanThresholdPercent
         case autoCheckFirmware
         case showDockIcon
@@ -320,6 +330,9 @@ public struct PersistedState: Codable, Equatable, Sendable {
         self.equalizerEnabled = try container.decodeIfPresent(Bool.self, forKey: .equalizerEnabled) ?? false
         self.equalizerSource = (try? container.decodeIfPresent(EqualizerAudioSource.self, forKey: .equalizerSource)) ?? .systemAudio
         self.equalizerMicrophoneUID = try container.decodeIfPresent(String.self, forKey: .equalizerMicrophoneUID)
+        self.equalizerColorTheme = (try? container.decodeIfPresent(EqualizerColorTheme.self, forKey: .equalizerColorTheme)) ?? .gradient
+        self.equalizerSolidColorHex = (try? container.decodeIfPresent(String.self, forKey: .equalizerSolidColorHex))
+            ?? EqualizerLayout.defaultSolidColorHex
         self.scanThresholdPercent = try container.decodeIfPresent(Int.self, forKey: .scanThresholdPercent) ?? 10
         self.autoCheckFirmware = try container.decodeIfPresent(Bool.self, forKey: .autoCheckFirmware) ?? true
         self.showDockIcon = try container.decodeIfPresent(Bool.self, forKey: .showDockIcon) ?? true
@@ -397,6 +410,7 @@ public struct PersistedState: Codable, Equatable, Sendable {
         if copy.equalizerMicrophoneUID?.isEmpty == true {
             copy.equalizerMicrophoneUID = nil
         }
+        copy.equalizerSolidColorHex = EqualizerLayout.normalizedSolidColorHex(equalizerSolidColorHex)
         copy.hiddenLightingEffects = hiddenLightingEffects.filter { $0 != 0 && LightingCatalog.isValid(code: $0) }
         copy.scanThresholdPercent = min(max(scanThresholdPercent, 0), Self.maxScanThresholdPercent)
         copy.statusItemIcon = StatusBarIconCatalog.normalized(statusItemIcon)

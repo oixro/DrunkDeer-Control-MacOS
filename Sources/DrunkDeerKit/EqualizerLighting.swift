@@ -7,6 +7,15 @@ import Foundation
 public enum EqualizerLayout {
     public static let bandCount = 12
     public static let unitWidth = 16.0
+    public static let defaultSolidColorHex = "00FF00"
+
+    /// Normalises a user-supplied RRGGBB colour: strips whitespace and `#`, uppercases, and falls
+    /// back to `defaultSolidColorHex` unless exactly six hex digits remain.
+    public static func normalizedSolidColorHex(_ raw: String) -> String {
+        let hex = raw.filter { !$0.isWhitespace && $0 != "#" }.uppercased()
+        guard hex.count == 6, hex.allSatisfy({ $0.isHexDigit }) else { return defaultSolidColorHex }
+        return hex
+    }
 
     private static let rowBySlot: [Int: Int] = {
         var map: [Int: Int] = [:]
@@ -64,13 +73,19 @@ public enum EqualizerLayout {
     }
 
     /// Per-key colours (slot → RRGGBB) for the given band levels (0…1). A bar lights complete
-    /// keys from the bottom with the green→red vertical gradient; the next key above the fill
-    /// glows dimmed by the fractional level so heights move smoothly. The dimming is
-    /// gamma-corrected (`fraction^(1/2.2)`): the LED duty is linear in the byte value while
-    /// perceived brightness is not, so a linear scale made the top key pop from dark to almost
-    /// half-bright as soon as the bar entered a new key. With the correction its apparent
-    /// brightness grows evenly from 0 to full across the key.
-    public static func colors(levels: [Double]) -> [Int: String] {
+    /// keys from the bottom; the next key above the fill glows dimmed by the fractional level so
+    /// heights move smoothly. With the `.gradient` theme (default) keys use the green→red
+    /// vertical gradient by row; with `.solid` every key uses the normalised `solidColorHex`
+    /// colour. The dimming is gamma-corrected (`fraction^(1/2.2)`): the LED duty is linear in
+    /// the byte value while perceived brightness is not, so a linear scale made the top key pop
+    /// from dark to almost half-bright as soon as the bar entered a new key. With the correction
+    /// its apparent brightness grows evenly from 0 to full across the key.
+    public static func colors(
+        levels: [Double],
+        theme: EqualizerColorTheme = .gradient,
+        solidColorHex: String = defaultSolidColorHex
+    ) -> [Int: String] {
+        let solid = normalizedSolidColorHex(solidColorHex)
         var result: [Int: String] = [:]
         result.reserveCapacity(KeyboardLayout.flat.count)
         for key in KeyboardLayout.flat { result[key.slot] = LightingOSD.offColor }
@@ -83,7 +98,13 @@ public enum EqualizerLayout {
             let full = min(slots.count, Int(total))
             let fraction = total - Double(full)
             for (index, slot) in slots.enumerated() {
-                let base = LightingOSD.volumeGradientHex(rowFromTop: rowBySlot[slot] ?? 0)
+                let base: String
+                switch theme {
+                case .gradient:
+                    base = LightingOSD.volumeGradientHex(rowFromTop: rowBySlot[slot] ?? 0)
+                case .solid:
+                    base = solid
+                }
                 if index < full {
                     result[slot] = base
                 } else if index == full, fraction > 0 {

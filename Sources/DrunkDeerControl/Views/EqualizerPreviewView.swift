@@ -9,9 +9,10 @@ final class EqualizerPreviewModel: ObservableObject {
 }
 
 /// Read-only keyboard map showing how the audio equalizer lights the keys: the same 12 band
-/// columns, green→red gradient and fractional top keys as the real keyboard. The colours come
-/// from `EqualizerPreviewModel`: live band levels while the equalizer is on (or while music is
-/// playing with the preview-only analysis) and an animated demo pattern otherwise.
+/// columns, colour theme (green→red gradient or one selected colour) and fractional top keys as
+/// the real keyboard. The colours come from `EqualizerPreviewModel`: live band levels while the
+/// equalizer is on (or while music is playing with the preview-only analysis) and an animated
+/// demo pattern otherwise; both follow the selected `EqualizerColorTheme`.
 struct EqualizerPreviewView: View {
     @ObservedObject var preview: EqualizerPreviewModel
     let live: Bool

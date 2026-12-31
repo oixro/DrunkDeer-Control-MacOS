@@ -545,7 +545,7 @@ struct LightingView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.t("Звуковой эквалайзер", "Audio equalizer"))
                         .font(.headline)
-                    Text(L10n.t("Клавиатура становится эквалайзером: 12 столбцов-полос растут снизу вверх под звук из выбранного источника — системный звук Mac или микрофон (голос, хлопки, окружающие звуки); градиент от зелёного к красному. Звук не записывается и не сохраняется — приложение только измеряет громкость полос. Пока эквалайзер включён, остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка, живое нажатие) отключены, чтобы не мешать плавной работе эквалайзера. Для системного звука нужно разрешение «Запись экрана и системное аудио», для микрофона — «Микрофон».", "The keyboard becomes an equalizer: 12 frequency columns rise bottom-up with audio from the selected source — Mac system audio or the microphone (voice, claps, ambient sounds); green→red gradient. Audio is not recorded or saved — the app only measures band loudness. While the equalizer is on, the other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting, live key tracking) are off so the equalizer runs smoothly. System audio requires the “Screen & System Audio Recording” permission; the microphone requires “Microphone”."))
+                    Text(L10n.t("Клавиатура становится эквалайзером: 12 столбцов-полос растут снизу вверх под звук из выбранного источника — системный звук Mac или микрофон (голос, хлопки, окружающие звуки); цвет — градиент от зелёного к красному или один выбранный цвет. Звук не записывается и не сохраняется — приложение только измеряет громкость полос. Пока эквалайзер включён, остальные эффекты и дополнительные функции (яркость нобом, индикатор громкости и яркости, аналоговая подсветка, живое нажатие) отключены, чтобы не мешать плавной работе эквалайзера. Для системного звука нужно разрешение «Запись экрана и системное аудио», для микрофона — «Микрофон».", "The keyboard becomes an equalizer: 12 frequency columns rise bottom-up with audio from the selected source — Mac system audio or the microphone (voice, claps, ambient sounds); colour is a green→red gradient or one chosen colour. Audio is not recorded or saved — the app only measures band loudness. While the equalizer is on, the other effects and add-ons (knob brightness, volume & brightness indicator, analog press lighting, live key tracking) are off so the equalizer runs smoothly. System audio requires the “Screen & System Audio Recording” permission; the microphone requires “Microphone”."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -633,6 +633,74 @@ struct LightingView: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(L10n.t("Цветовая тема", "Colour theme"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                DeerGlassTabs(
+                    selection: Binding(
+                        get: { model.equalizerColorTheme },
+                        set: { model.setEqualizerColorTheme($0) }
+                    ),
+                    options: [
+                        DeerGlassTabOption(
+                            value: EqualizerColorTheme.gradient,
+                            title: L10n.t("Цветной", "Coloured"),
+                            systemImage: "rainbow"
+                        ),
+                        DeerGlassTabOption(
+                            value: EqualizerColorTheme.solid,
+                            title: L10n.t("Один цвет", "Single colour"),
+                            systemImage: "circle.fill"
+                        ),
+                    ],
+                    accessibilityLabel: L10n.t("Цветовая тема эквалайзера", "Equalizer colour theme")
+                )
+                .controlSize(.small)
+                .frame(maxWidth: 320, alignment: .leading)
+                .disabled(model.isFlashing)
+
+                if model.equalizerColorTheme == .solid {
+                    HStack(spacing: 9) {
+                        ForEach(0..<Self.customPaletteHex.count, id: \.self) { index in
+                            let hex = Self.customPaletteHex[index]
+                            let selected = model.equalizerSolidColorHex == hex
+                            Button {
+                                model.setEqualizerSolidColorHex(hex)
+                            } label: {
+                                Circle()
+                                    .fill(color(fromHex: hex))
+                                    .frame(width: 22, height: 22)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.primary, lineWidth: selected ? 2 : 0)
+                                            .padding(-3)
+                                    )
+                                    .overlay(
+                                        Circle().stroke(Color.primary.opacity(0.18), lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .help(colorName(index))
+                            .accessibilityLabel(Text(colorName(index)))
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .disabled(model.isFlashing)
+                        }
+                        ColorPicker("", selection: equalizerSolidColorBinding, supportsOpacity: false)
+                            .labelsHidden()
+                            .frame(width: 32)
+                            .disabled(model.isFlashing)
+                            .help(L10n.t("Выбрать произвольный цвет эквалайзера", "Pick a custom equalizer colour"))
+                            .accessibilityLabel(L10n.t("Свой цвет", "Custom colour"))
+                        Text(L10n.t("Свой цвет", "Custom colour"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 3)
                 }
             }
 
@@ -798,6 +866,29 @@ struct LightingView: View {
         let g = Int((min(max(rgb.greenComponent, 0), 1) * 255).rounded())
         let b = Int((min(max(rgb.blueComponent, 0), 1) * 255).rounded())
         return String(format: "%02X%02X%02X", r, g, b)
+    }
+
+    private var equalizerSolidColorBinding: Binding<Color> {
+        Binding(
+            get: { color(fromHex: EqualizerLayout.normalizedSolidColorHex(model.equalizerSolidColorHex)) },
+            set: { newValue in
+                if let hex = hexString(from: newValue) {
+                    model.setEqualizerSolidColorHex(hex)
+                }
+            }
+        )
+    }
+
+    private func color(fromHex hex: String) -> Color {
+        let normalized = EqualizerLayout.normalizedSolidColorHex(hex)
+        guard let value = UInt32(normalized, radix: 16) else {
+            return Color(red: 0, green: 1, blue: 0)
+        }
+        return Color(
+            red: Double((value >> 16) & 0xFF) / 255.0,
+            green: Double((value >> 8) & 0xFF) / 255.0,
+            blue: Double(value & 0xFF) / 255.0
+        )
     }
 
     private func colorName(_ index: Int) -> String {

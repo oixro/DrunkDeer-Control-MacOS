@@ -26,6 +26,8 @@ import Testing
         #expect(state.equalizerEnabled == false)
         #expect(state.equalizerSource == .systemAudio)
         #expect(state.equalizerMicrophoneUID == nil)
+        #expect(state.equalizerColorTheme == .gradient)
+        #expect(state.equalizerSolidColorHex == "00FF00")
         #expect(state.scanThresholdPercent == 10)
         #expect(state.autoCheckFirmware == true)
         #expect(state.showDockIcon == true)
@@ -53,6 +55,8 @@ import Testing
             state.fnKnobBrightnessEnabled = false
             state.equalizerSource = .microphone
             state.equalizerMicrophoneUID = "BuiltInMicrophoneDevice"
+            state.equalizerColorTheme = .solid
+            state.equalizerSolidColorHex = "FF8800"
             state.scanThresholdPercent = 17
             state.autoCheckFirmware = false
             state.showDockIcon = false
@@ -208,7 +212,7 @@ import Testing
             var object = try #require(
                 JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
             )
-            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme", "lightingOSDEnabled", "analogPressLightingEnabled", "equalizerEnabled", "equalizerSource", "equalizerMicrophoneUID"] {
+            for key in ["rdtGroups", "lwGroups", "lwReplace", "customLightingColors", "profiles", "activeProfileID", "language", "theme", "lightingOSDEnabled", "analogPressLightingEnabled", "equalizerEnabled", "equalizerSource", "equalizerMicrophoneUID", "equalizerColorTheme", "equalizerSolidColorHex"] {
                 object.removeValue(forKey: key)
             }
             try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -231,6 +235,44 @@ import Testing
             #expect(result.state.equalizerEnabled == false)
             #expect(result.state.equalizerSource == .systemAudio)
             #expect(result.state.equalizerMicrophoneUID == nil)
+            #expect(result.state.equalizerColorTheme == .gradient)
+            #expect(result.state.equalizerSolidColorHex == "00FF00")
+        }
+    }
+
+    @Test func unknownEqualizerColorThemeAndHexFallBack() throws {
+        try withTempDirectory { dir in
+            let store = StateStore(directory: dir)
+            var object = try #require(
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
+            )
+            object["equalizerColorTheme"] = "rainbow"
+            object["equalizerSolidColorHex"] = "not-hex"
+            try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: object).write(to: store.fileURL)
+
+            let result = store.loadResult()
+            #expect(result.recoveredFromCorruption == false)
+            #expect(result.state.equalizerColorTheme == .gradient)
+            #expect(result.state.equalizerSolidColorHex == "00FF00")
+        }
+    }
+
+    @Test func nonStringEqualizerSolidColorHexFallsBackWithoutCorruption() throws {
+        try withTempDirectory { dir in
+            let store = StateStore(directory: dir)
+            var object = try #require(
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedState.default())) as? [String: Any]
+            )
+            object["equalizerSolidColorHex"] = 123
+            object["scanThresholdPercent"] = 23
+            try FileManager.default.createDirectory(at: store.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: object).write(to: store.fileURL)
+
+            let result = store.loadResult()
+            #expect(result.recoveredFromCorruption == false)
+            #expect(result.state.equalizerSolidColorHex == "00FF00")
+            #expect(result.state.scanThresholdPercent == 23)
         }
     }
 
@@ -295,6 +337,21 @@ import Testing
         #expect(normalized.profiles[0].customLightingColors == [64: "AABBCC"])
         #expect(normalized.profiles[1].id != normalized.profiles[0].id)
         #expect(normalized.activeProfileID == normalized.profiles[0].id)
+    }
+
+    @Test func normalizedSanitizesEqualizerColorSettings() {
+        var state = PersistedState.default()
+        state.equalizerColorTheme = .solid
+        state.equalizerSolidColorHex = "#ff8800"
+        let normalized = state.normalized()
+        #expect(normalized.equalizerColorTheme == .solid)
+        #expect(normalized.equalizerSolidColorHex == "FF8800")
+
+        state.equalizerSolidColorHex = "bad"
+        #expect(state.normalized().equalizerSolidColorHex == "00FF00")
+
+        state.equalizerSolidColorHex = "  #00ff00 "
+        #expect(state.normalized().equalizerSolidColorHex == "00FF00")
     }
 
     @Test func migratesLegacyStateDirectoryOnFirstLaunch() throws {
