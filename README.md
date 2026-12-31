@@ -425,6 +425,15 @@ press keys during the measurement.
 Debug launch arguments (used for screenshots; do not affect normal operation):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
 
+### Verification log (2026-12-31)
+
+- **Focus ring removed from glass tabs (v1.1.3):** the first `DeerGlassTabs` button received a
+  blue system focus ring when the window opened; the tab buttons now use `.focusEffectDisabled()`,
+  keeping the amber lens, hover/press feedback and `.disabled` behavior intact. Verified:
+  `swift test` — **102 tests in 16 suites**; `scripts/build-app.sh` and
+  `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` pass; sidebar screenshot in the
+  dark theme shows no blue outline around the tabs.
+
 ### Verification log (2026-12-28)
 
 - **Liquid Glass UI redesign (v1.1.2):** the interface follows the rules of
@@ -527,7 +536,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.1.2** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.1.3** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -548,7 +557,8 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   selectable-microphone sources, low-latency Audio Queue capture and a microphone device picker —
   1.1.1; Liquid Glass UI redesign (plain panels, glass only on controls, 32/40/48 control heights,
   glass button groups, travelling tab lens, glass menu button, spring animations, plain
-  PillLabel) — 1.1.2).
+  PillLabel) — 1.1.2; system blue focus ring removed from the glass tabs (`focusEffectDisabled`)
+  — 1.1.3).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

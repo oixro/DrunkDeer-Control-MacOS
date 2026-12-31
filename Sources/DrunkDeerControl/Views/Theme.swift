@@ -465,6 +465,9 @@ struct DeerGlassTabs<Value: Hashable>: View {
                 }
         }
         .buttonStyle(.plain)
+        // Suppress the system focus ring: the first tab would otherwise get a blue rectangle
+        // when the window opens, which clashes with the plain track and the amber lens.
+        .focusEffectDisabled()
         .deerDisabled(option.disabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -568,7 +568,10 @@ codesign --verify --deep --strict "dist/DrunkDeer Control.app"
   тосты/диалоги (`ReapplyBanner`, `FlashOverlayView`).
 - Во всех пружинных анимациях и масштабировании учитывается `accessibilityReduceMotion`; у
   иконочных и цветовых кнопок есть `help`/`accessibilityLabel`, у выбранных — `.isSelected`.
-- Версия **1.1.2** (`CFBundleVersion 29`). Проверка: `swift test` — **102 теста в 16 сьютах**;
+- Кнопки вкладок в `DeerGlassTabs.tab(_:)` имеют `.focusEffectDisabled()`: синий системный
+  focus ring у невыбранной вкладки (первая кнопка получает фокус при открытии окна) убран;
+  янтарная линза, hover/press и `.disabled` не изменились.
+- Версия **1.1.3** (`CFBundleVersion 30`). Проверка: `swift test` — **102 теста в 16 сьютах**;
   `scripts/build-app.sh` и `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` —
   успешно; скриншоты всех вкладок и popover в тёмной и светлой темах (визуальная проверка); обход
   детекта клавиатуры использовался только временно для съёмок и откачен. План —
