@@ -263,7 +263,13 @@ for effects that support colour. Below them is a dedicated **“Audio equalizer�
 on from the menu bar makes the keyboard a 12-band equalizer driven by the selected source (system
 audio or microphone; add-ons and other effects pause while it is on); turning it off restores the
 previous effect. The source and microphone device are chosen in the Lighting tab; the row subtitle
-reflects the active source, and the row shows the error hint if access is missing. Changes apply
+reflects the active source, and the row shows the error hint if access is missing. While the
+equalizer is on, the popover also shows its colour theme — **Coloured** / **Single colour** tabs
+and, for a single colour, the 7 palette swatches plus a ColorPicker; while it is off this block is
+hidden so the popover stays compact. With the equalizer on, the quick lighting controls (and the
+colour theme) are placed above the “Currently on the keyboard” panel so they are visible without
+scrolling; the middle block shows a scroll indicator when content overflows, and the ColorPicker
+panel (Color panel) no longer closes the popover while you pick a colour. Changes apply
 immediately and are saved. “Open
 app” closes the popover and shows the window. Right-clicking the icon offers “Open app” / “Quit”.
 
@@ -430,6 +436,40 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 
 ### Verification log (2026-12-31)
 
+- **Equalizer colour theme in the menu bar popover (v1.1.5):** the Audio equalizer row in the
+  popover now shows the same colour theme controls while the equalizer is on — **Coloured** /
+  **Single colour** glass tabs (mini) and, for a single colour, 7 palette swatches built from the
+  same `LightingPalette.hexColors` shared with the keyboard/preview plus a ColorPicker; the block
+  is hidden when the equalizer is off. With the equalizer on, the popover puts the quick lighting
+  controls (and colour theme) above the “Currently on the keyboard” panel so they are visible
+  without scrolling; with it off the order is unchanged. The popover size stays 320×424, the
+  middle block is a `ScrollView` with a visible indicator (`showsIndicators: true` /
+  `.scrollIndicators(.visible)`), and swatches get a thin `primary` outline so the white swatch is
+  visible on light panels. `AppDelegate`: `popoverShouldClose(_:)` returns `false` only when the
+  click (`NSEvent.mouseLocation`) is inside a visible `NSColorPanel`; clicks elsewhere and
+  programmatic close still dismiss the popover. `hidePopover()` and the close branch of
+  `togglePopover()` use `popover.close()`. An observer of `NSWindow.didBecomeKeyNotification` for
+  `NSColorPanel.shared` sets `popoverOwnsColorPanel` only while the popover is shown, and
+  `popoverDidClose` hides the panel (`orderOut`) and clears the flag only in that case, so a
+  Color panel opened from the main window is not touched.
+  Verified: `swift test` — **108 tests in 16 suites**; `scripts/build-app.sh` and
+  `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` pass; dark-theme popover
+  screenshots without scrolling — ru “Single colour” (`FF8800`) and en “Coloured” (tabs, swatches
+  and ColorPicker visible immediately, “Currently on the keyboard” below and reachable by scroll),
+  en equalizer-off view unchanged. ColorPicker checks: before the first AppDelegate fix a click in
+  the Color panel closed the popover but the colour still applied; the main scenario was checked
+  interactively on the earlier AppDelegate revision — the “Colors” panel opens, the popover stays
+  open, clicking the wheel changes `equalizerSolidColorHex` (`FF8800 → 00F351`), swatch/colour
+  update, and the state is saved; re-opening the popover after that was not confirmed (the AX
+  click did not open it). The close edge cases of the final AppDelegate (click outside while the
+  panel is visible, forced close from “Open app”/status item, panel opened from the main window,
+  panel ownership via `didBecomeKeyNotification`) are verified by build and code review only, not
+  interactively. The light popover was not
+  captured: `--light` only sets the window appearance and the popover stays dark while the system
+  is in dark mode even with `state.json` `theme: "light"` (`NSApp.appearance = .aqua`), so the
+  light popover remains unverified. The keyboard-detection bypass was used only temporarily for
+  the checks and reverted; `state.json` restored.
+
 - **Equalizer colour theme (v1.1.4):** the Audio equalizer card now offers a colour theme switcher
   — **Coloured** (the previous green→red vertical gradient, default) or **Single colour** (all lit
   keys in one chosen colour: 7 palette swatches plus a ColorPicker; the fractional top key is
@@ -550,7 +590,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.1.4** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.1.5** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -573,7 +613,8 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   glass button groups, travelling tab lens, glass menu button, spring animations, plain
   PillLabel) — 1.1.2; system blue focus ring removed from the glass tabs (`focusEffectDisabled`)
   — 1.1.3; equalizer colour theme — Coloured gradient or a single colour (7 palette swatches +
-  ColorPicker) saved in `state.json` and shared by the preview and the keyboard — 1.1.4).
+  ColorPicker) saved in `state.json` and shared by the preview and the keyboard — 1.1.4;
+  equalizer colour theme controls in the menu bar popover while the equalizer is on — 1.1.5).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

@@ -13,7 +13,7 @@ struct StatusPopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             Divider()
-            ScrollView(.vertical, showsIndicators: false) {
+            ScrollView(.vertical, showsIndicators: true) {
                 Group {
                     if model.isFlashing {
                         flashing
@@ -25,6 +25,7 @@ struct StatusPopoverView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+            .scrollIndicators(.visible)
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Button(L10n.t("Открыть приложение", "Open app"), action: onOpenWindow)
@@ -97,20 +98,29 @@ struct StatusPopoverView: View {
     @ViewBuilder
     private var dashboard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.t("Сейчас на клавиатуре", "Currently on the keyboard"))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                DashboardRow(label: "Rapid Trigger", value: model.rtEnabled ? L10n.t("Включён", "Enabled") : L10n.t("Выключен", "Disabled"), valueColor: model.rtEnabled ? .deerAccent : .secondary)
-                DashboardRow(label: L10n.t("Точка срабатывания", "Actuation point"), value: triggerSummary)
-                DashboardRow(label: L10n.t("Чувствительность", "Sensitivity"), value: sensitivitySummary, valueColor: model.rtEnabled ? .primary : .secondary)
-                DashboardRow(label: L10n.t("Раскладка", "Keymap"), value: remapSummary)
-                DashboardRow(label: L10n.t("Прошивка", "Firmware"), value: firmwareSummary)
+            if model.equalizerEnabled {
+                // Keep the equalizer colour controls above the fold while it is on.
+                lightingControls
+                statusPanel
+            } else {
+                statusPanel
+                lightingControls
             }
-            .deerPanel(padding: 10, cornerRadius: 16)
-
-            lightingControls
         }
+    }
+
+    private var statusPanel: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.t("Сейчас на клавиатуре", "Currently on the keyboard"))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            DashboardRow(label: "Rapid Trigger", value: model.rtEnabled ? L10n.t("Включён", "Enabled") : L10n.t("Выключен", "Disabled"), valueColor: model.rtEnabled ? .deerAccent : .secondary)
+            DashboardRow(label: L10n.t("Точка срабатывания", "Actuation point"), value: triggerSummary)
+            DashboardRow(label: L10n.t("Чувствительность", "Sensitivity"), value: sensitivitySummary, valueColor: model.rtEnabled ? .primary : .secondary)
+            DashboardRow(label: L10n.t("Раскладка", "Keymap"), value: remapSummary)
+            DashboardRow(label: L10n.t("Прошивка", "Firmware"), value: firmwareSummary)
+        }
+        .deerPanel(padding: 10, cornerRadius: 16)
     }
 
     private var lightingControls: some View {
@@ -279,7 +289,103 @@ struct StatusPopoverView: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if model.equalizerEnabled {
+                equalizerColorControls
+            }
         }
+    }
+
+    /// Colour theme and solid colour of the equalizer, shown only while it is on (otherwise the
+    /// popover stays compact and the effect/colour block above is already visible).
+    private var equalizerColorControls: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(L10n.t("Цветовая тема", "Colour theme"))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            DeerGlassTabs(
+                selection: Binding(
+                    get: { model.equalizerColorTheme },
+                    set: { model.setEqualizerColorTheme($0) }
+                ),
+                options: [
+                    DeerGlassTabOption(
+                        value: EqualizerColorTheme.gradient,
+                        title: L10n.t("Цветной", "Coloured"),
+                        systemImage: "rainbow"
+                    ),
+                    DeerGlassTabOption(
+                        value: EqualizerColorTheme.solid,
+                        title: L10n.t("Один цвет", "Single colour"),
+                        systemImage: "circle.fill"
+                    ),
+                ],
+                accessibilityLabel: L10n.t("Цветовая тема эквалайзера", "Equalizer colour theme")
+            )
+            .controlSize(.mini)
+            .disabled(model.isFlashing)
+
+            if model.equalizerColorTheme == .solid {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 7) {
+                        ForEach(0..<LightingPalette.hexColors.count, id: \.self) { index in
+                            let hex = LightingPalette.hexColors[index]
+                            let selected = model.equalizerSolidColorHex == hex
+                            Button {
+                                model.setEqualizerSolidColorHex(hex)
+                            } label: {
+                                Circle()
+                                    .fill(colorFromHex(hex))
+                                    .frame(width: 16, height: 16)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.primary, lineWidth: selected ? 2 : 0)
+                                            .padding(-3)
+                                    )
+                                    .overlay(
+                                        Circle().stroke(Color.primary.opacity(0.18), lineWidth: 1)
+                                    )
+                                    .shadow(color: selected ? Color.black.opacity(0.25) : .clear, radius: 3, y: 1)
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(LightingPalette.name(index))
+                            .accessibilityLabel(LightingPalette.name(index))
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .disabled(model.isFlashing)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    HStack(spacing: 8) {
+                        Text(L10n.t("Свой цвет", "Custom colour"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 4)
+                        ColorPicker("", selection: equalizerSolidColorBinding, supportsOpacity: false)
+                            .labelsHidden()
+                            .frame(width: 32)
+                            .disabled(model.isFlashing)
+                            .help(L10n.t("Выбрать произвольный цвет эквалайзера", "Pick a custom equalizer colour"))
+                            .accessibilityLabel(L10n.t("Свой цвет", "Custom colour"))
+                    }
+                }
+                .padding(.top, 1)
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private var equalizerSolidColorBinding: Binding<Color> {
+        Binding(
+            get: { colorFromHex(model.equalizerSolidColorHex) },
+            set: { newValue in
+                if let hex = hexString(from: newValue) {
+                    model.setEqualizerSolidColorHex(hex)
+                }
+            }
+        )
     }
 
     private var equalizerSubtitle: String {

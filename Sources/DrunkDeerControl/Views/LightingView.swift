@@ -23,7 +23,6 @@ struct LightingView: View {
     }
 
     private var palette: [Color] { LightingPalette.colors }
-    private static let customPaletteHex = ["FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF", "FFFFFF"]
 
     private var currentEffect: LightingEffect? {
         LightingCatalog.effect(code: model.lighting.effect)
@@ -445,7 +444,7 @@ struct LightingView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 6), count: 4), spacing: 6) {
                         ForEach(0..<7, id: \.self) { index in
                             Button {
-                                applyCustomColor(Self.customPaletteHex[index])
+                                applyCustomColor(LightingPalette.hexColors[index])
                             } label: {
                                 Circle()
                                     .fill(palette[index])
@@ -666,14 +665,14 @@ struct LightingView: View {
 
                 if model.equalizerColorTheme == .solid {
                     HStack(spacing: 9) {
-                        ForEach(0..<Self.customPaletteHex.count, id: \.self) { index in
-                            let hex = Self.customPaletteHex[index]
+                        ForEach(0..<LightingPalette.hexColors.count, id: \.self) { index in
+                            let hex = LightingPalette.hexColors[index]
                             let selected = model.equalizerSolidColorHex == hex
                             Button {
                                 model.setEqualizerSolidColorHex(hex)
                             } label: {
                                 Circle()
-                                    .fill(color(fromHex: hex))
+                                    .fill(colorFromHex(hex))
                                     .frame(width: 22, height: 22)
                                     .overlay(
                                         Circle()
@@ -860,34 +859,14 @@ struct LightingView: View {
         model.setCustomLightingColor(hex: hex, for: customSelection)
     }
 
-    private func hexString(from color: Color) -> String? {
-        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
-        let r = Int((min(max(rgb.redComponent, 0), 1) * 255).rounded())
-        let g = Int((min(max(rgb.greenComponent, 0), 1) * 255).rounded())
-        let b = Int((min(max(rgb.blueComponent, 0), 1) * 255).rounded())
-        return String(format: "%02X%02X%02X", r, g, b)
-    }
-
     private var equalizerSolidColorBinding: Binding<Color> {
         Binding(
-            get: { color(fromHex: EqualizerLayout.normalizedSolidColorHex(model.equalizerSolidColorHex)) },
+            get: { colorFromHex(model.equalizerSolidColorHex) },
             set: { newValue in
                 if let hex = hexString(from: newValue) {
                     model.setEqualizerSolidColorHex(hex)
                 }
             }
-        )
-    }
-
-    private func color(fromHex hex: String) -> Color {
-        let normalized = EqualizerLayout.normalizedSolidColorHex(hex)
-        guard let value = UInt32(normalized, radix: 16) else {
-            return Color(red: 0, green: 1, blue: 0)
-        }
-        return Color(
-            red: Double((value >> 16) & 0xFF) / 255.0,
-            green: Double((value >> 8) & 0xFF) / 255.0,
-            blue: Double(value & 0xFF) / 255.0
         )
     }
 

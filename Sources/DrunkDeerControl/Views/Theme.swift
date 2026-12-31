@@ -1,4 +1,6 @@
+import AppKit
 import Combine
+import DrunkDeerKit
 import SwiftUI
 
 /// Lightweight hover flag used by glass controls (kept as an ObservableObject so the hover
@@ -12,9 +14,37 @@ extension Color {
     static let deerAccent = Color(red: 0.949, green: 0.639, blue: 0.227)
 }
 
+/// SwiftUI colour for an RRGGBB hex string. The hex is normalised with
+/// `EqualizerLayout.normalizedSolidColorHex` (`#`/whitespace stripped, uppercased, invalid or
+/// missing → `00FF00`), so swatches, the ColorPicker and the keyboard all agree.
+func colorFromHex(_ hex: String) -> Color {
+    let normalized = EqualizerLayout.normalizedSolidColorHex(hex)
+    guard let value = UInt32(normalized, radix: 16) else {
+        return Color(red: 0, green: 1, blue: 0)
+    }
+    return Color(
+        red: Double((value >> 16) & 0xFF) / 255.0,
+        green: Double((value >> 8) & 0xFF) / 255.0,
+        blue: Double(value & 0xFF) / 255.0
+    )
+}
+
+/// RRGGBB hex string for a SwiftUI colour converted to sRGB (nil when conversion fails).
+func hexString(from color: Color) -> String? {
+    guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+    let r = Int((min(max(rgb.redComponent, 0), 1) * 255).rounded())
+    let g = Int((min(max(rgb.greenComponent, 0), 1) * 255).rounded())
+    let b = Int((min(max(rgb.blueComponent, 0), 1) * 255).rounded())
+    return String(format: "%02X%02X%02X", r, g, b)
+}
+
 /// The seven palette colours of the A75 lighting settings, shared by the Lighting tab and the
 /// status-bar popover quick controls.
 enum LightingPalette {
+    /// RRGGBB hex values of the seven palette colours, shared by custom lighting and the
+    /// equalizer colour controls (both in the Lighting tab and in the menu bar popover).
+    static let hexColors = ["FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF", "FFFFFF"]
+
     static let colors: [Color] = [
         Color(red: 1.0, green: 0.0, blue: 0.0),
         Color(red: 0.0, green: 0.85, blue: 0.0),

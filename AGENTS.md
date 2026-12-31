@@ -601,8 +601,9 @@ codesign --verify --deep --strict "dist/DrunkDeer Control.app"
 - UI: в `LightingView.equalizerCard` после выбора источника — подпись «Цветовая тема» /
   “Colour theme”, `DeerGlassTabs` «Цветной» / “Coloured” (`rainbow`) и «Один цвет» /
   “Single colour” (`circle.fill`), при `.solid` — 7 палитровых точек (`customPaletteHex`, свотчи
-  рисуются из того же hex через `color(fromHex:)`, что уходит на клавиатуру/превью, кольцо
-  выбора, `.isSelected`) и `ColorPicker` с биндингом `equalizerSolidColorBinding` (hex ↔ `Color`);
+  рисуются из того же hex через общий хелпер `colorFromHex(_:)` из `Theme.swift`, что уходит на
+  клавиатуру/превью, кольцо выбора, `.isSelected`) и `ColorPicker` с биндингом
+  `equalizerSolidColorBinding` (hex ↔ `Color`);
   всё блокируется при `model.isFlashing`.
   Описание карточки обновлено: цвет — градиент от зелёного к красному или один выбранный цвет.
   Локализация ru/en. `EqualizerPreviewView` — обновлён только doc-комментарий (цвета следуют
@@ -615,3 +616,57 @@ codesign --verify --deep --strict "dist/DrunkDeer Control.app"
   `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` — успешно; скриншоты вкладки
   «Подсветка» с темой «Один цвет» (тёмная/светлая, ru/en) — контролы помещаются, превью
   меняет цвет; временный обход детекта клавиатуры откачен, `state.json` восстановлен.
+
+## Цветовая тема эквалайзера в popover (v1.1.5)
+
+- В `StatusPopoverView.equalizerRow` при `model.equalizerEnabled` показывается блок выбора цветовой
+  темы эквалайзера: подпись «Цветовая тема» / “Colour theme”, `DeerGlassTabs` с
+  `.controlSize(.mini)` — «Цветной» / “Coloured” (`rainbow`) и «Один цвет» / “Single colour”
+  (`circle.fill`), биндинги к `model.setEqualizerColorTheme`; при `.solid` — 7 свотчей палитры
+  `LightingPalette.hexColors` (`FF0000/00FF00/0000FF/FFFF00/FF00FF/00FFFF/FFFFFF`; цвет строится
+  из того же hex через `colorFromHex(_:)`, у выбранного — кольцо и `.isSelected`, help/
+  `accessibilityLabel` — `LightingPalette.name`), ниже подпись «Свой цвет» / “Custom colour” и
+  `ColorPicker` с биндингом hex↔`Color` через `model.setEqualizerSolidColorHex` /
+  `hexString(from:)`; все контролы `.disabled(model.isFlashing)`. При выключенном эквалайзере блок
+  скрыт, чтобы popover оставался компактным.
+- Порядок блоков в `dashboard`: при включённом эквалайзере сначала `lightingControls` (выбор темы
+  и цвета виден сразу, без прокрутки), под ней `statusPanel` («Сейчас на клавиатуре»); при
+  выключенном эквалайзере порядок прежний — `statusPanel`, затем `lightingControls`.
+- Средний блок — `ScrollView(.vertical, showsIndicators: true)` + `.scrollIndicators(.visible)`,
+  чтобы полоса прокрутки была видна, когда контент не помещается.
+- Новый общий список `LightingPalette.hexColors` добавлен в `Theme.swift`; его используют
+  `LightingView` (вместо `LightingView.customPaletteHex`) и новый блок popover. Туда же вынесены
+  общие хелперы `colorFromHex(_:)` (новый) и `hexString(from:)` (бывший приватный метод
+  `LightingView`); локального `equalizerPaletteHex` в HEAD не было.
+- У свотчей в popover добавлен тонкий контур `Color.primary.opacity(0.18)`, чтобы белый свотч был
+  виден на светлой панели.
+- `AppDelegate`: `popoverShouldClose(_:)` запрещает закрытие только при клике мышью внутри видимой
+  `NSColorPanel` (`panel.frame.contains(NSEvent.mouseLocation)`, экранные координаты); клики вне
+  панели и программное закрытие работают. `hidePopover()` и закрытие в `togglePopover()` вызывают
+  `popover.close()` (принудительное закрытие без консультации с делегатом). Владение панелью
+  (`popoverOwnsColorPanel`) выставляется observer'ом `NSWindow.didBecomeKeyNotification` для
+  `NSColorPanel.shared` (подписан в `setupPopover()`), только пока popover показан; только в этом
+  случае `popoverDidClose` делает `NSColorPanel.shared.orderOut(nil)` и сбрасывает флаг — панель,
+  открытая из главного окна, не затрагивается.
+- Размер popover `320×424` не менялся.
+- Локализация ru/en. Версия **1.1.5** (`CFBundleVersion 32`); `swift test` — **108 тестов в
+  16 сьютах**; `scripts/build-app.sh` и `codesign --verify --deep --strict "dist/DrunkDeer Control.app"`
+  — успешно.
+- Проверка `ColorPicker` (временный обход детекта клавиатуры откачен, `state.json` восстановлен):
+  до первого фикса `AppDelegate` клик в панели цветов закрывал popover, но цвет применялся;
+  интерактивно (на прежней ревизии `AppDelegate`) проверен основной сценарий — панель «Цвета»
+  открывается из popover, popover остаётся открыт, клик по колесу меняет
+  `equalizerSolidColorHex` (`FF8800 → 00F351`), свотч и цвет обновляются, состояние сохраняется;
+  повторное открытие popover после этого не подтверждено (AX-клик не открыл). Граничные случаи
+  закрытия итогового `AppDelegate` (клик вне панели при видимой `NSColorPanel`, принудительное
+  закрытие через «Открыть приложение»/по статус-айтему, панель, открытая из главного окна,
+  владение панелью по `didBecomeKeyNotification`) проверены только сборкой и ревью кода,
+  интерактивно — нет.
+- Визуальная проверка (тёмная тема, без прокрутки): ru «Один цвет» (`FF8800`) —
+  `/private/tmp/eqtheme_popover_ru_solid_dark_noscroll.png` + кроп
+  `eqtheme_popover_crop_ru_solid_dark_noscroll.png`; en «Цветной» —
+  `eqtheme_popover_en_gradient_dark_noscroll.png` + кроп; вкладки/свотчи/`ColorPicker` видны сразу,
+  «Сейчас на клавиатуре» ниже и доступна прокруткой; en при выключенном эквалайзере без
+  изменений. Светлый popover через launch-хуки снять не удалось: `--light` задаёт только
+  `window.appearance`, а popover при тёмной системной теме остаётся тёмным даже при
+  `state.theme = "light"` (`NSApp.appearance = .aqua`); светлая тема popover не проверена.

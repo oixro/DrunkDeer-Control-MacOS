@@ -12,6 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     private var lastPopoverClose = Date.distantPast
     private var cancellables = Set<AnyCancellable>()
     private var launchAppearanceOverride = false
+    /// True when the shared colour panel was opened from the popover (its ColorPicker) while
+    /// the popover was shown; only then does closing the popover hide the panel.
+    private var popoverOwnsColorPanel = false
+    private var colorPanelDidBecomeKeyObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
@@ -308,22 +312,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         )
         popover.contentViewController = NSHostingController(rootView: root)
         self.popover = popover
+        colorPanelDidBecomeKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification,
+            object: NSColorPanel.shared,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.popover?.isShown == true else { return }
+                self.popoverOwnsColorPanel = true
+            }
+        }
+    }
+
+    func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        let panel = NSColorPanel.shared
+        guard panel.isVisible else { return true }
+        // Keep the popover open only while the user interacts with the colour panel itself;
+        // clicks elsewhere and programmatic close still dismiss it.
+        return !panel.frame.contains(NSEvent.mouseLocation)
     }
 
     func popoverDidClose(_ notification: Notification) {
         lastPopoverClose = Date()
+        if popoverOwnsColorPanel {
+            NSColorPanel.shared.orderOut(nil)
+            popoverOwnsColorPanel = false
+        }
     }
 
     func hidePopover() {
         if popover?.isShown == true {
-            popover.performClose(nil)
+            popover.close()
         }
     }
 
     func togglePopover() {
         guard let popover else { return }
         if popover.isShown {
-            popover.performClose(nil)
+            popover.close()
             return
         }
         // A transient popover may close on mouse-down before the status item's mouse-up action
