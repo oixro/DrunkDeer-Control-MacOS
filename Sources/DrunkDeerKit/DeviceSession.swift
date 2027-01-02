@@ -48,6 +48,7 @@ public final class DeviceSession {
     private func withDevice<T>(suspendTracking: Bool = true, _ body: () async throws -> T) async throws -> T {
         await acquire()
         defer { release() }
+        try Task.checkCancellation()
         if suspendTracking { hid.suspendKeyTracking() }
         defer { if suspendTracking { hid.resumeKeyTracking() } }
         return try await body()

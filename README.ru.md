@@ -419,7 +419,7 @@ Sources/DrunkDeerKit/      протокол, IOHID, архивы/прошивк�
   StateStore.swift         атомарное хранение состояния
 Sources/DrunkDeerControl/     AppKit-оболочка (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
 Sources/ddctl/             dev CLI: info, firmware-check, live-selftest, tracking
-Tests/DrunkDeerKitTests/   100 тестов (Swift Testing): пакеты, слои, live-tracking, архивы, state, bootloader
+Tests/DrunkDeerKitTests/   111 тестов (Swift Testing): пакеты, слои, live-tracking, архивы, state, bootloader
 Resources/                 Info.plist, AppIcon.icns
 scripts/                   build-app.sh, make-icon.swift
 docs/                      дизайн-спецификация, план, скриншоты
@@ -443,6 +443,30 @@ RT off. **Запускайте только если согласны на вр�
 
 Отладочные аргументы запуска (используются для скриншотов, на обычную работу не влияют):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
+
+### Журнал проверки (2027-01-02)
+
+- **Автовосстановление подсветки после временного запрета HID (v1.1.6):** при активном
+  системном Secure Event Input ядро возвращает `IOHIDDeviceSetReport` = `kIOReturnNotPermitted`
+  (`0xe00002e2`); циклы эквалайзера и аналоговой подсветки в `catch` сбрасывали снимок кадра и
+  выходили, после чего кадры на клавиатуру больше не отправлялись, а live-tracking
+  (`0xB6 03 01`) после такой ошибки сам не перезапускался. Теперь `HIDError.notPermitted`
+  (с локализованным описанием) и `HIDError.setReportFailure(_:)` различают этот отказ;
+  `pushLighting` для не-`.transport` ошибок ставит `lightingRecoveryPending` и раз в 1 с тихо
+  повторяет baseline-push (`scheduleLightingRecovery`/`cancelLightingRecovery`) до успеха или
+  отмены (закрытие устройства, отказ разрешения, старт прошивки, успешный push), очищая свой
+  error-статус; recovery переармируется только при подключённой клавиатуре (иначе цикл выходит,
+  baseline поднимет следующее подключение), отмена (`CancellationError` в `DeviceSession.withDevice`
+  и `pushLighting`) не считается сбоем и ничего не переармирует; `.transport` по-прежнему
+  переподключается один раз до успешного push (`lightingRetryScheduled` не сбрасывается в
+  `deviceClosed()`). `HIDController.sendTrackingStart` при ошибке повторяет старт потока с
+  экспоненциальным backoff 150 мс → 1 с.
+  Проверено: `swift test` — **111 тестов в 17 сьютах** (добавлен `HIDErrorTests`);
+  `scripts/build-app.sh` и `codesign --verify --deep --strict "dist/DrunkDeer Control.app"`
+  проходят; версия бандла 1.1.6 (33). Живой сценарий с Secure Event Input интерактивно не
+  воспроизводился — проверка тестами, сборкой и ревью кода. Побочное наблюдение (в патч не
+  входит): при развёрнутом превью главный поток почти на 100 % занят перерисовкой
+  `EqualizerPreviewView`, CPU процесса 40–49 %, CoreAudio пишет `skipping cycle due to overload`.
 
 ### Журнал проверки (2026-12-31)
 
@@ -602,7 +626,7 @@ RT off. **Запускайте только если согласны на вр�
 - Каждая новая фича увеличивает **patch-версию**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) — только по прямому указанию пользователя.
 - Версия хранится в `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) и
-  показывается в сайдбаре из бандла. Текущая версия — **1.1.5** (порог сканирования — 1.0.1,
+  показывается в сайдбаре из бандла. Текущая версия — **1.1.6** (порог сканирования — 1.0.1,
   настройки приложения — 1.0.2, путь прошивки — 1.0.3, рабочая перепрошивка из приложения,
   подсказка о смене режима Mac/Windows и кнопка «Перепрошить» — 1.0.4; функции официального
   веб-драйвера: RDT/Last Win, пресеты и сброс клавиш, «Своя подсветка», профили, подсказка по
@@ -630,7 +654,9 @@ RT off. **Запускайте только если согласны на вр�
   фокуса у стеклянных вкладок (`focusEffectDisabled`) — 1.1.3; цветовая тема эквалайзера —
   «Цветной» градиент или «Один цвет» (7 палитровых точек + ColorPicker), сохраняется в
   `state.json`, общая для превью и клавиатуры — 1.1.4; цветовая тема эквалайзера в popover
-  строки меню при включённом эквалайзере — 1.1.5). Правила
+  строки меню при включённом эквалайзере — 1.1.5; автовосстановление подсветки после временного
+  запрета HID (Secure Event Input, `kIOReturnNotPermitted`) с тихим повтором baseline раз в 1 с и
+  ретраем live-tracking с backoff 150 мс → 1 с — 1.1.6). Правила
   также зафиксированы
   в
   [`AGENTS.md`](AGENTS.md).

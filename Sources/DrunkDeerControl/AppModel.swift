@@ -147,6 +147,14 @@ final class AppModel: ObservableObject {
     var autoUpdateCheckInFlight = false
     var lightingDebounceTask: Task<Void, Never>?
     var lightingRetryScheduled = false
+    var lightingRecoveryTask: Task<Void, Never>?
+    var lightingRecoveryGeneration = 0
+    /// True after a failed baseline push / host-driven frame: the keyboard's lighting is not
+    /// known to match the desired state and must be re-pushed until it succeeds.
+    var lightingRecoveryPending = false
+    /// Id of the "Не удалось применить подсветку…" status shown by `pushLighting`, so a later
+    /// quiet recovery can clear exactly that message.
+    var lightingErrorStatusID: UUID?
     var osdKind: LightingOSD.Kind?
     var osdActive = false
     var osdHideTask: Task<Void, Never>?
@@ -251,6 +259,7 @@ final class AppModel: ObservableObject {
             self.lwReplaceEnabled = false
             self.activeRtpTarget = nil
             self.connection = .permissionDenied
+            self.cancelLightingRecovery()
             self.updateLiveTracking()
         }
         hid.onKeyTrackingChunk = { [weak self] chunk in
@@ -544,6 +553,7 @@ final class AppModel: ObservableObject {
         cancelLightingOSD(restore: false)
         cancelAnalogLighting()
         cancelEqualizerLighting()
+        cancelLightingRecovery()
         // Audio capture is tied to the equalizer / preview intent, not to the keyboard connection.
         let wasPermissionDenied: Bool
         if case .permissionDenied = connection { wasPermissionDenied = true } else { wasPermissionDenied = false }

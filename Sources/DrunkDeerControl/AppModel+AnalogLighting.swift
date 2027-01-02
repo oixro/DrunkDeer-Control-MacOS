@@ -69,9 +69,15 @@ extension AppModel {
                 } else {
                     break
                 }
+            } catch is CancellationError {
+                break
             } catch {
                 // Unknown keyboard state: forget the frame so the next baseline push restores it.
                 analogShownColors = nil
+                if isReady, !isFlashing {
+                    lightingRecoveryPending = true
+                    scheduleLightingRecovery()
+                }
                 break
             }
         }

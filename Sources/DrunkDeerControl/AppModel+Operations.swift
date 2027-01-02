@@ -494,7 +494,10 @@ extension AppModel {
         }
     }
 
-    func pushLighting(announce: Bool = true) async {
+    /// How often a failed lighting baseline is retried quietly.
+    static let lightingRecoveryInterval: UInt64 = 1_000_000_000
+
+    func pushLighting(announce: Bool = true, reportsErrors: Bool = true) async {
         guard isReady, let device, device.specs.isSupported, !isFlashing else { return }
         // The keyboard is about to show the saved lighting, not an OSD frame.
         osdShownColors = nil
@@ -535,26 +538,77 @@ extension AppModel {
                 try await session.applyLighting(state, customColors: colors)
             }
             lightingRetryScheduled = false
+            if let id = lightingErrorStatusID, status?.id == id { status = nil }
+            lightingErrorStatusID = nil
+            cancelLightingRecovery()
             persist()
             if announce {
                 showStatus(L10n.t("Подсветка обновлена", "Lighting updated"), .success)
             }
+        } catch is CancellationError {
+            // Cancelled before anything was sent (e.g. a recovery push superseded by a newer
+            // baseline): leave the state to the push that succeeded.
+            return
         } catch {
             analogShownColors = nil
             equalizerShownColors = nil
-            showStatus(L10n.t("Не удалось применить подсветку: \(error.localizedDescription)", "Failed to apply lighting: \(error.localizedDescription)"), .error, autoClear: false)
-            if case HIDError.transport = error, !lightingRetryScheduled {
-                // A stale HID handle (e.g. after USB re-enumeration) fails SetReport until the
-                // device is reopened. Reconnect once and re-apply the desired lighting state.
-                lightingRetryScheduled = true
-                hid.recoverConnection()
-                Task { [weak self] in
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    guard let self, self.isReady, !self.isFlashing else { return }
-                    self.scheduleLightingPush()
+            if reportsErrors {
+                showStatus(L10n.t("Не удалось применить подсветку: \(error.localizedDescription)", "Failed to apply lighting: \(error.localizedDescription)"), .error, autoClear: false)
+                lightingErrorStatusID = status?.id
+            }
+            if case HIDError.transport = error {
+                if !lightingRetryScheduled {
+                    // A stale HID handle (e.g. after USB re-enumeration) fails SetReport until the
+                    // device is reopened. Reconnect once and re-apply the desired lighting state.
+                    lightingRetryScheduled = true
+                    hid.recoverConnection()
+                    Task { [weak self] in
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        guard let self, self.isReady, !self.isFlashing else { return }
+                        self.scheduleLightingPush()
+                    }
                 }
+            } else if isReady, !isFlashing {
+                // Transient HID refusal (e.g. kIOReturnNotPermitted while secure input is on):
+                // keep re-pushing the baseline quietly until it succeeds. If the device went
+                // away mid-push (`.disconnected`/permission denied), do not re-arm: the next
+                // attach pushes the baseline itself.
+                lightingRecoveryPending = true
+                scheduleLightingRecovery()
             }
         }
+    }
+
+    /// Retries the lighting baseline after a transient HID failure (e.g. macOS rejects
+    /// `SetReport` with `kIOReturnNotPermitted` while secure input is active). Keeps retrying
+    /// quietly once a second until a push succeeds, the device goes away (`deviceClosed` /
+    /// permission denied / firmware start cancel it) or the app quits.
+    func scheduleLightingRecovery() {
+        guard lightingRecoveryTask == nil else { return }
+        lightingRecoveryGeneration &+= 1
+        let generation = lightingRecoveryGeneration
+        lightingRecoveryTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: Self.lightingRecoveryInterval)
+                guard let self, !Task.isCancelled, self.lightingRecoveryGeneration == generation else { return }
+                guard self.lightingRecoveryPending else { break }
+                // A missing keyboard ends the recovery loop; the next attach pushes the baseline.
+                guard self.isReady else { break }
+                guard !self.isFlashing, !self.osdActive else { continue }
+                await self.pushLighting(announce: false, reportsErrors: false)
+            }
+            if let self, self.lightingRecoveryGeneration == generation {
+                self.lightingRecoveryTask = nil
+                self.lightingRecoveryPending = false
+            }
+        }
+    }
+
+    func cancelLightingRecovery() {
+        lightingRecoveryPending = false
+        lightingRecoveryGeneration &+= 1
+        lightingRecoveryTask?.cancel()
+        lightingRecoveryTask = nil
     }
 
     func livePercent(for slot: Int) -> Double {

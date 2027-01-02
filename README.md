@@ -409,7 +409,7 @@ Sources/DrunkDeerKit/      protocol, IOHID, archives/firmware, DeviceSession; no
   StateStore.swift         atomic state storage + legacy folder migration
 Sources/DrunkDeerControl/  AppKit shell (NSWindow, NSStatusItem, NSPopover) + SwiftUI Liquid Glass
 Sources/ddctl/             dev CLI: info, firmware-check, live-selftest, tracking
-Tests/DrunkDeerKitTests/   100 tests (Swift Testing): packets, layers, live-tracking, archives, state, bootloader
+Tests/DrunkDeerKitTests/   111 tests (Swift Testing): packets, layers, live-tracking, archives, state, bootloader
 Resources/                 Info.plist, AppIcon.icns
 scripts/                   build-app.sh, package-release.sh, make-icon.swift
 docs/                      design spec, plan, screenshots
@@ -433,6 +433,29 @@ press keys during the measurement.
 
 Debug launch arguments (used for screenshots; do not affect normal operation):
 `--tab trigger|lighting|remap|firmware|settings`, `--popover`, `--light`, `--dark`.
+
+### Verification log (2027-01-02)
+
+- **Lighting auto-recovery after a transient HID denial (v1.1.6):** while Secure Event Input is
+  active the kernel rejects `IOHIDDeviceSetReport` with `kIOReturnNotPermitted` (`0xe00002e2`).
+  The equalizer and analog-lighting loops reset the shown frame in `catch` and exited, so no
+  frames were sent to the keyboard any more, and live tracking (`0xB6 03 01`) did not restart
+  after such a failure either. `HIDError.notPermitted` (with a localised description) and
+  `HIDError.setReportFailure(_:)` now distinguish that refusal; for non-`.transport` errors
+  `pushLighting` sets `lightingRecoveryPending` and quietly re-pushes the baseline once a second
+  (`scheduleLightingRecovery`/`cancelLightingRecovery`) until it succeeds or is cancelled (device
+  closed, permission denied, firmware start, successful push), clearing its own error status;
+  recovery is re-armed only while the keyboard is ready (otherwise the loop exits and the next
+  attach pushes the baseline), and cancellation (`CancellationError` in `DeviceSession.withDevice`
+  and `pushLighting`) is not treated as a failure; `.transport` still reconnects once until a push
+  succeeds (`lightingRetryScheduled` is not reset in `deviceClosed()`). `HIDController.sendTrackingStart`
+  retries the stream start with exponential backoff 150 ms → 1 s on failure. Verified: `swift test` — **111 tests in 17
+  suites** (added `HIDErrorTests`); `scripts/build-app.sh` and
+  `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` pass; bundle version 1.1.6
+  (33). The live Secure Event Input scenario was not reproduced interactively — verified by tests,
+  build and code review. Side observation (not part of this patch): with the preview expanded the
+  main thread is almost 100 % busy repainting `EqualizerPreviewView`, process CPU 40–49 %,
+  CoreAudio logs `skipping cycle due to overload`.
 
 ### Verification log (2026-12-31)
 
@@ -590,7 +613,7 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
 - Every new feature bumps the **patch version**: `1.0.0 → 1.0.1 → 1.0.2 → …`.
 - Minor/major (`1.1`, `2.0`) only on the user’s explicit request.
 - The version lives in `Resources/Info.plist` (`CFBundleShortVersionString`, `CFBundleVersion`) and
-  is shown in the sidebar from the bundle. Current version — **1.1.5** (scan threshold — 1.0.1,
+  is shown in the sidebar from the bundle. Current version — **1.1.6** (scan threshold — 1.0.1,
   app settings — 1.0.2, firmware path — 1.0.3, working in-app reflash, Mac/Windows mode hint and
   “Reflash” button — 1.0.4; official web-driver features: RDT/Last Win, key presets and reset,
   “Custom lighting”, profiles, mode badge click hint and help — 1.0.5; Русский/English language
@@ -614,7 +637,10 @@ Debug launch arguments (used for screenshots; do not affect normal operation):
   PillLabel) — 1.1.2; system blue focus ring removed from the glass tabs (`focusEffectDisabled`)
   — 1.1.3; equalizer colour theme — Coloured gradient or a single colour (7 palette swatches +
   ColorPicker) saved in `state.json` and shared by the preview and the keyboard — 1.1.4;
-  equalizer colour theme controls in the menu bar popover while the equalizer is on — 1.1.5).
+  equalizer colour theme controls in the menu bar popover while the equalizer is on — 1.1.5;
+  lighting auto-recovery after a transient HID denial (Secure Event Input,
+  `kIOReturnNotPermitted`) with a quiet once-a-second baseline retry and a 150 ms → 1 s
+  backoff live-tracking retry — 1.1.6).
   The rules are also recorded in [`AGENTS.md`](AGENTS.md).
 
 ## UI and sources

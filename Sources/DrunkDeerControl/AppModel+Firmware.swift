@@ -63,6 +63,7 @@ extension AppModel {
         cancelLightingOSD(restore: false)
         cancelAnalogLighting()
         cancelEqualizerLighting()
+        cancelLightingRecovery()
         updateLiveTracking()
         Task { @MainActor [weak self] in
             await self?.runFirmwareFlash(evaluation: evaluation)

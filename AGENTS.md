@@ -670,3 +670,73 @@ codesign --verify --deep --strict "dist/DrunkDeer Control.app"
   изменений. Светлый popover через launch-хуки снять не удалось: `--light` задаёт только
   `window.appearance`, а popover при тёмной системной теме остаётся тёмным даже при
   `state.theme = "light"` (`NSApp.appearance = .aqua`); светлая тема popover не проверена.
+
+## Автовосстановление подсветки после временного запрета HID (v1.1.6)
+
+- Симптом (2027-01-02 ~16:23:45): подсветка клавиатуры замерла на последнем кадре эквалайзера,
+  превью в приложении продолжало анимироваться; после этого новые кадры на клавиатуру не
+  уходили до перезапуска/смены состояния.
+- Причина: системный **Secure Event Input** (`secureTextInput`) на время делает ядро
+  недоступным для записи в keyboard-HID без приватного entitlement (`IOHIDLibUserClient is not
+  entitled for IOHIDLibUserClient keyboard access`); `IOHIDDeviceSetReport` возвращает
+  `0xe00002e2` = `kIOReturnNotPermitted`. Наблюдались два окна: 16:22:58–16:23:04.9 и
+  16:23:45–16:23:49.4. После первой ошибки восстановление случайно произошло из-за действий
+  пользователя (перезапуск tap → `scheduleLightingPush` → `pushLighting`), после второй — нет.
+- Ошибка в коде: `runEqualizerLoop` (`AppModel+Equalizer.swift`) и `runAnalogLightingLoop`
+  (`AppModel+AnalogLighting.swift`) в `catch` сбрасывали `equalizerShownColors`/`analogShownColors`
+  в `nil` и выходили — `isEqualizerActive`/`isAnalogPressLightingActive` требуют `shown != nil`,
+  поэтому кадры больше не отправлялись, автоповтора baseline не было. В `pushLighting` был только
+  `recoverConnection()` для `HIDError.transport`. В `HIDController.sendTrackingStart` ошибка
+  `rawSend` глоталась (`trackingRunning = false`), и поток `0xB6 03 01` после временного запрета
+  сам не перезапускался (карта глубин, Fn + ноб, аналоговая подсветка нажатия).
+- Исправление:
+  - `HIDError.notPermitted` (ru «macOS не разрешила запись в клавиатуру (возможно, включён
+    защищённый ввод)» / en “macOS did not permit writing to the keyboard (secure input may be
+    active)”) и `HIDError.setReportFailure(_:)`: `kIOReturnNotPermitted` → `.notPermitted`, иначе
+    `.transport("SetReport \(result)")`; `HIDController.rawSend` использует его.
+  - `HIDController.sendTrackingStart`: при ошибке `rawSend` — `scheduleTrackingRetry()` (тот же
+    `trackingWatchdogTask`/поколение при `trackingWanted && !trackingRunning
+    && trackingOperationDepth == 0 && generation == && device != nil && !isFlashing`); отмена —
+    `stopTrackingStream`/`closeCurrentDevice`/`suspendKeyTracking`. Повтор с экспоненциальным
+    backoff: `trackingRetryDelay` 150 → 300 → 600 → 1000 мс (далее 1 с), сбрасывается к 150 мс
+    в `startTrackingStream()` и при успешном `sendTrackingStart()`. Существующий 35-мс watchdog
+    не менялся.
+  - `AppModel`: `lightingRecoveryTask`, `lightingRecoveryGeneration`, `lightingRecoveryPending`,
+    `lightingErrorStatusID`. `pushLighting(announce:reportsErrors:)`: успех сбрасывает
+    `lightingRetryScheduled`, снимает свой error-статус (если он всё ещё показан) и вызывает
+    `cancelLightingRecovery()`; в `catch` ошибка показывается только при `reportsErrors` (id
+    статуса запоминается); `catch is CancellationError` тихо выходит без переарминга; для
+    не-`.transport` ошибок (`notPermitted`, `notOpen` и т.п.) — `lightingRecoveryPending = true`
+    и `scheduleLightingRecovery()` только если `isReady && !isFlashing` (если устройство ушло
+    во время push — `.disconnected`/отказ разрешения — recovery не переармируется, baseline
+    отправит следующее подключение через `identifyAndAttach` → `scheduleLightingPush`); для
+    `.transport` — прежний `recoverConnection()` без recovery-цикла, `lightingRetryScheduled`
+    ставится `true` перед reconnect и сбрасывается только успешным `pushLighting` (в
+    `deviceClosed()` не сбрасывается: одно переподключение до успеха, без бесконечного цикла
+    при устойчивой `.transport` ошибке). `scheduleLightingRecovery()`: раз в 1 с
+    (`lightingRecoveryInterval = 1_000_000_000`) тихий baseline-push, пока не успех; при
+    `!lightingRecoveryPending` или `!isReady` цикл выходит (в хвосте при совпадении поколения
+    сбрасывает `lightingRecoveryTask = nil` и `lightingRecoveryPending = false`), при
+    `isFlashing`/`osdActive` пропускает тик. `cancelLightingRecovery()` — в `deviceClosed()`,
+    `onPermissionDenied` и `startFirmwareFlash()`.
+  - `DeviceSession.withDevice`: `try Task.checkCancellation()` сразу после `await acquire()` (до
+    `suspendKeyTracking` и body), чтобы отменённая recovery-задача не отправила запоздалый
+    baseline после успешного push другой задачи.
+  - Циклы `runEqualizerLoop`/`runAnalogLightingLoop`: отдельный `catch is CancellationError`
+    просто выходит; в общем `catch` сбрасывают `shown = nil` и только при `isReady && !isFlashing`
+    ставят `lightingRecoveryPending = true` и вызывают `scheduleLightingRecovery()`.
+  - Тесты (`HIDErrorTests`): `setReportFailure(kIOReturnNotPermitted) == .notPermitted`,
+    `setReportFailure(kIOReturnNotOpen) == .transport(...)`, непустое описание `.notPermitted`.
+    Итог: **111 тестов в 17 сьютах**. Версия **1.1.6** (`CFBundleVersion 33`).
+- Побочное наблюдение (не входит в патч, отдельная задача): при развёрнутом превью главный поток
+  почти на 100 % занят перерисовкой `EqualizerPreviewView`, CPU процесса 40–49 %, CoreAudio
+  пишет `skipping cycle due to overload`.
+- Проверка: `swift test` — 111 тестов в 17 сьютах; `scripts/build-app.sh` и
+  `codesign --verify --deep --strict "dist/DrunkDeer Control.app"` — успешно; версия бандла
+  1.1.6 (33). Живой сценарий с Secure Event Input интерактивно не воспроизводился — проверка
+  тестами, сборкой и ревью кода. Зависшая у пользователя подсветка восстановится после
+  перезапуска приложения или переключения эквалайзера (baseline уйдёт заново). Правки по
+  ревью: переарминг recovery только при `isReady && !isFlashing` (иначе вечный 1-Гц цикл без
+  клавиатуры), `checkCancellation` в `withDevice` и `catch is CancellationError` в
+  `pushLighting`/циклах, `lightingRetryScheduled` не сбрасывается в `deviceClosed()`, backoff
+  ретрая трекинга до 1 с.

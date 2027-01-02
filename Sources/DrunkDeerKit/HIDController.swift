@@ -30,6 +30,7 @@ public enum HIDError: LocalizedError, Equatable {
     case notOpen
     case disconnected
     case busy
+    case notPermitted
     case timeout(String)
     case transport(String)
 
@@ -45,11 +46,21 @@ public enum HIDError: LocalizedError, Equatable {
             return KitL10n.t("Клавиатура отключена", "Keyboard disconnected")
         case .busy:
             return KitL10n.t("Предыдущая команда ещё выполняется", "Previous command is still running")
+        case .notPermitted:
+            return KitL10n.t("macOS не разрешила запись в клавиатуру (возможно, включён защищённый ввод)", "macOS did not permit writing to the keyboard (secure input may be active)")
         case .timeout(let what):
             return KitL10n.t("Клавиатура не ответила (\(what))", "Keyboard did not respond (\(what))")
         case .transport(let detail):
             return KitL10n.t("Ошибка HID-обмена: \(detail)", "HID exchange error: \(detail)")
         }
+    }
+}
+
+extension HIDError {
+    /// Maps an `IOHIDDeviceSetReport` result to the matching HID error: the kernel rejects
+    /// keyboard writes with `kIOReturnNotPermitted` while Secure Event Input is active.
+    static func setReportFailure(_ result: IOReturn) -> HIDError {
+        result == kIOReturnNotPermitted ? .notPermitted : .transport("SetReport \(result)")
     }
 }
 
@@ -122,6 +133,7 @@ public final class HIDController {
     private var trackingOperationDepth = 0
     private var trackingRearmTask: Task<Void, Never>?
     private var trackingGeneration = 0
+    private var trackingRetryDelay: UInt64 = 150_000_000
     private var bootManager: IOHIDManager?
     private var bootDevice: IOHIDDevice?
     private var bootBuffer: UnsafeMutablePointer<UInt8>?
@@ -346,6 +358,7 @@ public final class HIDController {
     private func startTrackingStream() {
         guard device != nil, !isFlashing, !trackingRunning else { return }
         trackingGeneration &+= 1
+        trackingRetryDelay = 150_000_000
         sendTrackingStart()
     }
 
@@ -358,9 +371,31 @@ public final class HIDController {
         do {
             try rawSend(Packets.trackingStart())
             trackingRunning = true
+            trackingRetryDelay = 150_000_000
             scheduleTrackingWatchdog()
         } catch {
             trackingRunning = false
+            scheduleTrackingRetry()
+        }
+    }
+
+    /// Retries `0xB6 03 01` after a transient failure (e.g. `kIOReturnNotPermitted` while Secure
+    /// Event Input is active) until the stream starts, tracking is stopped or the device closes.
+    /// The delay backs off exponentially (150 ms → 300 → 600 → 1000 ms) to keep kernel-log noise
+    /// low while the refusal lasts.
+    private func scheduleTrackingRetry() {
+        trackingWatchdogTask?.cancel()
+        let generation = trackingGeneration
+        let delay = trackingRetryDelay
+        trackingRetryDelay = min(delay * 2, 1_000_000_000)
+        trackingWatchdogTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled, let self,
+                  self.trackingWanted, !self.trackingRunning,
+                  self.trackingOperationDepth == 0,
+                  self.trackingGeneration == generation,
+                  self.device != nil, !self.isFlashing else { return }
+            self.sendTrackingStart()
         }
     }
 
@@ -467,7 +502,7 @@ public final class HIDController {
         // The A75 vendor output report is 64 bytes including the leading report ID on macOS.
         let result = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(Packets.reportID), report, report.count)
         guard result == kIOReturnSuccess else {
-            throw HIDError.transport("SetReport \(result)")
+            throw HIDError.setReportFailure(result)
         }
     }
 
